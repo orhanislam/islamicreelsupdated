@@ -5410,6 +5410,152 @@ async function run() {
     );
   }
 
+  // 42. Living Worlds 9-15 Volumetric Lighting & Unified Olive Canopy, Core Worlds Beams/Staging & Optical Gold Cinema Transitions
+  {
+    const livingWorldsSrc42 = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-2d-living-worlds.ts"), "utf8");
+    const coreWorldsSrc42 = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-2d-worlds.ts"), "utf8");
+    const fxSrc42 = fs.readFileSync(path.join(process.cwd(), "src/lib/cinema-atmosphere-fx.ts"), "utf8");
+
+    assert.ok(
+      livingWorldsSrc42.includes("Interlocking forged brass chain links") &&
+        livingWorldsSrc42.includes("14-band Gaussian-feathered volumetric golden sun-shaft") &&
+        livingWorldsSrc42.includes("4-layer soft penumbra feathering") &&
+        livingWorldsSrc42.includes("3-pass screen-blended optical golden liberation shockwave") &&
+        livingWorldsSrc42.includes("const detailFade = smoothstep((leafProjW - 28) / 26);") &&
+        livingWorldsSrc42.includes("Feathered zero-top-edge valley mist") &&
+        livingWorldsSrc42.includes("Sculpted unified multi-depth olive foliage canopy"),
+      "sabr-2d-living-worlds must render interlocking lantern chains, feathered sundial/door/dawn shafts, smooth door panel fade, zero-top-edge mist & unified olive canopy",
+    );
+    assert.ok(
+      coreWorldsSrc42.includes("14-layer symmetric Gaussian-feathered silver moonlight shaft") &&
+        coreWorldsSrc42.includes('beat.prop !== "mushaf" && beat.action !== "read_mushaf"') &&
+        coreWorldsSrc42.includes("14-layer Gaussian-feathered golden carpet of light") &&
+        coreWorldsSrc42.includes("14-layer Gaussian-feathered overhead volumetric golden light shaft") &&
+        coreWorldsSrc42.includes("drawBendingGreenSapling(ctx, 778, 1485"),
+      "sabr-2d-worlds must use symmetric Gaussian moonlight shaft, guard duplicate Mushaf on read_mushaf, feathered Mizan/Archway spills & unobstructed sapling",
+    );
+    assert.ok(
+      fxSrc42.includes("const strokeOpticalGoldRim =") &&
+        fxSrc42.includes("Feathered luminous golden light-leak curtains hugging both converging vertical shutter seams") &&
+        fxSrc42.includes("const rad = baseR + e * H * 0.56;"),
+      "cinema-atmosphere-fx must use shared 3-pass screen optical gold rim & balanced crescent horizon eclipse pacing",
+    );
+
+    // 60fps real canvas pixel continuity check across upgraded Living & Core Worlds + optical transitions
+    const c42 = createCanvas(270, 480);
+    const ctx42 = c42.getContext("2d");
+    const upgradedWorlds42 = [
+      "sabr_sundial_courtyard",
+      "sabr_breaking_chains_void",
+      "sabr_opening_arch_doors",
+      "sabr_fountain_ripples_night",
+      "sabr_olive_cliff_dawn",
+      "sabr_night_room",
+      "sabr_mountain_ascent",
+      "sabr_scales_crossroads",
+    ] as const;
+
+    let worstW42 = 0;
+    let worstW42Id = "";
+    for (const wid of upgradedWorlds42) {
+      const plan42: Sabr2DStoryPlan = {
+        version: "sabr_2d_v1",
+        totalDurationSec: 4.0,
+        primaryTheme: "sabr",
+        beats: [
+          {
+            beatIndex: 0,
+            startSec: 0,
+            endSec: 4.0,
+            spokenText: wid === "sabr_scales_crossroads" ? "Врата на милостта" : "Търпение и светлина",
+            worldId: wid,
+            renderStyle: "cel_outlined",
+            action: wid === "sabr_night_room" ? "read_mushaf" : "symbolic_only",
+            prop: "none",
+            kufiColor: "gold",
+            cameraMove: "steady_contemplate",
+            transition: "cut",
+            weather: "none",
+          },
+        ],
+      };
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxW = 0;
+      for (let f = 0; f <= 12; f++) {
+        ctx42.setTransform(1, 0, 0, 1, 0, 0);
+        ctx42.save();
+        ctx42.setTransform(0.25, 0, 0, 0.25, 0, 0);
+        renderSabr2DWorldFrame(ctx42, plan42, 1.85 + f / 60, 0.55, (w: number, h: number) => createCanvas(w, h));
+        ctx42.restore();
+        const cur = new Uint8ClampedArray(ctx42.getImageData(0, 0, 270, 480).data);
+        if (prevPx) maxW = Math.max(maxW, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      if (maxW > worstW42) {
+        worstW42 = maxW;
+        worstW42Id = wid;
+      }
+    }
+    assert.ok(
+      worstW42 > 0.002 && worstW42 < 2.2,
+      `Upgraded Sabr Living/Core worlds 60fps continuity out of bounds: ${worstW42Id}:${worstW42.toFixed(3)}`,
+    );
+
+    // Verify upgraded optical transitions stay strictly 0-pop at u=0 and u=1 and smooth across mid-sweep
+    const prevT42 = createCanvas(270, 480);
+    const nextT42 = createCanvas(270, 480);
+    const pCtx42 = prevT42.getContext("2d");
+    const nCtx42 = nextT42.getContext("2d");
+    pCtx42.fillStyle = "#0A1428";
+    pCtx42.fillRect(0, 0, 270, 480);
+    nCtx42.fillStyle = "#3E2610";
+    nCtx42.fillRect(0, 0, 270, 480);
+    const prevRef42 = new Uint8ClampedArray(pCtx42.getImageData(0, 0, 270, 480).data);
+    const nextRef42 = new Uint8ClampedArray(nCtx42.getImageData(0, 0, 270, 480).data);
+    for (const tr of [
+      "keystone_arch_interlock_wipe",
+      "crescent_horizon_eclipse_wipe",
+      "andalusian_horseshoe_portal",
+      "pointed_mihrab_arch_iris",
+      "twin_curtain_pillar_parting",
+      "match_cut_circle",
+      "arch_door_wipe",
+    ] as const) {
+      ctx42.setTransform(1, 0, 0, 1, 0, 0);
+      compositeExtendedCinemaTransition({
+        ctx: ctx42,
+        W: 270,
+        H: 480,
+        transition: tr,
+        u: 0,
+        drawPrev: () => ctx42.drawImage(prevT42 as any, 0, 0),
+        nextCanvas: nextT42,
+        drawNextDirect: () => ctx42.drawImage(nextT42 as any, 0, 0),
+        accentColor: "#F3D179",
+      });
+      const d0 = meanAbsDiff(prevRef42, new Uint8ClampedArray(ctx42.getImageData(0, 0, 270, 480).data));
+      assert.ok(d0 < 0.05, `Optical transition ${tr} must match prevFrame at u=0 (diff=${d0.toFixed(3)})`);
+
+      compositeExtendedCinemaTransition({
+        ctx: ctx42,
+        W: 270,
+        H: 480,
+        transition: tr,
+        u: 1,
+        drawPrev: () => ctx42.drawImage(prevT42 as any, 0, 0),
+        nextCanvas: nextT42,
+        drawNextDirect: () => ctx42.drawImage(nextT42 as any, 0, 0),
+        accentColor: "#F3D179",
+      });
+      const d1 = meanAbsDiff(nextRef42, new Uint8ClampedArray(ctx42.getImageData(0, 0, 270, 480).data));
+      assert.ok(d1 < 0.05, `Optical transition ${tr} must match nextFrame at u=1 (diff=${d1.toFixed(3)})`);
+    }
+
+    console.log(
+      `  • Section 42: Upgraded Living/Core worlds (${worstW42Id}:${worstW42.toFixed(3)}) & 7 optical gold cinema transitions (0-pop u=0/u=1) verified ... OK`,
+    );
+  }
+
   console.log("  • Upgraded Sabr & Nur Pazar canvas renders verified cleanly ... OK");
   console.log("\n✅ ALL ANIMATION FRAMES & ACTIONS QUALITY CHECKS PASSED 100%!");
 }

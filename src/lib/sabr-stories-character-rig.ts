@@ -2469,7 +2469,7 @@ export function renderSabrSafiChoreography(params: {
     ctx.save();
     ctx.globalAlpha = 1 - dissolve * dissolve;
     ctx.translate(bx, by);
-    // Solid sculpted multi-faceted dark basalt boulder with mineral rim highlight
+    // Sculpted faceted dark basalt boulder with solid mineral rim highlight
     const rockGrad = ctx.createLinearGradient(-br, -br, br, br);
     rockGrad.addColorStop(0, "#334155");
     rockGrad.addColorStop(0.42, "#171F30");

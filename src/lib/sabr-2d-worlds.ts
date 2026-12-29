@@ -825,26 +825,35 @@ function drawSoundwaveRings(
   alphaScale = 1,
 ): void {
   ctx.save();
-  const count = 5;
-  const boost = (1 + clamp01(voiceEnergy) * 0.35) * alphaScale;
+  ctx.globalCompositeOperation = "screen";
+  const count = 4;
+  const boost = (1 + clamp01(voiceEnergy) * 0.32) * alphaScale;
   for (let i = 0; i < count; i++) {
-    const u = ((tSec * 0.42 + i / count) % 1 + 1) % 1;
-    const radius = 24 + easeOutCubic(u) * maxRadius;
-    const spawnIn = smootherstep(u / 0.14);
-    const alpha = spawnIn * (1 - u) * (1 - u) * 0.58 * boost;
-    if (alpha < 0.006) continue;
+    const u = ((tSec * 0.36 + i / count) % 1 + 1) % 1;
+    const radius = 26 + easeOutCubic(u) * maxRadius;
+    const spawnIn = smootherstep(u / 0.18);
+    const alpha = spawnIn * Math.pow(1 - u, 2.1) * 0.36 * boost;
+    if (alpha < 0.005) continue;
 
-    ctx.strokeStyle = `rgba(${colorRgb}, ${clamp01(alpha).toFixed(3)})`;
-    ctx.lineWidth = lerp(4.2, 1.4, u);
+    // Soft outer luminous atmospheric halo ring (eliminates sharp radar wireframe feel!)
+    ctx.strokeStyle = `rgba(${colorRgb}, ${clamp01(alpha * 0.28).toFixed(3)})`;
+    ctx.lineWidth = lerp(14, 5, u);
     ctx.beginPath();
     ctx.arc(originX, originY, radius, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Inner delicate echo arc
-    ctx.strokeStyle = `rgba(255, 244, 200, ${clamp01(alpha * 0.45).toFixed(3)})`;
+    // Delicate luminous inner acoustic shimmer crest
+    ctx.strokeStyle = `rgba(255, 240, 186, ${clamp01(alpha * 0.72).toFixed(3)})`;
+    ctx.lineWidth = lerp(2.8, 1.0, u);
+    ctx.beginPath();
+    ctx.arc(originX, originY, radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Subtle upper harmonic echo arc
+    ctx.strokeStyle = `rgba(255, 246, 210, ${clamp01(alpha * 0.42).toFixed(3)})`;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(originX, originY, Math.max(8, radius - 10), -Math.PI * 0.78, Math.PI * 0.25);
+    ctx.arc(originX, originY, Math.max(8, radius - 10), -Math.PI * 0.82, Math.PI * 0.18);
     ctx.stroke();
   }
   ctx.restore();
@@ -2014,8 +2023,8 @@ function drawWorldStormMeadow(
   ctx.stroke();
   ctx.restore();
 
-  // 8. Animated flexible green sapling right beside the stickman!
-  drawBendingGreenSapling(ctx, 645, 1562, tSec, voiceEnergy);
+  // 8. Animated flexible green sapling rooted cleanly on the grassy meadow verge beside the walking path!
+  drawBendingGreenSapling(ctx, 778, 1485, tSec, voiceEnergy);
 
   // 9. Hero stickman grounded cleanly on the dirt path (100% zero-slip stride!)
   if (beat.action !== "symbolic_only") {
@@ -2414,11 +2423,21 @@ function drawWorldDepartureHall(
   ctx.fillStyle = ceilGrad;
   ctx.fillRect(-200, -200, W + 400, WALL_TOP + 210);
 
-  // Distant high clerestory illuminated window panes (exact step_36_shot_1 detail!)
-  ctx.fillStyle = "#C7B28E";
-  ctx.fillRect(410, 195, 28, 36);
-  ctx.fillStyle = "#6F88B0";
-  ctx.fillRect(585, 65, 34, 42);
+  // Distant high clerestory illuminated atrium window panes with soft ambient glow halos
+  for (const pane of [
+    { x: 410, y: 195, w: 28, h: 36, col: "rgba(218, 195, 152, 0.42)", halo: "rgba(245, 212, 146, 0.14)" },
+    { x: 585, y: 65, w: 34, h: 42, col: "rgba(132, 162, 206, 0.34)", halo: "rgba(148, 184, 232, 0.11)" },
+  ]) {
+    const hg = ctx.createRadialGradient(pane.x + pane.w * 0.5, pane.y + pane.h * 0.5, 4, pane.x + pane.w * 0.5, pane.y + pane.h * 0.5, 64);
+    hg.addColorStop(0, pane.halo);
+    hg.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.arc(pane.x + pane.w * 0.5, pane.y + pane.h * 0.5, 64, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pane.col;
+    ctx.fillRect(pane.x, pane.y, pane.w, pane.h);
+  }
 
   // Sturdy horizontal dark structural ceiling beam across hall
   ctx.fillStyle = "#24160F";
@@ -3183,29 +3202,34 @@ function drawWorldNightRoom(
   ctx.fillRect(wx - 18, wy + wh, ww + 36, 22);
   ctx.strokeRect(wx - 18, wy + wh, ww + 36, 22);
 
-  // 4. 14-layer Gaussian-feathered silver moonlight shaft hitting tiled floor (ZERO razor-sharp beam edges!)
+  // 4. 14-layer symmetric Gaussian-feathered silver moonlight shaft hitting tiled floor (ZERO razor-sharp beam edges!)
   ctx.save();
   ctx.globalCompositeOperation = "screen";
   const moonBreath = 0.9 + 0.1 * Math.sin(tSec * 1.15);
   const nightRoomBeamSteps = 14;
+  const beamTopCx = wx + ww * 0.5;
+  const beamTopHalfW = ww * 0.46;
+  const beamBotCx = 420;
+  const beamBotHalfW = 215;
   for (let s = 0; s < nightRoomBeamSteps; s++) {
     const u = s / (nightRoomBeamSteps - 1);
-    const pad = (1 - u) * 72;
-    const gaussW = Math.exp(-Math.pow((1 - u) * 1.8, 2));
-    const aTop = (0.011 + 0.015 * gaussW) * moonBreath;
-    const aMid = aTop * 0.58;
-    const beamGrad = ctx.createLinearGradient(wx + ww * 0.55, wy + 12, 345, 1615);
+    const wMul = 1.48 - u * 1.24; // wide soft atmospheric penumbra -> glowing core
+    const gaussW = Math.exp(-Math.pow((1 - u) * 1.85, 2));
+    const aTop = (0.009 + 0.015 * gaussW) * moonBreath;
+    const aMid = aTop * 0.60;
+    const th = beamTopHalfW * wMul;
+    const bh = beamBotHalfW * wMul;
+    const beamGrad = ctx.createLinearGradient(beamTopCx, wy + 16, beamBotCx, 1615);
     beamGrad.addColorStop(0, "rgba(210, 232, 255, 0)");
-    beamGrad.addColorStop(0.14, `rgba(210, 232, 255, ${aTop.toFixed(4)})`);
-    beamGrad.addColorStop(0.58, `rgba(182, 212, 252, ${aMid.toFixed(4)})`);
+    beamGrad.addColorStop(0.18, `rgba(210, 232, 255, ${aTop.toFixed(4)})`);
+    beamGrad.addColorStop(0.60, `rgba(182, 212, 252, ${aMid.toFixed(4)})`);
     beamGrad.addColorStop(1, "rgba(165, 198, 245, 0)");
     ctx.fillStyle = beamGrad;
     ctx.beginPath();
-    ctx.moveTo(wx + 2, wy + 12);
-    ctx.lineTo(wx + ww - 2, wy + 12);
-    ctx.lineTo(wx + ww + pad * 0.18, wy + wh);
-    ctx.lineTo(595 + pad, 1625);
-    ctx.lineTo(220 - pad, 1585);
+    ctx.moveTo(beamTopCx - th, wy + 24);
+    ctx.lineTo(beamTopCx + th, wy + 24);
+    ctx.lineTo(beamBotCx + bh, 1625);
+    ctx.lineTo(beamBotCx - bh, 1585);
     ctx.closePath();
     ctx.fill();
   }
@@ -3330,8 +3354,8 @@ function drawWorldNightRoom(
       ctx.stroke();
     }
 
-    // Warm golden tranquility glow from open Mushaf on Rehal (skip if actor already uses Mushaf!)
-    if (beat.prop !== "mushaf") {
+    // Warm golden tranquility glow from open Mushaf on Rehal (skip if actor already reads/holds Mushaf!)
+    if (beat.prop !== "mushaf" && beat.action !== "read_mushaf") {
       const rx = 742;
       const ry = 1430;
       const mushafPulse = 0.30 + 0.06 * Math.sin(tSec * 1.9);
@@ -3386,12 +3410,20 @@ function drawWorldNightRoom(
     ctx.restore();
   }
 
-  // 7. Hero stickman positioned cleanly inside the quiet moonlit room
+  // 7. Hero stickman positioned cleanly inside the quiet moonlit room (centered ON prayer mat when reading/praying!)
   if (beat.action !== "symbolic_only") {
     const roomScale = 1.35;
-    const walkState = resolveWorldHeroWalk(beat, 490, roomScale, progress01, 180, 860);
+    const isMatAct =
+      beat.action === "read_mushaf" ||
+      beat.action === "salah_ruku_sujood" ||
+      beat.action === "salah_sujood" ||
+      beat.action === "salah_jalsah" ||
+      beat.action === "salah_qiyam" ||
+      beat.action === "salah_ruku";
+    const defaultRoomX = isMatAct ? 648 : 490;
+    const walkState = resolveWorldHeroWalk(beat, defaultRoomX, roomScale, progress01, 180, 860);
     const hx = walkState.x;
-    const hy = 1545;
+    const hy = isMatAct ? 1528 : 1545;
     ctx.fillStyle = "rgba(4, 6, 12, 0.48)";
     ctx.beginPath();
     ctx.ellipse(hx, hy + 4, 66, 13, 0, 0, Math.PI * 2);
@@ -3551,14 +3583,15 @@ function drawWorldMountainAscent(
   ctx.closePath();
 
   const cliffGrad = ctx.createLinearGradient(0, 1050, 0, H + 120);
-  cliffGrad.addColorStop(0, "#1D2942");
-  cliffGrad.addColorStop(0.42, "#131C30");
+  cliffGrad.addColorStop(0, "#313F5C");
+  cliffGrad.addColorStop(0.36, "#1E2A42");
+  cliffGrad.addColorStop(0.76, "#131C2F");
   cliffGrad.addColorStop(1, "#090E1A");
   ctx.fillStyle = cliffGrad;
   ctx.fill();
 
-  // Craggy cel-shaded geological rock strata facets integrated cleanly into cliff base
-  ctx.fillStyle = "#253554";
+  // Craggy cel-shaded geological rock strata facets integrated cleanly into cliff base with warm dawn bounce
+  ctx.fillStyle = "#3B4A68";
   ctx.beginPath();
   ctx.moveTo(110, getMountainTrailY(110) + 42);
   ctx.lineTo(355, getMountainTrailY(355) + 36);
@@ -3568,14 +3601,29 @@ function drawWorldMountainAscent(
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = "#202F4B";
+  const sunlitFacet = ctx.createLinearGradient(625, 1220, 1040, 1820);
+  sunlitFacet.addColorStop(0, "#5B4F55");
+  sunlitFacet.addColorStop(0.42, "#353E59");
+  sunlitFacet.addColorStop(1, "#182236");
+  ctx.fillStyle = sunlitFacet;
   ctx.beginPath();
   ctx.moveTo(625, getMountainTrailY(625) + 38);
-  ctx.lineTo(955, getMountainTrailY(955) + 34);
-  ctx.lineTo(1040, H + 220);
+  ctx.lineTo(985, getMountainTrailY(985) + 32);
+  ctx.lineTo(1080, H + 220);
   ctx.lineTo(540, H + 220);
   ctx.closePath();
   ctx.fill();
+
+  // Warm golden dawn rock ledge highlights catching sunrise directly below the ochre footpath
+  ctx.strokeStyle = "rgba(246, 192, 108, 0.24)";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(355, getMountainTrailY(355) + 52);
+  ctx.lineTo(420, 1690);
+  ctx.moveTo(625, getMountainTrailY(625) + 48);
+  ctx.lineTo(685, 1615);
+  ctx.lineTo(790, 1860);
+  ctx.stroke();
 
   // Subtle dark rock crag ink fissures
   ctx.strokeStyle = "#0B111E";
@@ -3589,22 +3637,32 @@ function drawWorldMountainAscent(
   ctx.lineTo(665, 1840);
   ctx.stroke();
 
-  // Ochre-stone climbing footpath ribbon right along the diagonal crest
+  // Ochre-stone climbing footpath embankment integrated smoothly into rock slope
   ctx.beginPath();
   ctx.moveTo(-180, getMountainTrailY(-180));
   for (let x = -120; x <= W + 180; x += 60) {
     ctx.lineTo(x, getMountainTrailY(x));
   }
   for (let x = W + 180; x >= -180; x -= 60) {
-    ctx.lineTo(x, getMountainTrailY(x) + 46);
+    ctx.lineTo(x, getMountainTrailY(x) + 52);
   }
   ctx.closePath();
   const trailGrad = ctx.createLinearGradient(0, 1080, 0, 1720);
-  trailGrad.addColorStop(0, "#8B6944");
-  trailGrad.addColorStop(0.5, "#604833");
+  trailGrad.addColorStop(0, "#9B764D");
+  trailGrad.addColorStop(0.5, "#6A5038");
   trailGrad.addColorStop(1, "#3E2E22");
   ctx.fillStyle = trailGrad;
   ctx.fill();
+
+  // Soft contact shadow blending the underside of the footpath seamlessly into the cliff strata
+  ctx.strokeStyle = "rgba(10, 14, 24, 0.55)";
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(-180, getMountainTrailY(-180) + 52);
+  for (let x = -120; x <= W + 180; x += 60) {
+    ctx.lineTo(x, getMountainTrailY(x) + 52);
+  }
+  ctx.stroke();
 
   // Bold ink ridge outline + golden dawn highlight edge along top of trail
   ctx.strokeStyle = INK_DARK;
@@ -3947,19 +4005,30 @@ function drawGoldenMizanScale(
     clamp01(voiceEnergy) * 0.03;
 
   ctx.save();
-  // Overhead descending volumetric golden light shafts
-  const shaftG = ctx.createLinearGradient(cx, 180, cx, baseY);
-  shaftG.addColorStop(0, "rgba(255, 224, 130, 0.18)");
-  shaftG.addColorStop(0.65, "rgba(244, 192, 82, 0.07)");
-  shaftG.addColorStop(1, "rgba(244, 192, 82, 0)");
-  ctx.fillStyle = shaftG;
-  ctx.beginPath();
-  ctx.moveTo(cx - 120, 180);
-  ctx.lineTo(cx + 120, 180);
-  ctx.lineTo(cx + 340, baseY);
-  ctx.lineTo(cx - 340, baseY);
-  ctx.closePath();
-  ctx.fill();
+  // 14-layer Gaussian-feathered overhead volumetric golden light shaft (ZERO sharp trapezoid edges!)
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  const mizanBands = 14;
+  for (let bi = 0; bi < mizanBands; bi++) {
+    const frac = bi / (mizanBands - 1);
+    const wMul = 1.56 - frac * 1.28;
+    const gauss = Math.exp(-Math.pow((1 - frac) * 1.85, 2));
+    const a = (0.18 / (mizanBands * 0.36)) * (0.26 + 0.90 * gauss);
+    const shaftG = ctx.createLinearGradient(cx, 120, cx, baseY);
+    shaftG.addColorStop(0, "rgba(255, 232, 152, 0)");
+    shaftG.addColorStop(0.20, `rgba(255, 224, 130, ${a.toFixed(4)})`);
+    shaftG.addColorStop(0.66, `rgba(244, 192, 82, ${(a * 0.45).toFixed(4)})`);
+    shaftG.addColorStop(1, "rgba(244, 192, 82, 0)");
+    ctx.fillStyle = shaftG;
+    ctx.beginPath();
+    ctx.moveTo(cx - 120 * wMul, 120);
+    ctx.lineTo(cx + 120 * wMul, 120);
+    ctx.lineTo(cx + 340 * wMul, baseY);
+    ctx.lineTo(cx - 340 * wMul, baseY);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
 
   // Ornate stepped obsidian & gold pedestal base
   const goldGrad = ctx.createLinearGradient(cx - 120, topY, cx + 120, baseY);
@@ -4143,19 +4212,38 @@ function drawRadiantSanctuaryArchway(
   ctx.lineWidth = 5;
   ctx.stroke();
 
-  // Dramatic golden carpet of light spilling forward across the dark obsidian floor!
-  const spillGrad = ctx.createLinearGradient(cx, floorY, cx, H + 120);
-  spillGrad.addColorStop(0, "rgba(255, 232, 162, 0.55)");
-  spillGrad.addColorStop(0.42, "rgba(244, 192, 86, 0.22)");
-  spillGrad.addColorStop(1, "rgba(244, 192, 86, 0)");
-  ctx.fillStyle = spillGrad;
+  // 14-layer Gaussian-feathered golden carpet of light spilling forward across the obsidian floor (ZERO sharp trapezoid edges!)
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  const spillBands = 14;
+  for (let bi = 0; bi < spillBands; bi++) {
+    const frac = bi / (spillBands - 1);
+    const wMul = 1.44 - frac * 1.18;
+    const gauss = Math.exp(-Math.pow((1 - frac) * 1.85, 2));
+    const a = (0.52 / (spillBands * 0.36)) * (0.24 + 0.90 * gauss);
+    const spillGrad = ctx.createLinearGradient(cx, floorY, cx, H + 120);
+    spillGrad.addColorStop(0, `rgba(255, 238, 178, ${a.toFixed(4)})`);
+    spillGrad.addColorStop(0.44, `rgba(244, 194, 88, ${(a * 0.44).toFixed(4)})`);
+    spillGrad.addColorStop(1, "rgba(244, 192, 86, 0)");
+    ctx.fillStyle = spillGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx - halfW * wMul, floorY);
+    ctx.lineTo(cx + halfW * wMul, floorY);
+    ctx.lineTo(cx + halfW * 2.25 * wMul, H + 120);
+    ctx.lineTo(cx - halfW * 2.25 * wMul, H + 120);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Soft luminous threshold glow anchoring archway sill to polished obsidian floor
+  const threshG = ctx.createRadialGradient(cx, floorY + 8, 12, cx, floorY + 18, halfW * 1.25);
+  threshG.addColorStop(0, "rgba(255, 248, 214, 0.38)");
+  threshG.addColorStop(0.55, "rgba(248, 206, 108, 0.14)");
+  threshG.addColorStop(1, "rgba(248, 206, 108, 0)");
+  ctx.fillStyle = threshG;
   ctx.beginPath();
-  ctx.moveTo(cx - halfW, floorY);
-  ctx.lineTo(cx + halfW, floorY);
-  ctx.lineTo(cx + halfW * 2.25, H + 120);
-  ctx.lineTo(cx - halfW * 2.25, H + 120);
-  ctx.closePath();
+  ctx.ellipse(cx, floorY + 14, halfW * 1.25, 42, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
   ctx.restore();
 }
 
