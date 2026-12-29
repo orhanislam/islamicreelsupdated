@@ -1699,7 +1699,10 @@ function splitScenesIntoClauseBeats(
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const targetBeatCount = Math.max(1, Math.min(4, Math.round(dur / 3.4)));
+    const targetBeatCount =
+      dur > 4.5
+        ? Math.max(2, Math.min(6, Math.round(dur / 2.6)))
+        : Math.max(1, Math.min(4, Math.round(dur / 3.4)));
     if (rawParts.length <= 1 || targetBeatCount <= 1) {
       out.push({
         parentSceneIndex: sc.index,
@@ -1908,10 +1911,18 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       : matched.sceneId === "scene_lantern_dark_corridor"
                         ? "carry_lantern_walk"
                         : matched.sceneId === "scene_warm_home_hearth_mercy"
-                          ? "sit_by_hearth"
+                          ? /(садака|милостиня|дари|дарени|щедрост|помощ|подад)/iu.test(cl.text)
+                            ? "offer_sadaqah_generosity"
+                            : "sit_by_hearth"
                           : matched.sceneId === "scene_compass_crossroads_path"
                             ? "turn_at_crossroads"
-                            : "none");
+                            : matched.sceneId === "scene_sanctuary_doors_opening"
+                              ? "knock_mercy_door_open"
+                              : matched.sceneId === "scene_mountain_fajr_sunrise"
+                                ? "ascend_steps_to_light"
+                                : matched.sceneId === "scene_serene_lake_reflection" && /(гняв|успоко|търпени|сакина|спокойстви)/iu.test(cl.text)
+                                  ? "calm_anger_sit_sakina"
+                                  : "none");
 
     let heroProp: HeroPropId = rule.heroProp || "none";
     if (symbolicOnly && matched.sceneId === "safi_spiral_erase_sins") {

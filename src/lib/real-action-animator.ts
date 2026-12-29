@@ -57,7 +57,8 @@ export type RealActionId =
   | "secret_sadaqah_night"
   | "tadabbur_starry_sky"
   | "steady_heart_storm"
-  // 11 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
+  | "knock_mercy_gate"
+  // 12 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
   | "symbolic_storm_to_sunlight"
   | "symbolic_open_book_revelation"
   | "symbolic_unlock_sanctuary_gate"
@@ -68,7 +69,8 @@ export type RealActionId =
   | "symbolic_hourglass_and_dawn"
   | "symbolic_mushaf_light"
   | "symbolic_rain_revival"
-  | "symbolic_fortress_shield";
+  | "symbolic_fortress_shield"
+  | "symbolic_fountain_mercy";
 
 export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_storm_to_sunlight",
@@ -82,6 +84,7 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_mushaf_light",
   "symbolic_rain_revival",
   "symbolic_fortress_shield",
+  "symbolic_fountain_mercy",
 ];
 
 export const HUMAN_REAL_ACTIONS: RealActionId[] = [
@@ -112,6 +115,7 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "secret_sadaqah_night",
   "tadabbur_starry_sky",
   "steady_heart_storm",
+  "knock_mercy_gate",
 ];
 
 export const ALL_REAL_ACTIONS: RealActionId[] = [...HUMAN_REAL_ACTIONS, ...SYMBOLIC_REAL_ACTIONS];
@@ -152,9 +156,11 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   secret_sadaqah_night: "Начало: вярващият пристъпва тихо в нощта със скрит дар -> Край: оставя тайната садака и изгрява тиха барака",
   tadabbur_starry_sky: "Начало: застава в тишината под звездното небе -> Край: размишлява (тадаббур) над знаменията на Твореца",
   steady_heart_storm: "Начало: силен вятър на изпитания вее насреща -> Край: стои непоколебимо със сияйно сърце в сакина",
+  knock_mercy_gate: "Начало: вярващият пристъпва към резбованата порта на милостта -> Край: почуква с дуа и вратата се залива със златна светлина",
   symbolic_mushaf_light: "Начало: свещеният Мусхаф стои върху резбовано рахле -> Край: златни стълбове от Нур се издигат към небето",
   symbolic_rain_revival: "Начало: благодатен дъжд се спуска над сухата земя -> Край: земята оживява със зелени стръкове и вълни милост",
   symbolic_fortress_shield: "Начало: осмоъгълен ислямски бастион сияе в центъра -> Край: отблъсква всяка тъмна стрела със златна светлина",
+  symbolic_fountain_mercy: "Начало: мраморният шадраван на милостта стои в тишина -> Край: кристални дъги чиста вода бликват в концентрични вълни на благодат",
 };
 
 // Strict Salafi Aqeedah regexes: NEVER depict Prophets, Angels, or noble Sahabah (Companions) as human silhouettes!
@@ -239,7 +245,9 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
     case "carry_lantern_darkness":
       return "symbolic_hourglass_and_dawn";
     case "perform_wudu_wash":
-      return "symbolic_rain_revival";
+      return "symbolic_fountain_mercy";
+    case "knock_mercy_gate":
+      return "symbolic_unlock_sanctuary_gate";
     case "carry_burden_to_relief":
     case "raise_hands_dua":
     case "purify_heart_clarity":
@@ -293,7 +301,9 @@ export function resolveRealActionForScene(params: {
   // 2. Rich semantic verb & concept matcher (ordered from most concrete physical verbs -> broader themes)
   let matched: RealActionId | null = null;
 
-  if (/(абдест|уду|изми|измив|мие|вода|чешм|извор|чистот)/i.test(txt)) {
+  if (/(почук.*врат|чука.*врат|врата.*милост|knock.*gate|knock.*door)/i.test(txt)) {
+    matched = "knock_mercy_gate";
+  } else if (/(абдест|уду|изми|измив|мие|вода|чешм|извор|чистот)/i.test(txt)) {
     matched = "perform_wudu_wash";
   } else if (/(скрита\s+садака|тайна\s+милостиня|тайно\s+дари|лявата.*дясната)/i.test(txt)) {
     matched = "secret_sadaqah_night";
@@ -4855,6 +4865,172 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
         ctx.restore();
       }
       ctx.restore();
+      break;
+    }
+
+    case "knock_mercy_gate": {
+      const walkP = smoothstep(clamp01(p / 0.34));
+      const knockWin = clamp01((p - 0.32) / 0.36);
+      const knockPulse = Math.pow(Math.sin(knockWin * Math.PI * 3), 2) * Math.sin(knockWin * Math.PI);
+      const bloomP = smoothstep(clamp01((p - 0.60) / 0.36));
+      const gateX = cx + 115;
+      const actorX = lerp(cx - 125, cx + 12, walkP) - bloomP * 24;
+
+      // Sculpted pointed Islamic sanctuary archway & warm mercy beam widening softly from off-top
+      drawVolumetricRay(
+        ctx,
+        gateX,
+        -40,
+        cx - 40,
+        groundY,
+        44 + bloomP * 85,
+        140 + bloomP * 190,
+        pal,
+        (0.14 + bloomP * 0.34) * sceneAlpha,
+      );
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      const doorW = 84;
+      const doorH = 290;
+      const doorGrad = ctx.createLinearGradient(gateX - 18, groundY - doorH, gateX + doorW, groundY);
+      doorGrad.addColorStop(0, "#3D2614");
+      doorGrad.addColorStop(0.55, "#5A381D");
+      doorGrad.addColorStop(1, "#26160A");
+      ctx.fillStyle = doorGrad;
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(gateX - 18, groundY);
+      ctx.lineTo(gateX - 18, groundY - doorH + 74);
+      ctx.quadraticCurveTo(gateX + 24, groundY - doorH - 18, gateX + doorW - 18, groundY - doorH + 74);
+      ctx.lineTo(gateX + doorW - 18, groundY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Brass circular door knocker & expanding golden knock ripples
+      const knockerY = groundY - 178;
+      ctx.strokeStyle = "#FACC15";
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.arc(gateX - 10, knockerY, 13, 0, Math.PI * 2);
+      ctx.stroke();
+      if (knockWin > 0.04 && knockWin < 0.96) {
+        const kEnv = Math.sin(knockWin * Math.PI);
+        for (let r = 0; r < 2; r++) {
+          const rp = ((knockWin * 2.4 + r * 0.5) % 1);
+          ctx.strokeStyle = `rgba(255, 240, 178, ${((1 - rp) * 0.55 * kEnv).toFixed(3)})`;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(gateX - 10, knockerY, 16 + rp * 64, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // Articulated 2D believer walking up -> triple knocking -> receiving sanctuary light in humility
+      const knockPose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        torsoLean: 0.12 + knockPulse * 0.06,
+        headTilt: -0.06,
+        rShoulder: 1.15 + knockPulse * 0.22,
+        rElbow: 0.96 - knockPulse * 0.34,
+        lShoulder: 0.25,
+        lElbow: 0.45,
+      };
+      const baseRig =
+        p < 0.34
+          ? blendPoseRig(buildWalkPoseRig(localT * 1.85, { speed: 1 }), POSE_STAND_IDLE, smoothstep(clamp01((p - 0.22) / 0.12)))
+          : p < 0.68
+            ? blendPoseRig(POSE_STAND_IDLE, knockPose, smoothstep(clamp01((p - 0.32) / 0.10)))
+            : blendPoseRig(knockPose, POSE_HEART_HANDS, smoothstep(clamp01((p - 0.68) / 0.24)));
+
+      const sk = drawArticulatedKinematicsPerson(ctx, {
+        x: actorX,
+        groundY,
+        scale: 1.06,
+        facing: 1,
+        rig: baseRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      drawSoftGlow(ctx, gateX - 10, knockerY, 44 + bloomP * 68, pal, (0.28 + bloomP * 0.48) * sceneAlpha);
+      drawFloorRipples(ctx, sk.pelvis.x + 28, groundY, 210 * bloomP, 3, localT, pal, 0.55 * bloomP * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_fountain_mercy": {
+      const flowP = smoothstep(clamp01(p / 0.45));
+      const basinY = groundY - 26;
+      // Soft moonlight/Noor canopy beam starting off-top so zero hard cut-off appears
+      drawVolumetricRay(ctx, cx, -40, cx, groundY, 72, 235, pal, (0.14 + flowP * 0.18) * sceneAlpha);
+      drawFloorRipples(ctx, cx, groundY, 275 * flowP, 4, localT, pal, 0.62 * flowP * sceneAlpha, "#7DD3FC");
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Sculpted carved limestone octagonal shadirvan basin (grounded on groundY)
+      const stoneG = ctx.createLinearGradient(cx - 110, basinY - 68, cx + 110, groundY);
+      stoneG.addColorStop(0, "#E7DFCF");
+      stoneG.addColorStop(0.5, "#C4B79C");
+      stoneG.addColorStop(1, "#7F7259");
+      ctx.fillStyle = stoneG;
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      // Lower wide basin
+      drawRoundedRect(ctx, cx - 108, basinY - 26, 216, 48, 12);
+      ctx.fill();
+      ctx.stroke();
+      // Central carved marble column & upper chalice bowl
+      drawRoundedRect(ctx, cx - 22, basinY - 122, 44, 98, 8);
+      ctx.fill();
+      ctx.stroke();
+      drawRoundedRect(ctx, cx - 64, basinY - 144, 128, 28, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Luminous crystal turquoise water pool inside lower basin
+      ctx.fillStyle = "rgba(125, 211, 252, 0.72)";
+      ctx.beginPath();
+      ctx.ellipse(cx, basinY - 22, 92, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 6 continuous parabolic crystal water arcs cascading smoothly from upper bowl to basin
+      if (flowP > 0.04) {
+        const arcCount = 6;
+        for (let side = -1; side <= 1; side += 2) {
+          for (let a = 0; a < arcCount / 2; a++) {
+            const reach = (44 + a * 22) * flowP;
+            const startX = cx + side * 14;
+            const startY = basinY - 142;
+            const endX = cx + side * (28 + reach);
+            const endY = basinY - 22;
+            const ctrlX = (startX + endX) * 0.5 + side * 14;
+            const ctrlY = startY - (36 + a * 12) * flowP;
+            ctx.strokeStyle = `rgba(186, 230, 253, ${(0.68 * flowP).toFixed(3)})`;
+            ctx.lineWidth = 3.2 - a * 0.5;
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.quadraticCurveTo(ctrlX, ctrlY, endX, endY);
+            ctx.stroke();
+
+            // Traveling shimmer water droplets along each parabolic arc
+            for (let d = 0; d < 3; d++) {
+              const u = (((localT * 1.15 + a * 0.27 + d * 0.33) % 1) + 1) % 1;
+              const inv = 1 - u;
+              const dx = inv * inv * startX + 2 * inv * u * ctrlX + u * u * endX;
+              const dy = inv * inv * startY + 2 * inv * u * ctrlY + u * u * endY;
+              const dropEnv = Math.sin(u * Math.PI);
+              ctx.fillStyle = `rgba(240, 249, 255, ${(0.88 * dropEnv * flowP).toFixed(3)})`;
+              ctx.beginPath();
+              ctx.arc(dx, dy, 3.0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+      }
+      ctx.restore();
+      drawSoftGlow(ctx, cx, basinY - 152, 68 * flowP, pal, 0.55 * flowP * sceneAlpha);
       break;
     }
   }

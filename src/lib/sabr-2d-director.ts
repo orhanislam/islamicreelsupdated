@@ -789,7 +789,7 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
 function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSlice[] {
   const slices = input.map((s) => ({ ...s }));
 
-  // 1. Split overly long beats (> 3.65s) if under max 32 beats for richer scene/action frame density
+  // 1. Split overly long beats (> 3.35s) if under max 32 beats for denser, tighter visual cadence
   let guard = 0;
   while (slices.length < 32 && guard++ < 32) {
     let longestIdx = -1;
@@ -801,7 +801,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         longestIdx = i;
       }
     }
-    if (longestIdx === -1 || (longestDur <= 3.65 && slices.length >= 4)) break;
+    if (longestIdx === -1 || (longestDur <= 3.35 && slices.length >= 4)) break;
     if (longestDur < 1.65) break;
 
     const target = slices[longestIdx];
@@ -1548,6 +1548,10 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "trim_olive_branch", prop: "olive_pruning_branch" },
     { action: "give_sadaqah_chest", prop: "sadaqah_box" },
     { action: "console_brother_shoulder", prop: "brother_companion" },
+    { action: "knock_sanctuary_gate", prop: "carved_sanctuary_knocker" },
+    { action: "arrange_mosque_sandals", prop: "neatly_aligned_sandals" },
+    { action: "offer_water_cup", prop: "brass_water_goblet" },
+    { action: "plant_beacon_lantern", prop: "pedestal_beacon_lantern" },
     { action: "salah_sujood", prop: "prayer_mat" },
     { action: "salah_ruku", prop: "prayer_mat" },
     { action: "salah_qiyam", prop: "prayer_mat" },
@@ -1566,6 +1570,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "write_reflection_qalam", prop: "scholar_desk" },
     { action: "pour_tea_hospitality", prop: "hospitality_tray" },
     { action: "pour_zamzam_cup", prop: "brass_ewer_cup" },
+    { action: "offer_water_cup", prop: "brass_water_goblet" },
     { action: "dua_raised", prop: "none" },
     { action: "salah_sujood", prop: "prayer_mat" },
     { action: "salah_qiyam", prop: "prayer_mat" },
@@ -1578,6 +1583,8 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "climb_burden", prop: "burden_stone" },
     { action: "set_down_burden_relief", prop: "burden_stone" },
     { action: "trim_olive_branch", prop: "olive_pruning_branch" },
+    { action: "lift_shield_steady", prop: "damascus_buckler_shield" },
+    { action: "release_heavy_chains", prop: "broken_iron_shackles" },
     { action: "gaze_horizon_contemplate", prop: "walking_staff" },
     { action: "plant_olive_sapling", prop: "olive_sapling" },
     { action: "dua_raised", prop: "none" },
@@ -1588,6 +1595,8 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "lantern_walk", prop: "lantern" },
     { action: "polish_brass_astrolabe", prop: "engraved_astrolabe_cloth" },
     { action: "step_across_threshold", prop: "brass_arch_key" },
+    { action: "plant_beacon_lantern", prop: "pedestal_beacon_lantern" },
+    { action: "offer_water_cup", prop: "brass_water_goblet" },
     { action: "gaze_horizon_contemplate", prop: "walking_staff" },
     { action: "console_brother_shoulder", prop: "brother_companion" },
     { action: "plant_olive_sapling", prop: "olive_sapling" },
@@ -1599,6 +1608,9 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "open_sanctuary_doors", prop: "none" },
     { action: "step_across_threshold", prop: "brass_arch_key" },
     { action: "open_mashrabiya_shutter", prop: "mashrabiya_shutter_frame" },
+    { action: "knock_sanctuary_gate", prop: "carved_sanctuary_knocker" },
+    { action: "lift_shield_steady", prop: "damascus_buckler_shield" },
+    { action: "release_heavy_chains", prop: "broken_iron_shackles" },
     { action: "give_sadaqah_chest", prop: "sadaqah_box" },
     { action: "set_down_burden_relief", prop: "burden_stone" },
     { action: "walk_courtyard_brisk", prop: "none" },
@@ -1628,6 +1640,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "polish_brass_astrolabe", prop: "engraved_astrolabe_cloth" },
     { action: "step_across_threshold", prop: "brass_arch_key" },
     { action: "lantern_walk", prop: "lantern" },
+    { action: "knock_sanctuary_gate", prop: "carved_sanctuary_knocker" },
+    { action: "lift_shield_steady", prop: "damascus_buckler_shield" },
+    { action: "release_heavy_chains", prop: "broken_iron_shackles" },
+    { action: "offer_water_cup", prop: "brass_water_goblet" },
+    { action: "arrange_mosque_sandals", prop: "neatly_aligned_sandals" },
+    { action: "plant_beacon_lantern", prop: "pedestal_beacon_lantern" },
     { action: "set_down_burden_relief", prop: "burden_stone" },
     { action: "open_sanctuary_doors", prop: "none" },
     { action: "write_reflection_qalam", prop: "scholar_desk" },
@@ -2693,6 +2711,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "polish_brass_astrolabe", prop: "engraved_astrolabe_cloth" };
   } else if (/(прекрач.*праг|стъпва.*праг|ключ.*врат.*светлин|step.*threshold|arch\s+key)/iu.test(low)) {
     semanticCandidate = { action: "step_across_threshold", prop: "brass_arch_key" };
+  } else if (/(почук.*врат|чука.*врат|врата.*милост|knock.*gate|knock.*door)/iu.test(low)) {
+    semanticCandidate = { action: "knock_sanctuary_gate", prop: "carved_sanctuary_knocker" };
+  } else if (/(щит.*търпени|щит.*вяр|постът.*щит|защитен.*щит|lift.*shield|buckler)/iu.test(low)) {
+    semanticCandidate = { action: "lift_shield_steady", prop: "damascus_buckler_shield" };
+  } else if (/(разкъс.*вериг|счуп.*оков|освобод.*грях|окови.*грях|release.*chains|break.*shackles)/iu.test(low)) {
+    semanticCandidate = { action: "release_heavy_chains", prop: "broken_iron_shackles" };
+  } else if (/(напои.*вод|чаша.*вод|жаден|подаде.*вод|offer.*water|water.*cup)/iu.test(low)) {
+    semanticCandidate = { action: "offer_water_cup", prop: "brass_water_goblet" };
+  } else if (/(подред.*обув|праг.*джам|адаб.*джам|сандал|arrange.*sandals)/iu.test(low)) {
+    semanticCandidate = { action: "arrange_mosque_sandals", prop: "neatly_aligned_sandals" };
+  } else if (/(постав.*фенер|запал.*фар|фар.*път|пътеводн.*светлин|plant.*beacon|beacon.*lantern)/iu.test(low)) {
+    semanticCandidate = { action: "plant_beacon_lantern", prop: "pedestal_beacon_lantern" };
   } else if (/(полее.*маслин|полива.*фиданк|лейк.*дърв|water.*olive\s+sapling)/iu.test(low)) {
     semanticCandidate = { action: "water_olive_sapling", prop: "brass_watering_can" };
   } else if (/(стяга.*торб|пътна.*чант|път.*сак|tie.*travel\s+satchel)/iu.test(low)) {
@@ -3559,6 +3589,8 @@ const INTIMATE_PROP_ACTIONS_SET: ReadonlySet<string> = new Set([
   "trim_olive_branch",
   "sketch_geometric_star",
   "polish_brass_astrolabe",
+  "offer_water_cup",
+  "arrange_mosque_sandals",
   "read_mushaf",
   "turn_from_phone",
 ]);
@@ -3567,6 +3599,10 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "console_brother_shoulder",
   "set_down_burden_relief",
   "open_sanctuary_doors",
+  "knock_sanctuary_gate",
+  "lift_shield_steady",
+  "release_heavy_chains",
+  "plant_beacon_lantern",
   "gaze_horizon_contemplate",
   "draw_well_water",
   "sweep_sanctuary_courtyard",

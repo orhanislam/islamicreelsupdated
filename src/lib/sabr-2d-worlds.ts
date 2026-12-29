@@ -4920,29 +4920,24 @@ function drawTopReadabilityGradient(
   worldId: Sabr2DWorldId,
   hasBespokePlate = false,
 ): void {
-  if (hasBespokePlate) {
-    const grad = ctx.createLinearGradient(0, 0, 0, 470);
-    grad.addColorStop(0, "rgba(5, 8, 14, 0.56)");
-    grad.addColorStop(0.55, "rgba(5, 8, 14, 0.18)");
-    grad.addColorStop(1, "rgba(5, 8, 14, 0)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, 470);
-    return;
-  }
-
-  const topAlpha =
-    worldId === "sabr_void_stage"
+  const gradH = hasBespokePlate ? 480 : 470;
+  const topAlpha = hasBespokePlate
+    ? 0.56
+    : worldId === "sabr_void_stage"
       ? 0.44
       : worldId === "sabr_departure_hall"
         ? 0.78
         : 0.68;
 
-  const grad = ctx.createLinearGradient(0, 0, 0, 460);
+  // 5-stop cosine-eased optical scrim eliminates Mach banding at the y=470 horizon edge
+  const grad = ctx.createLinearGradient(0, 0, 0, gradH);
   grad.addColorStop(0, `rgba(4, 6, 12, ${topAlpha.toFixed(3)})`);
-  grad.addColorStop(0.52, `rgba(4, 6, 12, ${(topAlpha * 0.48).toFixed(3)})`);
+  grad.addColorStop(0.28, `rgba(4, 6, 12, ${(topAlpha * 0.76).toFixed(3)})`);
+  grad.addColorStop(0.56, `rgba(4, 6, 12, ${(topAlpha * 0.42).toFixed(3)})`);
+  grad.addColorStop(0.80, `rgba(4, 6, 12, ${(topAlpha * 0.14).toFixed(3)})`);
   grad.addColorStop(1, "rgba(4, 6, 12, 0)");
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, 460);
+  ctx.fillRect(0, 0, W, gradH);
 }
 
 function drawCounterHud(
@@ -4957,22 +4952,45 @@ function drawCounterHud(
   const labelY = isClockZoom ? 1365 : 1310;
   const numY = isClockZoom ? 1458 : 1404;
 
-  const p = isClockZoom ? easeInOutCubic(progress01) : smoothstep(progress01);
+  const p = isClockZoom ? easeInOutCubic(progress01) : smootherstep(progress01);
   const rawVal = lerp(counter.from, counter.to, p);
   const intVal = Math.round(rawVal);
   const frac = Math.abs(rawVal - intVal);
-  // Subtle crisp tick pop whenever the counter clicks over to a new integer
-  const tickPop = counter.from !== counter.to ? Math.max(0, 1 - frac * 5.5) * 0.06 : 0;
+  // Subtle crisp C∞ tick pop whenever the counter clicks over to a new integer
+  const tickPop = counter.from !== counter.to ? Math.pow(Math.max(0, 1 - frac * 5.0), 2) * 0.065 : 0;
 
   ctx.save();
   const label = String(counter.label || "AGE").toUpperCase();
+  const tracked = label.split("").join(" ");
+
+  // Subtle translucent frosted glass backdrop card behind metric for guaranteed contrast on bright or dark tiles
+  ctx.font = `700 24px ${FONT_BODY}`;
+  const labelW = ctx.measureText(tracked).width;
+  ctx.font = `700 94px ${FONT_CONDENSED}`;
+  const numW = Math.max(122, ctx.measureText(String(intVal)).width);
+  const cardX = x - 22;
+  const cardY = labelY - 38;
+  const cardW = Math.max(numW, labelW) + 52;
+  const cardH = numY - labelY + 60;
+  const bgG = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
+  bgG.addColorStop(0, "rgba(10, 14, 24, 0.56)");
+  bgG.addColorStop(1, "rgba(6, 9, 16, 0.42)");
+  traceRoundedRect(ctx, cardX, cardY, cardW, cardH, 18);
+  ctx.fillStyle = bgG;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(232, 185, 84, 0.28)";
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  // Golden micro-accent top rule
+  ctx.fillStyle = "rgba(232, 185, 84, 0.78)";
+  traceRoundedRect(ctx, x, labelY - 29, 44, 3.2, 2);
+  ctx.fill();
 
   // Tracked amber-gold uppercase label above integer
   ctx.font = `700 24px ${FONT_BODY}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  // Manual clean letter spacing for reliable rendering across Skia & Canvas2D
-  const tracked = label.split("").join(" ");
   ctx.lineJoin = "round";
   ctx.strokeStyle = "rgba(8, 10, 16, 0.92)";
   ctx.lineWidth = 6;
@@ -4994,8 +5012,12 @@ function drawCounterHud(
   ctx.strokeStyle = INK_DARK;
   ctx.lineWidth = 10;
   ctx.strokeText(String(intVal), 0, 0);
-  // Pure white fill
-  ctx.fillStyle = "#FFFFFF";
+  // Subtle warm-ivory vertical sheen fill
+  const numFill = ctx.createLinearGradient(0, -76, 0, 4);
+  numFill.addColorStop(0, "#FFFFFF");
+  numFill.addColorStop(0.75, "#F8FAFC");
+  numFill.addColorStop(1, "#F5E4B8");
+  ctx.fillStyle = numFill;
   ctx.fillText(String(intVal), 0, 0);
   ctx.restore();
 
@@ -5009,13 +5031,13 @@ function drawNotificationCard(
   beatDurationSec: number,
 ): void {
   // Strictly inside TikTok safe zone: x = 140..840 (w = 700), y = 520..614 (h = 94)
-  const enterU = clamp01(beatLocalSec / 0.42);
+  const enterU = clamp01(beatLocalSec / 0.44);
   const exitRemaining = beatDurationSec - beatLocalSec;
-  const exitU = exitRemaining < 0.25 ? clamp01(exitRemaining / 0.25) : 1;
-  const alpha = smoothstep(enterU) * smoothstep(exitU);
+  const exitU = exitRemaining < 0.28 ? clamp01(exitRemaining / 0.28) : 1;
+  const alpha = smootherstep(enterU) * smootherstep(exitU);
   if (alpha < 0.02) return;
 
-  const slideY = (1 - easeOutBack(enterU)) * -44 + (1 - exitU) * -22;
+  const slideY = (1 - easeOutBack(enterU)) * -44 + (1 - smootherstep(exitU)) * -22;
   const x = 140;
   const y = 520 + slideY;
   const w = 700;
@@ -5027,23 +5049,41 @@ function drawNotificationCard(
 
   // Soft elevation shadow
   traceRoundedRect(ctx, x, y + 8, w, h, r);
-  ctx.fillStyle = "rgba(4, 6, 12, 0.48)";
+  ctx.fillStyle = "rgba(4, 6, 12, 0.50)";
   ctx.fill();
 
   // Frosted dark-mode iOS card surface
   const cardGrad = ctx.createLinearGradient(x, y, x, y + h);
-  cardGrad.addColorStop(0, "rgba(22, 28, 42, 0.92)");
-  cardGrad.addColorStop(1, "rgba(13, 17, 26, 0.90)");
+  cardGrad.addColorStop(0, "rgba(22, 28, 42, 0.93)");
+  cardGrad.addColorStop(1, "rgba(13, 17, 26, 0.91)");
   traceRoundedRect(ctx, x, y, w, h, r);
   ctx.fillStyle = cardGrad;
   ctx.fill();
 
-  // Crisp frosted glass border & subtle top highlight hairline
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+  // Subtle C∞ diagonal specular glass sheen sweep clipped cleanly to card bounds
+  const sheenPhase = clamp01((beatLocalSec - 0.35) / Math.max(1.2, beatDurationSec - 0.6));
+  const sheenEnv = Math.sin(sheenPhase * Math.PI);
+  if (sheenEnv > 0.02) {
+    ctx.save();
+    traceRoundedRect(ctx, x, y, w, h, r);
+    ctx.clip();
+    const sheenX = x - 120 + sheenPhase * (w + 240);
+    const sg = ctx.createLinearGradient(sheenX - 85, y, sheenX + 85, y + h);
+    sg.addColorStop(0, "rgba(255, 250, 232, 0)");
+    sg.addColorStop(0.5, `rgba(255, 248, 224, ${(0.11 * sheenEnv * sheenEnv).toFixed(3)})`);
+    sg.addColorStop(1, "rgba(255, 250, 232, 0)");
+    ctx.fillStyle = sg;
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+  }
+
+  // Crisp frosted glass border & warm gold top highlight hairline
+  traceRoundedRect(ctx, x, y, w, h, r);
+  ctx.strokeStyle = "rgba(244, 200, 98, 0.26)";
   ctx.lineWidth = 1.6;
   ctx.stroke();
 
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+  ctx.strokeStyle = "rgba(255, 246, 214, 0.26)";
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(x + r, y + 1);
@@ -5057,7 +5097,7 @@ function drawNotificationCard(
   traceRoundedRect(ctx, iconX, iconY, iconSize, iconSize, 13);
   ctx.fillStyle = "#12382B";
   ctx.fill();
-  ctx.strokeStyle = "rgba(244, 200, 98, 0.45)";
+  ctx.strokeStyle = "rgba(244, 200, 98, 0.48)";
   ctx.lineWidth = 1.4;
   ctx.stroke();
 
@@ -5083,7 +5123,7 @@ function drawNotificationCard(
   // Subtle timestamp on right edge of card
   ctx.font = `600 16px ${FONT_BODY}`;
   ctx.textAlign = "right";
-  ctx.fillStyle = "rgba(215, 224, 240, 0.52)";
+  ctx.fillStyle = "rgba(215, 224, 240, 0.54)";
   ctx.fillText("СЕГА", x + w - 22, y + 32);
 
   // Concise reminder text (auto-clamped cleanly to safe card interior)
@@ -5107,7 +5147,12 @@ function drawDiegeticArabicFloatOverlay(
   if (!hasBespokePlate && beat.worldId === "sabr_void_stage") return;
   if (!beat.arabicFloat || !beat.arabicFloat.trim()) return;
 
-  const fadeIn = smoothstep(progress01 * 4);
+  // Smooth C2 fade-in AND fade-out at beat exit (0% 1-frame pop on cuts!)
+  const fadeIn = smootherstep(clamp01(progress01 * 4.2));
+  const fadeOut = smootherstep(clamp01((1 - progress01) * 7.0));
+  const env = fadeIn * fadeOut;
+  if (env < 0.015) return;
+
   const hasNotifCard = Boolean(beat.notificationCard && beat.notificationCard.text);
   const baseY = hasNotifCard
     ? 685
@@ -5118,12 +5163,28 @@ function drawDiegeticArabicFloatOverlay(
   const x = clamp(480, SAFE_LEFT + 80, SAFE_RIGHT - 80);
 
   ctx.save();
-  ctx.globalAlpha = 0.92 * fadeIn;
+  // Soft warm volumetric halo behind Arabic dhikr calligraphy for luxury readability
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  ctx.translate(x, y);
+  ctx.scale(1.0, 0.34);
+  const haloR = 230;
+  const hg = ctx.createRadialGradient(0, 0, 12, 0, 0, haloR);
+  hg.addColorStop(0, `rgba(246, 213, 126, ${(0.22 * env).toFixed(3)})`);
+  hg.addColorStop(0.55, `rgba(218, 165, 52, ${(0.08 * env).toFixed(3)})`);
+  hg.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = hg;
+  ctx.beginPath();
+  ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.globalAlpha = 0.94 * env;
   ctx.font = `700 40px ${FONT_ARABIC}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.strokeStyle = "rgba(6, 9, 14, 0.86)";
-  ctx.lineWidth = 6;
+  ctx.lineWidth = 6.5;
   ctx.strokeText(beat.arabicFloat.trim(), x, y, SAFE_RIGHT - SAFE_LEFT - 40);
   ctx.fillStyle = "#F6D57E";
   ctx.fillText(beat.arabicFloat.trim(), x, y, SAFE_RIGHT - SAFE_LEFT - 40);
