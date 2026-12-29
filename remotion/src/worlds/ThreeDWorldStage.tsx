@@ -174,6 +174,23 @@ const SceneContents: React.FC<{
                   opacity={0.28 + 0.06 * Math.sin(tSec * 2) + 0.03 * Math.sin(tSec * 3.7 + 0.8)}
                 />
               </mesh>
+              {/* Pass 9: Low-poly volumetric arch-crest golden light shafts (SwiftShader-fast depth beams) */}
+              {[-0.65, 0, 0.65].map((rx, rIdx) => (
+                <mesh
+                  key={`arch-ray-${rIdx}`}
+                  position={[rx * 1.1, 2.55, 0.45]}
+                  rotation={[0.26, 0, -rx * 0.24]}
+                >
+                  <coneGeometry args={[0.92, 5.4, 8, 1, true]} />
+                  <meshBasicMaterial
+                    color={accentColor}
+                    transparent
+                    opacity={0.075 + 0.025 * Math.sin(tSec * 1.85 + rIdx * 1.4)}
+                    side={THREE.DoubleSide}
+                    depthWrite={false}
+                  />
+                </mesh>
+              ))}
             </group>
 
             {/* Flanking 3D Colonnade Pillars receding into depth */}

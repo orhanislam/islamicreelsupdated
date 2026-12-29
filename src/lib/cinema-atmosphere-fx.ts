@@ -654,7 +654,10 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "mihrab_triple_veil_part" ||
     t === "andalusian_star_filigree_iris" ||
     t === "celestial_crescent_veil_sweep" ||
-    t === "courtyard_arch_column_part"
+    t === "courtyard_arch_column_part" ||
+    t === "qandil_lantern_bloom_iris" ||
+    t === "muqarnas_vault_curtain_reveal" ||
+    t === "calligraphy_gold_ribbon_wipe"
   );
 }
 
@@ -3201,6 +3204,157 @@ export function compositeExtendedCinemaTransition(params: {
       colG.addColorStop(1, "rgba(255, 240, 186, 0)");
       ctx.fillStyle = colG;
       ctx.fillRect(W * 0.5 - 120, 0, 240, H);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "qandil_lantern_bloom_iris") {
+    const e = easeInOutQuart(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.46;
+    const maxR = Math.hypot(W * 0.5, H * 0.54) * 1.2;
+    const rad = e * maxR;
+    const traceQandil = (radius: number) => {
+      ctx.beginPath();
+      const sides = 8;
+      for (let i = 0; i <= sides; i++) {
+        const a = (i / sides) * Math.PI * 2 - Math.PI * 0.5;
+        const px = cx + Math.cos(a) * radius * 0.94;
+        const py = cy + Math.sin(a) * radius * 1.06;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 1) {
+      ctx.save();
+      traceQandil(rad);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.72;
+    if (rimA > 0.01 && rad > 4 && rad < maxR * 0.99) {
+      strokeOpticalGoldRim(() => traceQandil(rad), rimA, 1.05);
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "muqarnas_vault_curtain_reveal") {
+    const e = easeInOutQuart(t);
+    drawNext();
+    const gap = e * (W * 0.54);
+    if (gap < W * 0.52) {
+      // Left scalloped muqarnas vault curtain gliding smoothly left
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.max(0, W * 0.5 - gap), 0);
+      for (let s = 1; s <= 4; s++) {
+        const yMid = ((s - 0.5) / 4) * H;
+        const yEnd = (s / 4) * H;
+        const archOut = Math.sin(e * Math.PI) * 34;
+        ctx.quadraticCurveTo(Math.max(0, W * 0.5 - gap - archOut), yMid, Math.max(0, W * 0.5 - gap), yEnd);
+      }
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.clip();
+      ctx.translate(-gap * 0.38, 0);
+      drawPrev();
+      ctx.restore();
+
+      // Right scalloped muqarnas vault curtain gliding smoothly right
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(W, 0);
+      ctx.lineTo(Math.min(W, W * 0.5 + gap), 0);
+      for (let s = 1; s <= 4; s++) {
+        const yMid = ((s - 0.5) / 4) * H;
+        const yEnd = (s / 4) * H;
+        const archOut = Math.sin(e * Math.PI) * 34;
+        ctx.quadraticCurveTo(Math.min(W, W * 0.5 + gap + archOut), yMid, Math.min(W, W * 0.5 + gap), yEnd);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.clip();
+      ctx.translate(gap * 0.38, 0);
+      drawPrev();
+      ctx.restore();
+    }
+    const spillA = smoothBell(t) * 0.56;
+    if (spillA > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const vg = ctx.createLinearGradient(W * 0.5 - 140, 0, W * 0.5 + 140, 0);
+      vg.addColorStop(0, "rgba(255, 238, 178, 0)");
+      vg.addColorStop(0.5, `rgba(255, 248, 214, ${spillA.toFixed(3)})`);
+      vg.addColorStop(1, "rgba(255, 238, 178, 0)");
+      ctx.fillStyle = vg;
+      ctx.fillRect(W * 0.5 - 140, 0, 280, H);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "calligraphy_gold_ribbon_wipe") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const slant = W * 0.20;
+    const sweepX = -slant - 8 + e * (W + slant * 2 + 16);
+    if (sweepX + slant > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(sweepX + slant * 0.5, 0);
+      ctx.bezierCurveTo(
+        sweepX + slant * 0.9,
+        H * 0.33,
+        sweepX - slant * 0.4,
+        H * 0.67,
+        sweepX - slant * 0.5,
+        H,
+      );
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const ribbonA = smoothBell(t) * 0.62;
+    if (ribbonA > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(255, 234, 152, ${(ribbonA * 0.72).toFixed(3)})`;
+      ctx.lineWidth = 28;
+      ctx.beginPath();
+      ctx.moveTo(sweepX + slant * 0.5, 0);
+      ctx.bezierCurveTo(
+        sweepX + slant * 0.9,
+        H * 0.33,
+        sweepX - slant * 0.4,
+        H * 0.67,
+        sweepX - slant * 0.5,
+        H,
+      );
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(255, 250, 224, ${ribbonA.toFixed(3)})`;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
       ctx.restore();
     }
     return;

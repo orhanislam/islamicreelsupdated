@@ -789,9 +789,9 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
 function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSlice[] {
   const slices = input.map((s) => ({ ...s }));
 
-  // 1. Split overly long beats (> 2.95s) if under max 40 beats for denser, tighter visual cadence
+  // 1. Split overly long beats (> 2.80s) if under max 44 beats for denser, tighter visual cadence
   let guard = 0;
-  while (slices.length < 40 && guard++ < 40) {
+  while (slices.length < 44 && guard++ < 44) {
     let longestIdx = -1;
     let longestDur = 0;
     for (let i = 0; i < slices.length; i++) {
@@ -801,8 +801,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         longestIdx = i;
       }
     }
-    if (longestIdx === -1 || (longestDur <= 2.95 && slices.length >= 4)) break;
-    if (longestDur < 1.50) break;
+    if (longestIdx === -1 || (longestDur <= 2.80 && slices.length >= 4)) break;
+    if (longestDur < 1.42) break;
 
     const target = slices[longestIdx];
     const words = target.text.split(/\s+/).filter(Boolean);
@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 1.45s) or exceed max 40 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 1.38s) or exceed max 44 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -856,8 +856,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 40;
-    const isTooShort = shortestDur < 1.45;
+    const needTrim = slices.length > 44;
+    const isTooShort = shortestDur < 1.38;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
 
@@ -1541,6 +1541,8 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_mosque_courtyard: [
     { action: "salah_ruku_sujood", prop: "prayer_mat" },
+    { action: "hang_mosque_arch_qandil", prop: "chained_brass_qandil" },
+    { action: "draw_zamzam_stone_well", prop: "carved_well_pulley" },
     { action: "unfold_clean_sajjadah_arch", prop: "mihrab_prayer_sajjadah" },
     { action: "pour_rainwater_stone_trough", prop: "stone_water_trough" },
     { action: "mend_courtyard_arch_stone", prop: "carved_keystone_block" },
@@ -1569,6 +1571,8 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_night_room: [
     { action: "read_mushaf", prop: "mushaf" },
+    { action: "inscribe_parchment_kitab", prop: "angled_calligraphy_desk" },
+    { action: "hang_mosque_arch_qandil", prop: "chained_brass_qandil" },
     { action: "open_knowledge_book_chest", prop: "cedar_manuscript_chest" },
     { action: "unfold_clean_sajjadah_arch", prop: "mihrab_prayer_sajjadah" },
     { action: "open_mashrabiya_shutter", prop: "mashrabiya_shutter_frame" },
@@ -1593,6 +1597,8 @@ const WORLD_ACTION_ROSTER: Record<
   sabr_mountain_ascent: [
     { action: "climb_burden", prop: "burden_stone" },
     { action: "set_down_burden_relief", prop: "burden_stone" },
+    { action: "distribute_grain_sadaqah", prop: "woven_grain_measure" },
+    { action: "shield_flame_lantern_wind", prop: "wind_guarded_lantern" },
     { action: "tend_pomegranate_orchard_branch", prop: "pomegranate_bough_trellis" },
     { action: "mend_courtyard_arch_stone", prop: "carved_keystone_block" },
     { action: "sweep_fallen_leaves_path", prop: "palm_frond_sweeper" },
@@ -1608,6 +1614,9 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_desert_lantern: [
     { action: "lantern_walk", prop: "lantern" },
+    { action: "secure_caravan_tent_peg", prop: "cedar_tent_mallet" },
+    { action: "shield_flame_lantern_wind", prop: "wind_guarded_lantern" },
+    { action: "draw_zamzam_stone_well", prop: "carved_well_pulley" },
     { action: "pour_rainwater_stone_trough", prop: "stone_water_trough" },
     { action: "walk_lantern_procession", prop: "swinging_brass_fanous" },
     { action: "raise_crescent_beacon", prop: "crescent_lantern_staff" },
@@ -2785,6 +2794,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "tend_pomegranate_orchard_branch", prop: "pomegranate_bough_trellis" };
   } else if (/(премахн.*препятств|помет.*лист|чиста.*пътек|sweep.*leaves|clear.*harm)/iu.test(low)) {
     semanticCandidate = { action: "sweep_fallen_leaves_path", prop: "palm_frond_sweeper" };
+  } else if (/(земзем|кладенец.*въже|извад.*вода|draw.*zamzam|stone.*well.*pulley)/iu.test(low)) {
+    semanticCandidate = { action: "draw_zamzam_stone_well", prop: "carved_well_pulley" };
+  } else if (/(окач.*кандил|храмов.*полилей|арк.*кандил|hang.*qandil|mosque.*qandil)/iu.test(low)) {
+    semanticCandidate = { action: "hang_mosque_arch_qandil", prop: "chained_brass_qandil" };
+  } else if (/(препис.*китаб|калиграф.*писал|мастилниц.*пергамент|inscribe.*kitab|calligraphy.*desk)/iu.test(low)) {
+    semanticCandidate = { action: "inscribe_parchment_kitab", prop: "angled_calligraphy_desk" };
+  } else if (/(раздав.*зърн|садака.*жито|мярка.*зърн|grain.*sadaqah|distribute.*grain)/iu.test(low)) {
+    semanticCandidate = { action: "distribute_grain_sadaqah", prop: "woven_grain_measure" };
+  } else if (/(вържи.*камил|таваку.*кол|заби.*кол|tent.*peg|tawakkul.*peg)/iu.test(low)) {
+    semanticCandidate = { action: "secure_caravan_tent_peg", prop: "cedar_tent_mallet" };
+  } else if (/(закрил.*пламък|пази.*фенер.*вятър|shield.*flame|guard.*lantern.*wind)/iu.test(low)) {
+    semanticCandidate = { action: "shield_flame_lantern_wind", prop: "wind_guarded_lantern" };
   } else if (/(напои.*пътник|вода.*жад|подай.*вода|share.*water.*traveler|water.*thirsty)/iu.test(low)) {
     semanticCandidate = { action: "share_water_traveler", prop: "traveler_water_flask" };
   } else if (/(преведе.*възраст|подкрепи.*старец|уважен.*възраст|guide.*elder|help.*elder)/iu.test(low)) {
@@ -3737,6 +3758,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "open_knowledge_book_chest",
   "tend_pomegranate_orchard_branch",
   "sweep_fallen_leaves_path",
+  "draw_zamzam_stone_well",
+  "hang_mosque_arch_qandil",
+  "inscribe_parchment_kitab",
+  "distribute_grain_sadaqah",
+  "secure_caravan_tent_peg",
+  "shield_flame_lantern_wind",
   "open_mashrabiya_shutter",
   "pour_zamzam_cup",
   "unfasten_travel_cloak",
@@ -4278,6 +4305,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "andalusian_star_filigree_iris",
     "celestial_crescent_veil_sweep",
     "courtyard_arch_column_part",
+    "qandil_lantern_bloom_iris",
+    "muqarnas_vault_curtain_reveal",
+    "calligraphy_gold_ribbon_wipe",
     "dissolve",
     "whip_slide",
   ];

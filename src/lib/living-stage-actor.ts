@@ -1289,6 +1289,102 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "qandil_amber_cascade") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const qA = bell * bell;
+    if (qA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 480 + 300;
+      const topY = floorY - 340;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Soft descending amber veil from hanging sanctuary qandil
+      const qg = ctx.createRadialGradient(cx, topY + 60, 14, cx, topY + 120, 220);
+      qg.addColorStop(0, `rgba(255, 249, 212, ${(0.44 * qA).toFixed(3)})`);
+      qg.addColorStop(0.5, `rgba(248, 198, 86, ${(0.20 * qA).toFixed(3)})`);
+      qg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = qg;
+      ctx.beginPath();
+      ctx.arc(cx, topY + 120, 220, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Gently drifting golden qandil motes descending in calm harmonic sway
+      for (let i = 0; i < 7; i++) {
+        const mp = (((tSec * 1.05 + i * 0.143) % 1) + 1) % 1;
+        const mS = Math.sin(mp * Math.PI);
+        const ma = mS * mS * qA * 0.80;
+        const mx = cx + Math.sin(tSec * 1.6 + i * 1.9) * (46 + (i % 3) * 24);
+        const my = topY + 24 + mp * 240;
+        ctx.fillStyle = `rgba(255, 240, 174, ${ma.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 1.8 + (1 - mp) * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "tawakkul_steadfast_rings") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const rA = bell * bell;
+    if (rA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 520 + 280;
+      const fy = floorY - 8;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 4; i++) {
+        const rp = (((tSec * 0.95 + i * 0.25) % 1) + 1) % 1;
+        const rS = Math.sin(rp * Math.PI);
+        const ra = rS * rS * rA * 0.74;
+        ctx.strokeStyle = `rgba(248, 212, 124, ${ra.toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(cx, fy, 32 + rp * 180, 7 + rp * 34, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Rising steadfast warm desert embers
+      for (let i = 0; i < 6; i++) {
+        const ep = (((tSec * 1.2 + i * 0.167) % 1) + 1) % 1;
+        const eS = Math.sin(ep * Math.PI);
+        const ea = eS * eS * rA * 0.78;
+        const ex = cx + (i - 2.5) * 34 + Math.sin(tSec * 1.8 + i) * 6;
+        const ey = fy - ep * 125;
+        ctx.fillStyle = `rgba(255, 232, 152, ${ea.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 1.9 + (1 - ep) * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "sadaqah_grain_blessing") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const gA = bell * bell;
+    if (gA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 520 + 280;
+      const fy = floorY - 14;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Seven-ear golden grain blessing burst blooming upward (evoking Quran 2:261)
+      const bg = ctx.createRadialGradient(cx, fy - 42, 8, cx, fy - 42, 165);
+      bg.addColorStop(0, `rgba(255, 246, 198, ${(0.40 * gA).toFixed(3)})`);
+      bg.addColorStop(0.55, `rgba(245, 199, 107, ${(0.18 * gA).toFixed(3)})`);
+      bg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(cx, fy - 42, 165, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 7; i++) {
+        const gp = (((tSec * 1.35 + i * 0.143) % 1) + 1) % 1;
+        const gS = Math.sin(gp * Math.PI);
+        const ga = gS * gS * gA * 0.84;
+        const spreadAngle = ((i - 3) / 3) * 0.62;
+        const gx = cx + Math.sin(spreadAngle) * gp * 145;
+        const gy = fy - gp * 155 + Math.pow(gp, 2) * 28;
+        ctx.fillStyle = `rgba(255, 232, 134, ${ga.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(gx, gy, 3.0, 1.8, spreadAngle, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 }
 

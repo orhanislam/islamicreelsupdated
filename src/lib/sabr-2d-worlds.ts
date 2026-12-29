@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "qandil_lantern_bloom_iris" ||
+    transition === "muqarnas_vault_curtain_reveal" ||
+    transition === "calligraphy_gold_ribbon_wipe"
+  ) {
+    base = 0.50; // 30 intermediate frames @ 60fps for Pass 9 optical qandil, muqarnas & calligraphy sweeps
+  } else if (
     transition === "andalusian_star_filigree_iris" ||
     transition === "celestial_crescent_veil_sweep" ||
     transition === "courtyard_arch_column_part"

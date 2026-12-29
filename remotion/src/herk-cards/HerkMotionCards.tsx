@@ -336,9 +336,15 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
             fps,
             config: { damping: 14, stiffness: 135, mass: 0.85 },
           });
+          // Pass 9: Deterministic C∞ specular golden shimmer across kinetic_stat highlight bar (0% wrap flash)
+          const statSheen = (((globalFrame / Math.max(1, fps)) * 0.42) % 1 + 1) % 1;
+          const statSheenEnv = Math.sin(statSheen * Math.PI);
+          const statSheenX = -35 + statSheen * 170;
           return (
             <div
               style={{
+                position: "relative",
+                overflow: "hidden",
                 textAlign: "center",
                 padding: "16px 32px 18px",
                 borderRadius: 28,
@@ -347,7 +353,17 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               }}
             >
               <div
+                aria-hidden="true"
                 style={{
+                  position: "absolute",
+                  inset: 0,
+                  pointerEvents: "none",
+                  background: `linear-gradient(110deg, transparent ${statSheenX - 18}%, rgba(255,248,218,${(0.14 * statSheenEnv * statSheenEnv).toFixed(3)}) ${statSheenX}%, transparent ${statSheenX + 18}%)`,
+                }}
+              />
+              <div
+                style={{
+                  position: "relative",
                   fontSize: 40,
                   fontWeight: 800,
                   color: palette.textPrimary,
@@ -360,6 +376,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               </div>
               <div
                 style={{
+                  position: "relative",
                   fontSize: 52,
                   fontWeight: 900,
                   color: palette.accent,
@@ -374,6 +391,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               </div>
               <div
                 style={{
+                  position: "relative",
                   width: `${interpolate(accentEnter, [0, 1], [0, 220], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px`,
                   height: 4,
                   borderRadius: 4,
@@ -407,7 +425,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
         </div>
       )}
 
-      {/* 5. Golden Retention Progress Bar + Brand Tag */}
+      {/* 5. Golden Retention Progress Bar + Leading Optical Spark + Brand Tag */}
       <div
         style={{
           position: "absolute",
@@ -417,17 +435,35 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
           height: 5,
           borderRadius: 99,
           background: "rgba(255,255,255,0.16)",
-          overflow: "hidden",
+          overflow: "visible",
         }}
       >
         <div
           style={{
+            position: "relative",
             width: `${videoProg * 100}%`,
             height: "100%",
+            borderRadius: 99,
             background: palette.accent,
             boxShadow: `0 0 12px ${palette.accentGlow}`,
           }}
-        />
+        >
+          {videoProg > 0.01 && videoProg < 0.995 && (
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                right: -4,
+                top: -2.5,
+                width: 10,
+                height: 10,
+                borderRadius: 999,
+                background: "#FFFBE6",
+                boxShadow: `0 0 12px ${palette.accent}, 0 0 22px ${palette.accentGlow}`,
+              }}
+            />
+          )}
+        </div>
       </div>
       <div
         style={{
