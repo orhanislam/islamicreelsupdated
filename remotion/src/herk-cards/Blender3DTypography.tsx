@@ -102,6 +102,8 @@ const Extruded3DTextMesh: React.FC<{
   const sheenEnv = Math.sin(sheenNorm * Math.PI);
 
   const activeLiftY = !isTitle && variant !== "arabic" ? -3.4 * goldBlend : 0;
+  // Pass 12: Tactile C2 active-word 3D pitch settle (0% snap on word onset/release)
+  const activeTiltX = !isTitle && variant !== "arabic" ? -4.2 * goldBlend : 0;
 
   return (
     <span
@@ -109,7 +111,7 @@ const Extruded3DTextMesh: React.FC<{
         position: "relative",
         display: "inline-block",
         transformStyle: "preserve-3d",
-        transform: `translate3d(0, ${activeLiftY.toFixed(2)}px, ${popZ}px) scale(${scale})`,
+        transform: `translate3d(0, ${activeLiftY.toFixed(2)}px, ${popZ}px) rotateX(${activeTiltX.toFixed(2)}deg) scale(${scale})`,
         fontFamily,
         fontSize,
         fontWeight: variant === "arabic" ? 700 : 900,

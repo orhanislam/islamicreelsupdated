@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "saff_colonnade_light_curtain" ||
+    transition === "astrolabe_celestial_ring_iris" ||
+    transition === "kufic_ribbon_diagonal_veil"
+  ) {
+    base = 0.57; // 34 intermediate frames @ 60fps for Pass 12 optical colonnade curtain, astrolabe iris & kufic ribbon veil
+  } else if (
     transition === "mashrabiya_lattice_bloom" ||
     transition === "mihrab_golden_curtain_part" ||
     transition === "crescent_meridian_arc_sweep"

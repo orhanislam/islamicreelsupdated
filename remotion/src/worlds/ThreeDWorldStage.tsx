@@ -217,31 +217,52 @@ const SceneContents: React.FC<{
               ))}
             </group>
 
-            {/* Flanking 3D Colonnade Pillars receding into depth */}
-            {[-3.2, -6.4, -9.6].map((z, idx) => (
-              <React.Fragment key={`col-${idx}`}>
-                <group position={[-4.2, -2.4, z]}>
-                  <mesh position={[0, 2.5, 0]}>
-                    <cylinderGeometry args={[0.26, 0.32, 5.0, 14]} />
-                    <meshStandardMaterial color={stoneColor} roughness={0.5} metalness={0.3} />
-                  </mesh>
-                  <mesh position={[0, 5.1, 0]}>
-                    <boxGeometry args={[0.85, 0.28, 0.85]} />
-                    <meshStandardMaterial color={accentColor} roughness={0.35} metalness={0.65} />
-                  </mesh>
-                </group>
-                <group position={[4.2, -2.4, z]}>
-                  <mesh position={[0, 2.5, 0]}>
-                    <cylinderGeometry args={[0.26, 0.32, 5.0, 14]} />
-                    <meshStandardMaterial color={stoneColor} roughness={0.5} metalness={0.3} />
-                  </mesh>
-                  <mesh position={[0, 5.1, 0]}>
-                    <boxGeometry args={[0.85, 0.28, 0.85]} />
-                    <meshStandardMaterial color={accentColor} roughness={0.35} metalness={0.65} />
-                  </mesh>
-                </group>
-              </React.Fragment>
-            ))}
+            {/* Flanking 3D Colonnade Pillars receding into depth + Pass 12 glowing brass pillar sconces */}
+            {[-3.2, -6.4, -9.6].map((z, idx) => {
+              const sconcePulse = 0.85 + 0.15 * Math.sin(tSec * 2.6 + idx * 1.4);
+              return (
+                <React.Fragment key={`col-${idx}`}>
+                  <group position={[-4.2, -2.4, z]}>
+                    <mesh position={[0, 2.5, 0]}>
+                      <cylinderGeometry args={[0.26, 0.32, 5.0, 14]} />
+                      <meshStandardMaterial color={stoneColor} roughness={0.5} metalness={0.3} />
+                    </mesh>
+                    <mesh position={[0, 5.1, 0]}>
+                      <boxGeometry args={[0.85, 0.28, 0.85]} />
+                      <meshStandardMaterial color={accentColor} roughness={0.35} metalness={0.65} />
+                    </mesh>
+                    <mesh position={[0.38, 3.25, 0]}>
+                      <cylinderGeometry args={[0.09, 0.06, 0.24, 6]} />
+                      <meshStandardMaterial
+                        color="#FFF4CC"
+                        emissive={accentColor}
+                        emissiveIntensity={1.15 * sconcePulse}
+                        roughness={0.2}
+                      />
+                    </mesh>
+                  </group>
+                  <group position={[4.2, -2.4, z]}>
+                    <mesh position={[0, 2.5, 0]}>
+                      <cylinderGeometry args={[0.26, 0.32, 5.0, 14]} />
+                      <meshStandardMaterial color={stoneColor} roughness={0.5} metalness={0.3} />
+                    </mesh>
+                    <mesh position={[0, 5.1, 0]}>
+                      <boxGeometry args={[0.85, 0.28, 0.85]} />
+                      <meshStandardMaterial color={accentColor} roughness={0.35} metalness={0.65} />
+                    </mesh>
+                    <mesh position={[-0.38, 3.25, 0]}>
+                      <cylinderGeometry args={[0.09, 0.06, 0.24, 6]} />
+                      <meshStandardMaterial
+                        color="#FFF4CC"
+                        emissive={accentColor}
+                        emissiveIntensity={1.15 * sconcePulse}
+                        roughness={0.2}
+                      />
+                    </mesh>
+                  </group>
+                </React.Fragment>
+              );
+            })}
           </>
         )}
 

@@ -34,10 +34,12 @@ export type NoorTransitionKind =
   | "mashrabiya_star_bloom"
   | "sanctuary_gate_part"
   | "muqarnas_lantern_iris"
-  | "silk_dawn_ribbon_wipe";
+  | "silk_dawn_ribbon_wipe"
+  | "mihrab_colonnade_veil_part"
+  | "celestial_astrolabe_bloom_iris";
 
 /**
- * Resolves silky 28-36 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-38 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -47,6 +49,11 @@ export function resolveNoorTransitionDurationSec(
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (
+    kind === "mihrab_colonnade_veil_part" ||
+    kind === "celestial_astrolabe_bloom_iris"
+  ) {
+    base = 0.63; // 38 intermediate frames @ 60fps for Pass 12 architectural colonnade veil & celestial astrolabe bloom
+  } else if (
     kind === "mashrabiya_light_veil_reveal" ||
     kind === "astrolabe_arc_iris_dissolve" ||
     kind === "mashrabiya_star_bloom" ||
@@ -136,11 +143,15 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_night_masjid_tahajjud" ||
     activeBeat.sceneId === "sabr_grand_arch_chandeliers"
   ) {
-    return activeBeat.shotIndex % 3 === 0
-      ? "qandil_halo_dissolve"
-      : activeBeat.shotIndex % 2 === 0
-        ? "mihrab_arch_iris"
-        : "andalusian_arch_curtain";
+    const archCycle: readonly NoorTransitionKind[] = [
+      "qandil_halo_dissolve",
+      "mihrab_colonnade_veil_part",
+      "sanctuary_gate_part",
+      "muqarnas_lantern_iris",
+      "mihrab_arch_iris",
+      "andalusian_arch_curtain",
+    ];
+    return archCycle[activeBeat.shotIndex % archCycle.length];
   }
 
   if (
@@ -148,18 +159,28 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_celestial_cosmos_ayat" ||
     activeBeat.sceneId === "sabr_moonlight_prayer_dua"
   ) {
-    return activeBeat.shotIndex % 2 === 0 ? "astrolabe_arc_iris_dissolve" : "crescent_moon_iris";
+    const starCycle: readonly NoorTransitionKind[] = [
+      "celestial_astrolabe_bloom_iris",
+      "astrolabe_arc_iris_dissolve",
+      "crescent_moon_iris",
+      "mashrabiya_star_bloom",
+    ];
+    return starCycle[activeBeat.shotIndex % starCycle.length];
   }
 
   if (
     activeBeat.sceneId === "scene_mountain_fajr_sunrise" ||
     activeBeat.sceneId === "scene_serene_lake_reflection"
   ) {
-    return "dawn_horizon_curtain";
+    return activeBeat.shotIndex % 2 === 0 ? "silk_dawn_ribbon_wipe" : "dawn_horizon_curtain";
   }
 
   if (activeBeat.sceneId === "scene_reading_book_sanctuary") {
-    return activeBeat.shotIndex % 2 === 0 ? "star_girih_iris" : "calligraphy_sweep_reveal";
+    return activeBeat.shotIndex % 3 === 0
+      ? "mashrabiya_star_bloom"
+      : activeBeat.shotIndex % 2 === 0
+        ? "star_girih_iris"
+        : "calligraphy_sweep_reveal";
   }
   if (activeBeat.sceneId === "sabr_warm_room_nasiha") {
     return activeBeat.shotIndex % 2 === 0 ? "mashrabiya_light_veil_reveal" : "calligraphy_sweep_reveal";
@@ -1211,6 +1232,135 @@ export function renderShotTransition(params: {
       ctx.fillStyle = rg;
       ctx.fillRect(frontX - bandW - slant * 0.5, 0, bandW * 2 + slant, H);
       ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "mihrab_colonnade_veil_part") {
+    const pulse = smoothBell(u);
+    const partEase = 0.5 - 0.5 * Math.cos(u * Math.PI);
+    const halfW = partEase * (W * 0.58);
+
+    if (halfW > 0.5) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(W * 0.5 - halfW, 0, halfW * 2, H);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+
+      // 6-band feathered vertical colonnade edge dissolve
+      const bands = 6;
+      const feather = 56;
+      for (let b = 0; b < bands; b++) {
+        const frac = (b + 0.5) / bands;
+        const a = smootherstep01(1 - frac) * 0.36 * pulse;
+        if (a < 0.005) continue;
+        const shift = (b + 1) * (feather / bands);
+        const bw = feather / bands + 1.2;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.beginPath();
+        ctx.rect(W * 0.5 - halfW - shift, 0, bw, H);
+        ctx.rect(W * 0.5 + halfW + shift - bw, 0, bw, H);
+        ctx.clip();
+        ctx.drawImage(offCanvas, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const cg = ctx.createRadialGradient(W * 0.5, H * 0.45, 24, W * 0.5, H * 0.45, W * 0.56);
+      cg.addColorStop(0, hexAlpha("#FFFBF0", pulse * 0.38));
+      cg.addColorStop(0.55, hexAlpha(activeBeat.palette.accentWarm || "#F5C76B", pulse * 0.24));
+      cg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = cg;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = hexAlpha("#FFF4CC", pulse * 0.44);
+      ctx.fillRect(W * 0.5 - halfW - 4, 0, 8, H);
+      ctx.fillRect(W * 0.5 + halfW - 4, 0, 8, H);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "celestial_astrolabe_bloom_iris") {
+    const pulse = smoothBell(u);
+    const irisEase = 0.5 - 0.5 * Math.cos(u * Math.PI);
+    const cx = clamp01(activeBeat.lightSource.x01) * W * 0.5 + W * 0.25;
+    const cy = clamp01(activeBeat.lightSource.y01) * H * 0.35 + H * 0.28;
+    const maxR = Math.hypot(W, H) * 1.02;
+    const rad = irisEase * maxR;
+
+    const traceAstrolabe = (r: number) => {
+      ctx.beginPath();
+      const petals = 12;
+      const steps = 72;
+      for (let i = 0; i <= steps; i++) {
+        const ang = (i / steps) * Math.PI * 2 - Math.PI * 0.5 + (1 - irisEase) * 0.32;
+        const wave = 1 + 0.048 * Math.cos(ang * petals);
+        const rr = r * wave;
+        const px = cx + Math.cos(ang) * rr;
+        const py = cy + Math.sin(ang) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+
+    if (rad > 1) {
+      ctx.save();
+      traceAstrolabe(rad);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+
+      // 5-ring soft outer astrolabe optical feather
+      for (let rp = 1; rp <= 5; rp++) {
+        const frac = rp / 5;
+        const ringAlpha = smootherstep01(1 - frac) * 0.32 * pulse;
+        if (ringAlpha < 0.005) continue;
+        ctx.save();
+        ctx.globalAlpha = ringAlpha;
+        traceAstrolabe(rad + frac * 68);
+        ctx.clip();
+        ctx.drawImage(offCanvas, 0, 0);
+        ctx.restore();
+      }
+
+      if (pulse > 0.004) {
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        ctx.strokeStyle = hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", pulse * 0.56);
+        ctx.lineWidth = 9;
+        traceAstrolabe(rad);
+        ctx.stroke();
+        ctx.strokeStyle = hexAlpha("#FFFBF0", pulse * 0.44);
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad * 0.90, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     if (u > 0.96) {

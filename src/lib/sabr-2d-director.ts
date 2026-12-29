@@ -789,9 +789,9 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
 function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSlice[] {
   const slices = input.map((s) => ({ ...s }));
 
-  // 1. Split overly long beats (> 2.65s) if under max 48 beats for denser, tighter visual cadence
+  // 1. Split overly long beats (> 2.50s) if under max 52 beats for denser, tighter visual cadence
   let guard = 0;
-  while (slices.length < 48 && guard++ < 48) {
+  while (slices.length < 52 && guard++ < 52) {
     let longestIdx = -1;
     let longestDur = 0;
     for (let i = 0; i < slices.length; i++) {
@@ -801,8 +801,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         longestIdx = i;
       }
     }
-    if (longestIdx === -1 || (longestDur <= 2.65 && slices.length >= 4)) break;
-    if (longestDur < 1.35) break;
+    if (longestIdx === -1 || (longestDur <= 2.50 && slices.length >= 4)) break;
+    if (longestDur < 1.32) break;
 
     const target = slices[longestIdx];
     const words = target.text.split(/\s+/).filter(Boolean);
@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 1.30s) or exceed max 48 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 1.25s) or exceed max 52 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -856,8 +856,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 48;
-    const isTooShort = shortestDur < 1.30;
+    const needTrim = slices.length > 52;
+    const isTooShort = shortestDur < 1.25;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
 
@@ -2914,6 +2914,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "offer_date_bowl_guest", prop: "brass_date_platter" };
   } else if (/(слънчев.*кибл|отбележ.*кибл|гномон.*часовник|qibla.*sundial|qibla.*dial)/iu.test(low)) {
     semanticCandidate = { action: "mark_qibla_stone_sundial", prop: "carved_qibla_dial" };
+  } else if (/(розов.*вод|ибрик.*розов|благоухан.*съд|rosewater.*basin|copper.*ewer)/iu.test(low)) {
+    semanticCandidate = { action: "pour_rosewater_basin", prop: "copper_rosewater_ewer" };
+  } else if (/(купол.*полумесец|връх.*купол|гради.*джами|dome.*finial|crescent.*spire)/iu.test(low)) {
+    semanticCandidate = { action: "lift_crescent_dome_finial", prop: "brass_dome_finial" };
+  } else if (/(сафф|редиц.*намаз|джамаат.*килим|разгър.*килим|unroll.*saff|prayer.*row)/iu.test(low)) {
+    semanticCandidate = { action: "unroll_carpet_saff_row", prop: "embroidered_saff_runner" };
+  } else if (/(нар|наров.*градин|плод.*нар|бере.*плод|pomegranate.*harvest|pick.*pomegranate)/iu.test(low)) {
+    semanticCandidate = { action: "tend_pomegranate_harvest", prop: "woven_pomegranate_basket" };
+  } else if (/(куфи|гравир.*мед|калиграф.*плоч|изпис.*плоч|kufic.*plate|engrave.*brass)/iu.test(low)) {
+    semanticCandidate = { action: "inscribe_kufic_brass_plate", prop: "engraved_brass_tablet" };
+  } else if (/(камен.*мост|фенер.*мост|премина.*мост|lantern.*bridge|stone.*footbridge)/iu.test(low)) {
+    semanticCandidate = { action: "guide_lantern_footbridge", prop: "stone_arch_lantern" };
   } else if (/(напои.*пътник|вода.*жад|подай.*вода|share.*water.*traveler|water.*thirsty)/iu.test(low)) {
     semanticCandidate = { action: "share_water_traveler", prop: "traveler_water_flask" };
   } else if (/(преведе.*възраст|подкрепи.*старец|уважен.*възраст|guide.*elder|help.*elder)/iu.test(low)) {
@@ -3901,6 +3913,11 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "hang_calligraphy_wall_plaque",
   "prune_courtyard_fig_branch",
   "place_mushaf_on_rahle",
+  "pour_rosewater_basin",
+  "lift_crescent_dome_finial",
+  "unroll_carpet_saff_row",
+  "tend_pomegranate_harvest",
+  "inscribe_kufic_brass_plate",
 ]);
 
 function pickCameraMove(
@@ -4450,6 +4467,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "mashrabiya_lattice_bloom",
     "mihrab_golden_curtain_part",
     "crescent_meridian_arc_sweep",
+    "saff_colonnade_light_curtain",
+    "astrolabe_celestial_ring_iris",
+    "kufic_ribbon_diagonal_veil",
     "dissolve",
     "whip_slide",
   ];
