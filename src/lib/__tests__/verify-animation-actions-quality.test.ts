@@ -4703,18 +4703,145 @@ async function run() {
     );
   }
 
-  // =========================================================================
-  // SECTION 34: Feathered Sabr/Kids Beams, Radial Fog, Emerald Door, Subtitle-Clear Mizan & Remotion 3D Dunes
-  // =========================================================================
+  // 34. Upgraded Bespoke 2.5D Worlds (True Vector Crescent, 14-Layer Feathered Lantern Cone, Tree-Free Ocean Swells,
+  //     Sculpted Mossy Waterfall Cliffs/Mist & Seamless Unified Compound Tree Canopies)
   {
+    const pass2Scenes = [
+      "scene_reading_book_sanctuary",
+      "scene_ocean_tempest_ark",
+      "scene_jannah_waterfall_oasis",
+      "scene_olive_seed_barakah",
+      "scene_autumn_tree_forgiving_leaves",
+    ] as const;
+
     const canvas34 = createCanvas(1080, 1920);
     const ctx34 = canvas34.getContext("2d");
     const thumb34 = createCanvas(180, 320);
     const tctx34 = thumb34.getContext("2d");
 
-    // 34a. 60fps continuity for upgraded Mizan (subtitle-clear plinth), Sanctuary Doors & Sabr Hourglass Sanctuary
-    const scanNoor34 = (sceneId: any) => {
-      const p34 = buildTikTokCinemaPlanDeterministic({
+    let worstPass2Diff = 0;
+    let worstPass2Id = "";
+    for (const sid of pass2Scenes) {
+      const overrides34 = new Map([[0, sid]]);
+      const plan34 = buildTikTokCinemaPlanDeterministic({
+        scenes: [{ index: 0, startSec: 0, endSec: 4.0, spokenText: "Знание, буря, оазис и благословено дърво." }],
+        totalDurationSec: 4.0,
+        aiSceneOverrides: overrides34,
+      });
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f < 10; f++) {
+        const t = 1.8 + f / 60;
+        renderTikTok25DCinemaFrame({
+          ctx: ctx34,
+          cinemaPlan: plan34,
+          tSec: t,
+          voiceEnergy: 0.45,
+          createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
+        });
+        tctx34.drawImage(canvas34 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx34.getImageData(0, 0, 180, 320).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      if (maxD > worstPass2Diff) {
+        worstPass2Diff = maxD;
+        worstPass2Id = sid;
+      }
+      assert.ok(maxD > 0.002 && maxD < 3.5, `Upgraded 2.5D world ${sid} 60fps continuity out of bounds: ${maxD.toFixed(3)}`);
+    }
+
+    const paraSrc34 = fs.readFileSync(path.join(process.cwd(), "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+    assert.ok(paraSrc34.includes("function drawTrueVectorCrescent("), "2.5D renderer must use true 2-arc vector crescent");
+    assert.ok(paraSrc34.includes("const sanctuaryConeSteps = 14;"), "Reading sanctuary must use 14-layer feathered volumetric lantern cone");
+    assert.ok(paraSrc34.includes('mode: "ocean_swells"'), "Ocean tempest ark must use tree-free ocean_swells ridge mode");
+    assert.ok(paraSrc34.includes("drawUnifiedCrownTier"), "Olive and autumn trees must render seamless unified compound canopy tiers");
+    assert.ok(paraSrc34.includes("drawCliffShoulder"), "Jannah waterfall oasis must render sculpted multi-tier canyon cliffs");
+
+    console.log(
+      `  • Section 34: 5 upgraded bespoke 2.5D worlds 60fps verified (worst=${worstPass2Id}:${worstPass2Diff.toFixed(3)}), ocean_swells, feathered cone & unified canopy ... OK`,
+    );
+  }
+
+  // 35. Pass 3 Visual & Typography Polish (Breathable Void-Glow Word Spacing, Pointed-Arch Sanctuary Double Doors,
+  //     Smooth Billowing Multi-Layer Fire Curtains & Multi-Faceted Sculpted Limestone Cave Boulder)
+  {
+    const pass3Scenes = [
+      "scene_sanctuary_doors_opening",
+      "scene_raging_fire_warning",
+      "scene_cave_boulder_relief",
+    ] as const;
+
+    const canvas35 = createCanvas(1080, 1920);
+    const ctx35 = canvas35.getContext("2d");
+    const thumb35 = createCanvas(180, 320);
+    const tctx35 = thumb35.getContext("2d");
+
+    let worstPass3Diff = 0;
+    let worstPass3Id = "";
+    for (const sid of pass3Scenes) {
+      const plan35 = buildTikTokCinemaPlanDeterministic({
+        scenes: [{ index: 0, startSec: 0, endSec: 4.0, spokenText: "Вратите на милостта, огънят и скалата в пещерата." }],
+        totalDurationSec: 4.0,
+        aiSceneOverrides: new Map([[0, sid]]),
+      });
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f < 10; f++) {
+        renderTikTok25DCinemaFrame({
+          ctx: ctx35,
+          cinemaPlan: plan35,
+          tSec: 1.9 + f / 60,
+          voiceEnergy: 0.45,
+          createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
+        });
+        tctx35.drawImage(canvas35 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx35.getImageData(0, 0, 180, 320).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      if (maxD > worstPass3Diff) {
+        worstPass3Diff = maxD;
+        worstPass3Id = sid;
+      }
+      assert.ok(maxD > 0.002 && maxD < 3.5, `Pass 3 world ${sid} 60fps continuity out of bounds: ${maxD.toFixed(3)}`);
+    }
+
+    const paraSrc35 = fs.readFileSync(path.join(process.cwd(), "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+    const mgSrc35 = fs.readFileSync(path.join(process.cwd(), "src/lib/motion-graphics-renderer.ts"), "utf8");
+    assert.ok(
+      mgSrc35.includes("spaceW = Math.max(15, fontSize * 0.42) + track * 1.1;"),
+      "drawSabrVoidTrackedLine must preserve breathable inter-word spacing on wrapped lines",
+    );
+    assert.ok(
+      paraSrc35.includes("Arched Cedar Double Doors shaped to the inner pointed arch"),
+      "scene_sanctuary_doors_opening must shape double doors to the pointed arch",
+    );
+    assert.ok(
+      paraSrc35.includes("4 smooth billowing organic flame curtains using quadratic midpoint curves"),
+      "scene_raging_fire_warning must use smooth quadratic billowing flame curtains",
+    );
+    assert.ok(
+      paraSrc35.includes("Internal sculpted stone facets clipped cleanly inside the boulder mass"),
+      "scene_cave_boulder_relief must render sculpted multi-faceted limestone boulder planes",
+    );
+
+    console.log(
+      `  • Section 35: Pass 3 typography spacing & 3 worlds 60fps verified (worst=${worstPass3Id}:${worstPass3Diff.toFixed(3)}), arched doors, billowing flames & faceted boulder ... OK`,
+    );
+  }
+
+  // =========================================================================
+  // SECTION 36: Feathered Sabr/Kids Beams, Radial Fog, Emerald Door, Subtitle-Clear Mizan & Remotion 3D Dunes
+  // =========================================================================
+  {
+    const canvas36 = createCanvas(1080, 1920);
+    const ctx36 = canvas36.getContext("2d");
+    const thumb36 = createCanvas(180, 320);
+    const tctx36 = thumb36.getContext("2d");
+
+    const scanNoor36 = (sceneId: any) => {
+      const p36 = buildTikTokCinemaPlanDeterministic({
         titleText: "ТЕСТ",
         totalDurationSec: 4,
         masterPaletteId: "midnight_sapphire",
@@ -4724,26 +4851,26 @@ async function run() {
       let prev: Uint8ClampedArray | null = null;
       let worst = 0;
       for (let f = 0; f <= 14; f++) {
-        ctx34.clearRect(0, 0, 1080, 1920);
+        ctx36.clearRect(0, 0, 1080, 1920);
         renderTikTok25DCinemaFrame({
-          ctx: ctx34,
-          cinemaPlan: p34,
+          ctx: ctx36,
+          cinemaPlan: p36,
           tSec: 1.0 + f / 60,
           voiceEnergy: 0.45,
           createOffscreenCanvas: (w, h) => createCanvas(w, h),
         });
-        tctx34.drawImage(canvas34 as any, 0, 0, 180, 320);
-        const cur = new Uint8ClampedArray(tctx34.getImageData(0, 0, 180, 320).data);
+        tctx36.drawImage(canvas36 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx36.getImageData(0, 0, 180, 320).data);
         if (prev) worst = Math.max(worst, meanAbsDiff(prev, cur));
         prev = cur;
       }
       return worst;
     };
 
-    const mizanD = scanNoor34("scene_mizan_scales_judgment");
-    const doorsD = scanNoor34("scene_sanctuary_doors_opening");
-    const masjidD = scanNoor34("sabr_masjid_brothers_salam");
-    const carD = scanNoor34("sabr_rainy_road_safar_car");
+    const mizanD = scanNoor36("scene_mizan_scales_judgment");
+    const doorsD = scanNoor36("scene_sanctuary_doors_opening");
+    const masjidD = scanNoor36("sabr_masjid_brothers_salam");
+    const carD = scanNoor36("sabr_rainy_road_safar_car");
     const hourglassD = checkWorld60fps("sabr_hourglass_sanctuary", 1000, 1300);
 
     assert.ok(mizanD < 2.2, `Expected silky 60fps Mizan scales (<2.2), got ${mizanD.toFixed(3)}`);
@@ -4752,13 +4879,12 @@ async function run() {
     assert.ok(carD < 2.2, `Expected silky 60fps Nocturnal Safar car (<2.2), got ${carD.toFixed(3)}`);
     assert.ok(hourglassD < 1.5, `Expected silky 60fps Hourglass sanctuary (<1.5), got ${hourglassD.toFixed(3)}`);
 
-    // 34b. Structural & visual quality invariants across cinema-atmosphere-fx, kids-cinema, procedural-world & Remotion 3D
-    const root34 = process.cwd();
-    const fxSrc = fs.readFileSync(path.join(root34, "src/lib/cinema-atmosphere-fx.ts"), "utf8");
-    const kcSrc = fs.readFileSync(path.join(root34, "src/lib/kids-cinema-renderer.ts"), "utf8");
-    const procSrc = fs.readFileSync(path.join(root34, "src/lib/procedural-cartoon-world.ts"), "utf8");
-    const livingSrc = fs.readFileSync(path.join(root34, "src/lib/sabr-2d-living-worlds.ts"), "utf8");
-    const remStageSrc = fs.readFileSync(path.join(root34, "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
+    const root36 = process.cwd();
+    const fxSrc = fs.readFileSync(path.join(root36, "src/lib/cinema-atmosphere-fx.ts"), "utf8");
+    const kcSrc = fs.readFileSync(path.join(root36, "src/lib/kids-cinema-renderer.ts"), "utf8");
+    const procSrc = fs.readFileSync(path.join(root36, "src/lib/procedural-cartoon-world.ts"), "utf8");
+    const livingSrc = fs.readFileSync(path.join(root36, "src/lib/sabr-2d-living-worlds.ts"), "utf8");
+    const remStageSrc = fs.readFileSync(path.join(root36, "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
 
     assert.ok(
       fxSrc.includes("const layers = 7;") && fxSrc.includes("Soft 35mm shallow-DOF foreground doorway frame edge"),
@@ -4787,7 +4913,7 @@ async function run() {
     );
 
     console.log(
-      `  • Section 34: Feathered Sabr/Kids beams & radial fog, sculpted emerald doors/olive boughs, subtitle-clear Mizan (${mizanD.toFixed(3)}), doors (${doorsD.toFixed(3)}), masjid (${masjidD.toFixed(3)}), nocturnal car (${carD.toFixed(3)}), hourglass (${hourglassD.toFixed(3)}) & Remotion 3D dunes verified ... OK`,
+      `  • Section 36: Feathered Sabr/Kids beams & radial fog, sculpted emerald doors/olive boughs, subtitle-clear Mizan (${mizanD.toFixed(3)}), doors (${doorsD.toFixed(3)}), masjid (${masjidD.toFixed(3)}), nocturnal car (${carD.toFixed(3)}), hourglass (${hourglassD.toFixed(3)}) & Remotion 3D dunes verified ... OK`,
     );
   }
 

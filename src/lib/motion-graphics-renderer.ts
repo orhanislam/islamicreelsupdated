@@ -3123,14 +3123,15 @@ function drawSabrVoidTrackedLine(
   };
 
   let track = trackingPx;
-  let spaceW = Math.max(12, fontSize * 0.34) + track * 1.1;
+  let spaceW = Math.max(16, fontSize * 0.44) + track * 1.15;
   let wordWidths = tokens.map((t) => measureTrackedWord(t.text, track));
   let totalW = wordWidths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, tokens.length - 1);
 
   let scale = 1;
   if (totalW > SABR_TEXT_MAX_W) {
-    track = Math.max(1.0, track * 0.45);
-    spaceW = Math.max(10, fontSize * 0.28) + track;
+    track = Math.max(1.2, track * 0.55);
+    // Keep inter-word spacing wide enough for peak active-word expansion (~5% scale) to never collide with neighbors
+    spaceW = Math.max(15, fontSize * 0.42) + track * 1.1;
     wordWidths = tokens.map((t) => measureTrackedWord(t.text, track));
     totalW = wordWidths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, tokens.length - 1);
     if (totalW > SABR_TEXT_MAX_W) {
