@@ -62,6 +62,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "draw_water_from_courtyard_well",
   "two_brothers_exchange_lantern",
   "sweep_masjid_courtyard_dawn",
+  "draw_well_pulley_barakah",
+  "hang_sanctuary_qandil",
+  "measure_sadaqah_grain",
+  "guard_lantern_in_gale",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

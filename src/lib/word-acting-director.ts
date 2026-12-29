@@ -38,6 +38,9 @@ export type ActorBeatKind =
   | "set_keystone_pillar"
   | "pour_charity_stream"
   | "clear_road_obstacle"
+  | "hang_arch_qandil"
+  | "drive_tawakkul_peg"
+  | "scatter_sadaqah_grain"
   | "place_mushaf_rahle"
   | "draw_well_water"
   | "pass_lantern_brother";
@@ -64,6 +67,9 @@ export type StageEventKind =
   | "keystone_arch_halo"
   | "charity_trough_ripples"
   | "path_clear_gold_sweep"
+  | "qandil_amber_cascade"
+  | "tawakkul_steadfast_rings"
+  | "sadaqah_grain_blessing"
   | "rahle_noor_pillars"
   | "wellspring_aqua_caustics"
   | "brotherhood_lantern_bridge";
@@ -292,6 +298,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(препятств|премахн|пътек|чистот)/iu,
     actorKind: "clear_road_obstacle",
     stageKind: "path_clear_gold_sweep",
+    priority: 10,
+  },
+  {
+    re: /^(полилей|окач|ламп|освет|светилник)/iu,
+    actorKind: "hang_arch_qandil",
+    stageKind: "qandil_amber_cascade",
+    priority: 10,
+  },
+  {
+    re: /^(упован|таваку|върж|устойчив|здрав|непоклат)/iu,
+    actorKind: "drive_tawakkul_peg",
+    stageKind: "tawakkul_steadfast_rings",
+    priority: 10,
+  },
+  {
+    re: /^(зърн|жит|клас|умнож|плодоро|реколт)/iu,
+    actorKind: "scatter_sadaqah_grain",
+    stageKind: "sadaqah_grain_blessing",
     priority: 10,
   },
   {

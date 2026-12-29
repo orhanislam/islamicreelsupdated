@@ -910,8 +910,11 @@ async function main() {
             "qibla_arch_golden_curtain",
             "crescent_star_veil_dissolve",
             "lantern_halo_bloom_wipe",
+            "qandil_lantern_bloom_iris",
+            "muqarnas_vault_curtain_reveal",
+            "calligraphy_gold_ribbon_wipe",
           ] as const
-        )[idx % 63],
+        )[idx % 66],
         weather: (["glow_motes", "light_rays", "stars", "wind_leaves"] as const)[idx % 4],
       })),
     ];

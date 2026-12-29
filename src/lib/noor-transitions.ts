@@ -27,6 +27,8 @@ export type NoorTransitionKind =
   | "andalusian_arch_curtain"
   | "star_girih_iris"
   | "dawn_horizon_curtain"
+  | "qandil_halo_dissolve"
+  | "calligraphy_sweep_reveal"
   | "muqarnas_lantern_iris"
   | "silk_dawn_ribbon_wipe";
 
@@ -40,8 +42,13 @@ export function resolveNoorTransitionDurationSec(
 ): number {
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
-  if (kind === "muqarnas_lantern_iris" || kind === "silk_dawn_ribbon_wipe") {
-    base = 0.56; // 34 intermediate frames @ 60fps for Pass 9 multi-ring lantern iris & silk dawn ribbon sweeps
+  if (
+    kind === "qandil_halo_dissolve" ||
+    kind === "calligraphy_sweep_reveal" ||
+    kind === "muqarnas_lantern_iris" ||
+    kind === "silk_dawn_ribbon_wipe"
+  ) {
+    base = 0.56; // 34 intermediate frames @ 60fps for Pass 9 qandil halo, calligraphy veil, muqarnas lantern iris & silk dawn ribbon sweeps
   } else if (
     kind === "crescent_moon_iris" ||
     kind === "andalusian_arch_curtain" ||
@@ -118,11 +125,11 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_night_masjid_tahajjud" ||
     activeBeat.sceneId === "sabr_grand_arch_chandeliers"
   ) {
-    return activeBeat.shotIndex % 3 === 0
-      ? "muqarnas_lantern_iris"
-      : activeBeat.shotIndex % 2 === 0
-        ? "mihrab_arch_iris"
-        : "andalusian_arch_curtain";
+    const mod = activeBeat.shotIndex % 4;
+    if (mod === 0) return "qandil_halo_dissolve";
+    if (mod === 1) return "muqarnas_lantern_iris";
+    if (mod === 2) return "mihrab_arch_iris";
+    return "andalusian_arch_curtain";
   }
 
   if (
@@ -141,7 +148,10 @@ export function pickTransitionKind(
   }
 
   if (activeBeat.sceneId === "scene_reading_book_sanctuary") {
-    return "star_girih_iris";
+    return activeBeat.shotIndex % 2 === 0 ? "star_girih_iris" : "calligraphy_sweep_reveal";
+  }
+  if (activeBeat.sceneId === "sabr_warm_room_nasiha") {
+    return "calligraphy_sweep_reveal";
   }
 
   if (prevBeat.visualFamily === activeBeat.visualFamily) {
@@ -756,6 +766,105 @@ export function renderShotTransition(params: {
       cg.addColorStop(0.55, hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", pulse * 0.16));
       cg.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = cg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "qandil_halo_dissolve") {
+    const pulse = smoothBell(u);
+    const crossEase = smootherstep01(u);
+    if (crossEase > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = crossEase;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004) {
+      const cx = W * 0.5;
+      const cy = H * 0.44;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Concentric warm mosque-qandil bokeh rings expanding gently at midpoint
+      for (let ri = 0; ri < 3; ri++) {
+        const ringR = 140 + ri * 175 + crossEase * 240;
+        const ringA = pulse * (0.28 - ri * 0.06);
+        const rg = ctx.createRadialGradient(cx, cy, ringR * 0.52, cx, cy, ringR);
+        rg.addColorStop(0, "rgba(0,0,0,0)");
+        rg.addColorStop(0.55, hexAlpha("#FFF4CC", ringA));
+        rg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = rg;
+        ctx.fillRect(0, 0, W, H);
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "calligraphy_sweep_reveal") {
+    const pulse = smoothBell(u);
+    const sweepEase = 0.5 - 0.5 * Math.cos(u * Math.PI);
+    const slant = 128;
+    const featherHalfW = 84;
+    const totalTravel = W + slant + featherHalfW * 2;
+    const seamTopX = -featherHalfW + totalTravel * sweepEase;
+    const seamBotX = seamTopX - slant;
+
+    if (sweepEase > 0.0005) {
+      const solidTopX = seamTopX - featherHalfW;
+      const solidBotX = seamBotX - featherHalfW;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(-slant - featherHalfW * 2, 0);
+      ctx.lineTo(solidTopX, 0);
+      ctx.lineTo(solidBotX, H);
+      ctx.lineTo(-slant - featherHalfW * 2, H);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+
+      // 22-band C2-feathered slanted golden calligraphy dissolve band
+      const stripCount = 22;
+      const stripW = (featherHalfW * 2) / stripCount;
+      for (let si = 0; si < stripCount; si++) {
+        const frac = (si + 0.5) / stripCount;
+        const stripAlpha = smootherstep01(frac);
+        const offsetA = featherHalfW - (si + 1) * stripW;
+        const offsetB = offsetA + stripW + 0.8;
+        ctx.save();
+        ctx.globalAlpha = stripAlpha;
+        ctx.beginPath();
+        ctx.moveTo(seamTopX + offsetA, 0);
+        ctx.lineTo(seamTopX + offsetB, 0);
+        ctx.lineTo(seamBotX + offsetB, H);
+        ctx.lineTo(seamBotX + offsetA, H);
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(offCanvas, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const midX = (seamTopX + seamBotX) * 0.5;
+      const glowW = 115;
+      const lg = ctx.createLinearGradient(midX - glowW, 0, midX + glowW, 0);
+      lg.addColorStop(0, "rgba(255, 232, 152, 0)");
+      lg.addColorStop(0.5, hexAlpha("#FFF6D2", pulse * 0.42));
+      lg.addColorStop(1, "rgba(255, 232, 152, 0)");
+      ctx.fillStyle = lg;
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }

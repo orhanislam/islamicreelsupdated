@@ -1681,7 +1681,7 @@ function splitScenesIntoClauseBeats(
   for (const sc of scenes) {
     const dur = Math.max(0.8, sc.endSec - sc.startSec);
     const text = String(sc.spokenText || "").replace(/\s+/g, " ").trim();
-    if (dur <= 3.6 || text.length < 34) {
+    if (dur <= 3.4 || text.length < 32) {
       out.push({
         parentSceneIndex: sc.index,
         startSec: sc.startSec,
@@ -1701,8 +1701,8 @@ function splitScenesIntoClauseBeats(
 
     const targetBeatCount =
       dur > 4.0
-        ? Math.max(2, Math.min(8, Math.round(dur / 2.1)))
-        : Math.max(1, Math.min(4, Math.round(dur / 3.2)));
+        ? Math.max(2, Math.min(9, Math.round(dur / 2.0)))
+        : Math.max(1, Math.min(4, Math.round(dur / 3.0)));
     if (rawParts.length <= 1 || targetBeatCount <= 1) {
       out.push({
         parentSceneIndex: sc.index,

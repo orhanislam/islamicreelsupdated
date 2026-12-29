@@ -198,9 +198,12 @@ export function resolveTransitionDurationSec(
     transition === "muqarnas_dome_petal_iris" ||
     transition === "qibla_arch_golden_curtain" ||
     transition === "crescent_star_veil_dissolve" ||
-    transition === "lantern_halo_bloom_wipe"
+    transition === "lantern_halo_bloom_wipe" ||
+    transition === "qandil_lantern_bloom_iris" ||
+    transition === "muqarnas_vault_curtain_reveal" ||
+    transition === "calligraphy_gold_ribbon_wipe"
   ) {
-    base = 0.50; // 30 intermediate frames @ 60fps for Pass 9 majestic muqarnas & lantern-bloom optical reveals
+    base = 0.50; // 30 intermediate frames @ 60fps for Pass 9 majestic muqarnas, qandil & lantern-bloom optical reveals
   } else if (
     transition === "andalusian_star_filigree_iris" ||
     transition === "celestial_crescent_veil_sweep" ||

@@ -61,6 +61,8 @@ export type DawahLightingMoodId =
   | "wadi_rose_sandstone_ray"
   | "damascus_courtyard_amber_dawn"
   | "qayrawan_moonlit_indigo_mist"
+  | "fez_carved_cedar_amber_dusk"
+  | "alhambra_moonlit_marble_jade"
   | "alhambra_amber_courtyard_noon"
   | "medina_fajr_pearl_gold";
 
@@ -147,6 +149,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "wadi_rose_sandstone_ray",
   "damascus_courtyard_amber_dawn",
   "qayrawan_moonlit_indigo_mist",
+  "fez_carved_cedar_amber_dusk",
+  "alhambra_moonlit_marble_jade",
   "alhambra_amber_courtyard_noon",
   "medina_fajr_pearl_gold",
 ] as const;
@@ -1171,6 +1175,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.34,
     warmthShift: -0.42,
   },
+  fez_carved_cedar_amber_dusk: {
+    id: "fez_carved_cedar_amber_dusk",
+    labelBg: "Фес Резбован Кедър & Кехлибарен Залез",
+    skyTopTint: "#1A1224",
+    skyBottomTint: "#C87D3A",
+    accentGlow: "#FFE098",
+    shadowTint: "#110B18",
+    fogColor: "rgba(218, 142, 72, 0.19)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: 0.31,
+    warmthShift: 0.56,
+  },
+  alhambra_moonlit_marble_jade: {
+    id: "alhambra_moonlit_marble_jade",
+    labelBg: "Алхамбра Лунен Мрамор & Нефрит",
+    skyTopTint: "#06141C",
+    skyBottomTint: "#1E5C5A",
+    accentGlow: "#A8F5E0",
+    shadowTint: "#040C12",
+    fogColor: "rgba(74, 186, 166, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.38,
+    warmthShift: -0.36,
+  },
   alhambra_amber_courtyard_noon: {
     id: "alhambra_amber_courtyard_noon",
     labelBg: "Алхамбра Кехлибарен Двор & Смарагдова Сянка",
@@ -1394,6 +1424,9 @@ export type CinemaTransitionId =
   | "andalusian_star_filigree_iris"
   | "celestial_crescent_veil_sweep"
   | "courtyard_arch_column_part"
+  | "qandil_lantern_bloom_iris"
+  | "muqarnas_vault_curtain_reveal"
+  | "calligraphy_gold_ribbon_wipe"
   | "muqarnas_dome_petal_iris"
   | "qibla_arch_golden_curtain"
   | "crescent_star_veil_dissolve"
@@ -1473,6 +1506,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "andalusian_star_filigree_iris",
   "celestial_crescent_veil_sweep",
   "courtyard_arch_column_part",
+  "qandil_lantern_bloom_iris",
+  "muqarnas_vault_curtain_reveal",
+  "calligraphy_gold_ribbon_wipe",
   "muqarnas_dome_petal_iris",
   "qibla_arch_golden_curtain",
   "crescent_star_veil_dissolve",
