@@ -41,6 +41,8 @@ export type NoorTransitionKind =
   | "celestial_astrolabe_bloom_iris"
   | "zellige_star_veil_reveal"
   | "crescent_dawn_sweep_dissolve"
+  | "arabesque_star_iris_bloom"
+  | "qalam_calligraphy_gold_sweep"
   | "pool_lantern_ripple_reveal"
   | "brass_dividers_arch_iris";
 
@@ -55,9 +57,14 @@ export function resolveNoorTransitionDurationSec(
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (kind === "pool_lantern_ripple_reveal" || kind === "brass_dividers_arch_iris") {
-    base = 0.70; // 42 intermediate frames @ 60fps for Pass 15 pool lantern ripple & brass dividers arch iris
-  } else if (kind === "zellige_star_veil_reveal" || kind === "crescent_dawn_sweep_dissolve") {
-    base = 0.66; // 40 intermediate frames @ 60fps for Pass 14 zellige star veil & crescent dawn sweep
+    base = 0.70; // 42 intermediate frames @ 60fps for Pass 16 pool lantern ripple & brass dividers arch iris
+  } else if (
+    kind === "arabesque_star_iris_bloom" ||
+    kind === "qalam_calligraphy_gold_sweep" ||
+    kind === "zellige_star_veil_reveal" ||
+    kind === "crescent_dawn_sweep_dissolve"
+  ) {
+    base = 0.66; // 40 intermediate frames @ 60fps for Pass 14/15 arabesque star iris, qalam sweep & zellige reveals
   } else if (
     kind === "mihrab_colonnade_veil_part" ||
     kind === "celestial_astrolabe_bloom_iris"
@@ -174,6 +181,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "sabr_moonlight_prayer_dua"
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
+      "arabesque_star_iris_bloom",
       "celestial_astrolabe_bloom_iris",
       "zellige_diamond_veil_bloom",
       "astrolabe_arc_iris_dissolve",
@@ -198,6 +206,7 @@ export function pickTransitionKind(
 
   if (activeBeat.sceneId === "scene_reading_book_sanctuary") {
     const readingCycle: readonly NoorTransitionKind[] = [
+      "qalam_calligraphy_gold_sweep",
       "zellige_star_veil_reveal",
       "mashrabiya_star_bloom",
       "star_girih_iris",
@@ -1498,11 +1507,6 @@ export function renderShotTransition(params: {
     return;
   }
 
-  // Fallback crossfade
-  ctx.save();
-  ctx.globalAlpha = ease;
-  ctx.drawImage(offCanvas, 0, 0);
-  ctx.restore();
   if (kind === "zellige_star_veil_reveal") {
     const pulse = smoothBell(u);
     const irisEase = smootherstep01(u);
@@ -1605,6 +1609,100 @@ export function renderShotTransition(params: {
       dg.addColorStop(1, "rgba(255, 236, 174, 0)");
       ctx.fillStyle = dg;
       ctx.fillRect(0, horizonY - 140, W, 280);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "arabesque_star_iris_bloom") {
+    const pulse = smoothBell(u);
+    const openEase = smootherstep01(u);
+    const cx = W * 0.5;
+    const cy = H * 0.47;
+    const maxR = Math.hypot(W * 0.58, H * 0.60) * 1.48;
+    const r = openEase * maxR;
+    const traceStar = (rad: number) => {
+      ctx.beginPath();
+      const points = 24;
+      for (let i = 0; i < points; i++) {
+        const a = (i * Math.PI * 2) / points - Math.PI / 2;
+        const rr = i % 2 === 0 ? rad : rad * 0.80;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr * 1.14;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+
+    if (r > 1) {
+      ctx.save();
+      traceStar(r);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const ringR = Math.max(40, r);
+      const rg = ctx.createRadialGradient(cx, cy, Math.max(0, ringR - 110), cx, cy, ringR + 110);
+      rg.addColorStop(0, "rgba(0,0,0,0)");
+      rg.addColorStop(0.5, hexAlpha("#FFF6D4", pulse * 0.44));
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "qalam_calligraphy_gold_sweep") {
+    const pulse = smoothBell(u);
+    const openEase = smootherstep01(u);
+    const slant = W * 0.40;
+    const frontX = -slant - 10 + openEase * (W + slant * 2 + 20);
+
+    if (openEase > 0.002) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(frontX + slant * 0.5, 0);
+      ctx.lineTo(frontX - slant * 0.5, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const bandW = 148;
+      const qg = ctx.createLinearGradient(frontX - bandW, 0, frontX + bandW, 0);
+      qg.addColorStop(0, "rgba(0,0,0,0)");
+      qg.addColorStop(0.5, hexAlpha("#FFF8DA", pulse * 0.42));
+      qg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = qg;
+      ctx.fillRect(frontX - bandW - slant * 0.5, 0, bandW * 2 + slant, H);
       ctx.restore();
     }
 

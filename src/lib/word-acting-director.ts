@@ -59,6 +59,9 @@ export type ActorBeatKind =
   | "align_astrolabe_act"
   | "water_jasmine_act"
   | "weigh_mizan_justice_act"
+  | "spread_saff_weave_act"
+  | "hoist_cistern_bucket_act"
+  | "stack_scholar_codices_act"
   | "polish_qandil_act"
   | "float_basin_lantern_act"
   | "draft_geometry_act";
@@ -106,6 +109,9 @@ export type StageEventKind =
   | "astrolabe_star_arcs"
   | "jasmine_blossom_mist"
   | "mizan_equilibrium_gleam"
+  | "saff_carpet_gold_weave"
+  | "cistern_water_prism_arcs"
+  | "codex_calligraphy_light_ribbon"
   | "qandil_polish_starburst"
   | "pool_lantern_ripple_rings"
   | "compass_arch_geometry_trace";
@@ -460,6 +466,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(везн|справедлив|честн|претегл|шафран)/iu,
     actorKind: "weigh_mizan_justice_act",
     stageKind: "mizan_equilibrium_gleam",
+    priority: 10,
+  },
+  {
+    re: /^(саф|килим|постел.*джами|разстел)/iu,
+    actorKind: "spread_saff_weave_act",
+    stageKind: "saff_carpet_gold_weave",
+    priority: 10,
+  },
+  {
+    re: /^(цистерн|дъждовн.*вод|изтегл.*ведро|макар)/iu,
+    actorKind: "hoist_cistern_bucket_act",
+    stageKind: "cistern_water_prism_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(кодекс|ръкопис|пергамент|подред.*книг|библиотек)/iu,
+    actorKind: "stack_scholar_codices_act",
+    stageKind: "codex_calligraphy_light_ribbon",
     priority: 10,
   },
   {

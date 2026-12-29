@@ -153,6 +153,22 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 13: Low-poly inlaid octagonal brass floor medallions along central marble walkway (SwiftShader-fast depth cadence) */}
+        {[-3.0, -6.0, -9.0].map((mz, mi) => {
+          const mBreath = 0.5 + 0.5 * Math.sin(tSec * 1.65 - mi * 0.9);
+          return (
+            <mesh key={`medallion-${mi}`} rotation={[-Math.PI / 2, 0, Math.PI / 8]} position={[0, -2.345, mz]}>
+              <ringGeometry args={[0.38, 0.54, 8]} />
+              <meshBasicMaterial
+                color={accentColor}
+                transparent
+                opacity={0.18 + 0.16 * mBreath}
+                depthWrite={false}
+              />
+            </mesh>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>

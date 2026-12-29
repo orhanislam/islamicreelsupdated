@@ -151,13 +151,44 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 background: `linear-gradient(112deg, transparent ${sheenX - 18}%, rgba(255,250,230,${(0.16 * sheenEnv * sheenEnv).toFixed(3)}) ${sheenX}%, transparent ${sheenX + 18}%)`,
               }}
             />
+            {/* Pass 13: Architectural golden corner filigree accents framing glass_quote inside 9:16 safe corridor */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                top: 12,
+                left: 14,
+                width: 22,
+                height: 22,
+                borderTop: `2.5px solid ${palette.accent}`,
+                borderLeft: `2.5px solid ${palette.accent}`,
+                borderTopLeftRadius: 8,
+                opacity: 0.72,
+                pointerEvents: "none",
+              }}
+            />
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                bottom: 12,
+                right: 14,
+                width: 22,
+                height: 22,
+                borderBottom: `2.5px solid ${palette.accent}`,
+                borderRight: `2.5px solid ${palette.accent}`,
+                borderBottomRightRadius: 8,
+                opacity: 0.72,
+                pointerEvents: "none",
+              }}
+            />
             <div
               style={{
-                width: 84,
+                width: 84 + Math.round(14 * sheenEnv),
                 height: 4,
                 borderRadius: 4,
                 background: palette.accent,
-                boxShadow: `0 0 12px ${palette.accentGlow}`,
+                boxShadow: `0 0 ${(12 + 8 * sheenEnv).toFixed(1)}px ${palette.accentGlow}`,
                 margin: "0 auto 14px",
               }}
             />

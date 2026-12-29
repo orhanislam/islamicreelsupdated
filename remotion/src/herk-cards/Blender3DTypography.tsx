@@ -338,6 +338,20 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
               transform: `translateZ(${titleTranslateZ}px) rotateX(${titleRotateX}deg) rotateY(${titleRotateY}deg) scale(${titleScale})`,
             }}
           >
+            {/* Pass 13: Spring-driven tapered golden crown accent bar framing the 3D top title */}
+            <div
+              aria-hidden="true"
+              style={{
+                width: `${interpolate(titleEnter, [0, 1], [0, 168], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px`,
+                height: 3.5,
+                borderRadius: 999,
+                marginBottom: 8,
+                background:
+                  "linear-gradient(90deg, rgba(245,199,107,0) 0%, rgba(255,232,144,0.92) 30%, rgba(255,250,224,1) 50%, rgba(255,232,144,0.92) 70%, rgba(245,199,107,0) 100%)",
+                boxShadow: `0 0 14px ${palette.accentGlow}`,
+                opacity: Math.min(1, Math.max(0, titleEnter)) * 0.9,
+              }}
+            />
             {titleLines.map((line, idx) => (
               <Extruded3DTextMesh
                 key={`title-line-${idx}`}

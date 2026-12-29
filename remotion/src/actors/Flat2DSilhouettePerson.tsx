@@ -983,14 +983,44 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           );
         })()}
 
+        {/* Pass 13: Subtle C∞ ascending golden dua light-veil rays on raise_hands_dua & wake_fajr_dawn */}
+        {(realAction === "raise_hands_dua" || realAction === "wake_fajr_dawn") && (() => {
+          const duaRise = easeInOut(clamp01((p - 0.16) / 0.42));
+          const midHandX = (skMain.lHand.x + skMain.rHand.x) * 0.5;
+          const midHandY = (skMain.lHand.y + skMain.rHand.y) * 0.5;
+          const shimmer = 0.72 + 0.28 * Math.sin(tSec * 2.4);
+          return duaRise > 0.01 ? (
+            <g opacity={duaRise * shimmer * 0.48}>
+              <ellipse cx={midHandX} cy={midHandY - 22} rx={68 + duaRise * 42} ry={34 + duaRise * 22} fill={rim} opacity={0.28} />
+              {[-24, 0, 24].map((dx, ri) => (
+                <line
+                  key={`dua-ray-${ri}`}
+                  x1={midHandX + dx * 0.6}
+                  y1={midHandY - 12}
+                  x2={midHandX + dx * 2.2}
+                  y2={midHandY - 145 - duaRise * 85}
+                  stroke={rim}
+                  strokeWidth={ri === 1 ? 4.2 : 2.6}
+                  strokeLinecap="round"
+                  opacity={0.42}
+                />
+              ))}
+            </g>
+          ) : null;
+        })()}
+
         {(hasLantern || realAction === "carry_lantern_darkness") && (() => {
           const swingDeg = Math.sin(phase - 0.55) * 10.0 + Math.sin(tSec * 2.15 + 0.8) * 2.8;
           const flameBreath = 0.26 + 0.08 * Math.sin(tSec * 4.8) + 0.03 * Math.sin(tSec * 8.3);
           return (
-            <g transform={`translate(${skMain.rHand.x}, ${skMain.rHand.y}) rotate(${swingDeg})`}>
-              <circle cx={0} cy={36} r={70 + flameBreath * 18} fill={rim} opacity={flameBreath} />
-              <line x1={0} y1={0} x2={0} y2={16} stroke={rim} strokeWidth={2.6} />
-              <polygon points="-13,18 13,18 16,44 0,58 -16,44" fill={rim} stroke="#FFF9E6" strokeWidth={2} />
+            <g>
+              {/* Pass 13: Warm lantern bounce pool projected onto stone floor directly below hand */}
+              <ellipse cx={skMain.rHand.x} cy={curY + 2} rx={88 + flameBreath * 40} ry={16 + flameBreath * 10} fill={rim} opacity={flameBreath * 0.55} />
+              <g transform={`translate(${skMain.rHand.x}, ${skMain.rHand.y}) rotate(${swingDeg})`}>
+                <circle cx={0} cy={36} r={70 + flameBreath * 18} fill={rim} opacity={flameBreath} />
+                <line x1={0} y1={0} x2={0} y2={16} stroke={rim} strokeWidth={2.6} />
+                <polygon points="-13,18 13,18 16,44 0,58 -16,44" fill={rim} stroke="#FFF9E6" strokeWidth={2} />
+              </g>
             </g>
           );
         })()}
