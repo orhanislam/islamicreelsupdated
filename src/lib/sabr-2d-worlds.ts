@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "arabesque_rosette_petal_bloom" ||
+    transition === "sanctuary_twin_arch_slide" ||
+    transition === "qalam_golden_diagonal_veil"
+  ) {
+    base = 0.60; // 36 intermediate frames @ 60fps for Pass 13 arabesque rosette, twin-arch & qalam diagonal sweeps
+  } else if (
     transition === "zellige_mosaic_diamond_iris" ||
     transition === "minaret_vertical_dawn_part" ||
     transition === "crescent_astrolabe_meridian_wipe"

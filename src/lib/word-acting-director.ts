@@ -52,7 +52,10 @@ export type ActorBeatKind =
   | "pass_lantern_brother"
   | "pour_rosewater_guest_act"
   | "engrave_astrolabe_act"
-  | "hoist_beacon_staff_act";
+  | "hoist_beacon_staff_act"
+  | "unroll_saff_runner_act"
+  | "hoist_cistern_bucket_act"
+  | "stack_scholar_codices_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -90,7 +93,10 @@ export type StageEventKind =
   | "brotherhood_lantern_bridge"
   | "rosewater_hospitality_mist"
   | "astrolabe_celestial_arcs"
-  | "beacon_staff_halo_beams";
+  | "beacon_staff_halo_beams"
+  | "saff_carpet_gold_weave"
+  | "cistern_water_prism_arcs"
+  | "codex_calligraphy_light_ribbon";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -406,6 +412,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(фар|маяк|знаме|жезъл)/iu,
     actorKind: "hoist_beacon_staff_act",
     stageKind: "beacon_staff_halo_beams",
+    priority: 10,
+  },
+  {
+    re: /^(саф|килим|постел.*джами|разстел)/iu,
+    actorKind: "unroll_saff_runner_act",
+    stageKind: "saff_carpet_gold_weave",
+    priority: 10,
+  },
+  {
+    re: /^(цистерн|дъждовн.*вод|изтегл.*ведро|макар)/iu,
+    actorKind: "hoist_cistern_bucket_act",
+    stageKind: "cistern_water_prism_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(кодекс|ръкопис|пергамент|подред.*книг|библиотек)/iu,
+    actorKind: "stack_scholar_codices_act",
+    stageKind: "codex_calligraphy_light_ribbon",
     priority: 10,
   },
   {
