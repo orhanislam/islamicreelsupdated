@@ -62,7 +62,9 @@ export type RealActionId =
   | "bow_shukr_gratitude"
   | "share_brother_burden"
   | "light_fajr_lantern_path"
-  // 15 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
+  | "tend_mosque_courtyard_lamp"
+  | "comfort_grieving_brother"
+  // 16 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
   | "symbolic_storm_to_sunlight"
   | "symbolic_open_book_revelation"
   | "symbolic_unlock_sanctuary_gate"
@@ -77,7 +79,8 @@ export type RealActionId =
   | "symbolic_lantern_constellation"
   | "symbolic_well_living_water"
   | "symbolic_fountain_mercy"
-  | "symbolic_mihrab_dawn_bloom";
+  | "symbolic_mihrab_dawn_bloom"
+  | "symbolic_crescent_minaret_rise";
 
 export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_storm_to_sunlight",
@@ -95,6 +98,7 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_lantern_constellation",
   "symbolic_well_living_water",
   "symbolic_mihrab_dawn_bloom",
+  "symbolic_crescent_minaret_rise",
 ];
 
 export const HUMAN_REAL_ACTIONS: RealActionId[] = [
@@ -130,6 +134,8 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "bow_shukr_gratitude",
   "share_brother_burden",
   "light_fajr_lantern_path",
+  "tend_mosque_courtyard_lamp",
+  "comfort_grieving_brother",
 ];
 
 export const ALL_REAL_ACTIONS: RealActionId[] = [...HUMAN_REAL_ACTIONS, ...SYMBOLIC_REAL_ACTIONS];
@@ -182,6 +188,9 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   share_brother_burden: "Начало: братът е приведен под тежко изпитание -> Край: втори брат пристъпва, споделя тежестта и двамата се изправят в златна светлина",
   light_fajr_lantern_path: "Начало: вярващият застава пред угасналия дворен фенер -> Край: запалва месинговия фенер и лъч зора осветява целия път",
   symbolic_mihrab_dawn_bloom: "Начало: резбованият каменен михраб стои в предутринен покой -> Край: златни лъчи на зората разцъфват през арката в сияйна мраморна светлина",
+  tend_mosque_courtyard_lamp: "Начало: вярващият пристъпва към високия дворен светилник -> Край: подрязва фитила, запалва топъл пламък и дворът засиява в злато",
+  comfort_grieving_brother: "Начало: скърбящият брат стои приведен в тиха болка -> Край: брат полага утешаваща ръка на рамото му и двамата се озаряват в сакина",
+  symbolic_crescent_minaret_rise: "Начало: утринна мъгла обгръща силуета на минаретата -> Край: златният полумесец и двойните минарета изгряват в лъчи на Фаджр",
 };
 
 // Strict Salafi Aqeedah regexes: NEVER depict Prophets, Angels, or noble Sahabah (Companions) as human silhouettes!
@@ -274,7 +283,9 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
     case "bow_shukr_gratitude":
       return "symbolic_storm_to_sunlight";
     case "light_fajr_lantern_path":
-      return "symbolic_mihrab_dawn_bloom";
+    case "tend_mosque_courtyard_lamp":
+      return "symbolic_crescent_minaret_rise";
+    case "comfort_grieving_brother":
     case "share_brother_burden":
     case "carry_burden_to_relief":
     case "raise_hands_dua":
@@ -329,7 +340,11 @@ export function resolveRealActionForScene(params: {
   // 2. Rich semantic verb & concept matcher (ordered from most concrete physical verbs -> broader themes)
   let matched: RealActionId | null = null;
 
-  if (/(сподели.*тежест|подкрепи.*брат|помогни.*товар|облекчи.*грижа.*брат|share.*burden)/i.test(txt)) {
+  if (/(утеши.*брат|скръб.*брат|подкрепи.*скърб|ръка.*рамото|comfort.*brother)/i.test(txt)) {
+    matched = "comfort_grieving_brother";
+  } else if (/(дворен.*светилник|фитил.*лампа|поддържа.*светилник|tend.*courtyard.*lamp)/i.test(txt)) {
+    matched = "tend_mosque_courtyard_lamp";
+  } else if (/(сподели.*тежест|подкрепи.*брат|помогни.*товар|облекчи.*грижа.*брат|share.*burden)/i.test(txt)) {
     matched = "share_brother_burden";
   } else if (/(запали.*фенер|фаджр.*фенер|освети.*пътеката|дворен.*фенер|light.*fajr.*lantern)/i.test(txt)) {
     matched = "light_fajr_lantern_path";
@@ -5560,6 +5575,216 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
 
       drawSoftGlow(ctx, cx, archTopY + 124, 66 + bloomP * 76, pal, (0.30 + bloomP * 0.48) * sceneAlpha);
       drawFloorRipples(ctx, cx, groundY, 265 * bloomP, 4, localT, pal, 0.56 * bloomP * sceneAlpha);
+      break;
+    }
+
+    case "tend_mosque_courtyard_lamp": {
+      const walkP = smoothstep(clamp01(p / 0.36));
+      const igniteP = smoothstep(clamp01((p - 0.38) / 0.36));
+      const postX = cx + 92;
+      const lampY = groundY - 228;
+      const actorX = lerp(cx - 110, cx - 18, walkP);
+
+      // Ornate stone-and-brass mosque courtyard lamp pillar
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#334155";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      drawRoundedRect(ctx, postX - 11, lampY + 24, 22, groundY - (lampY + 24), 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Domed brass lantern crown
+      ctx.fillStyle = "#B45309";
+      ctx.beginPath();
+      ctx.moveTo(postX - 22, lampY - 4);
+      ctx.quadraticCurveTo(postX, lampY - 28, postX + 22, lampY - 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = igniteP > 0.05 ? "#FEF08A" : "#475569";
+      drawRoundedRect(ctx, postX - 18, lampY - 4, 36, 32, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      const trimPose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        torsoLean: 0.06,
+        headTilt: -0.14,
+        lShoulder: 0.42,
+        lElbow: 0.72,
+        rShoulder: 1.12,
+        rElbow: 0.36,
+      };
+      const calmPose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        torsoLean: -0.02,
+        headTilt: -0.12,
+        lShoulder: 0.24,
+        lElbow: 1.12,
+        rShoulder: 0.28,
+        rElbow: 1.14,
+      };
+      const walkRig = buildWalkPoseRig(localT * 1.72, { speed: 1 });
+      const baseRig =
+        p < 0.36
+          ? blendPoseRig(walkRig, trimPose, smoothstep(clamp01((p - 0.18) / 0.18)))
+          : p < 0.70
+            ? trimPose
+            : blendPoseRig(trimPose, calmPose, smoothstep(clamp01((p - 0.70) / 0.26)));
+
+      drawArticulatedKinematicsPerson(ctx, {
+        x: actorX,
+        groundY,
+        scale: 1.05,
+        facing: 1,
+        rig: baseRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      drawSoftGlow(ctx, postX, lampY + 10, 48 + igniteP * 102, pal, (0.20 + igniteP * 0.68) * sceneAlpha);
+      drawFloorRipples(ctx, postX, groundY, 225 * igniteP, 3, localT, pal, 0.52 * igniteP * sceneAlpha);
+      break;
+    }
+
+    case "comfort_grieving_brother": {
+      const approachP = smoothstep(clamp01(p / 0.42));
+      const comfortP = smoothstep(clamp01((p - 0.40) / 0.42));
+      const leftX = cx - 72;
+      const rightX = lerp(cx + 158, cx + 62, approachP);
+
+      const grievingRig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: lerp(14, 2, comfortP),
+        torsoLean: lerp(0.32, 0.04, comfortP),
+        headTilt: lerp(0.30, -0.04, comfortP),
+        lShoulder: lerp(0.28, 0.26, comfortP),
+        lElbow: lerp(0.86, 1.12, comfortP),
+        rShoulder: lerp(0.32, 0.30, comfortP),
+        rElbow: lerp(0.84, 1.14, comfortP),
+      };
+
+      const walkRig = buildWalkPoseRig(localT * 1.65, { speed: 1 });
+      const reassureRig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 2,
+        torsoLean: 0.10,
+        headTilt: 0.06,
+        lShoulder: 0.38,
+        lElbow: 0.72,
+        rShoulder: 0.88,
+        rElbow: 0.36,
+      };
+      const helperRig =
+        p < 0.42
+          ? blendPoseRig(walkRig, reassureRig, smoothstep(clamp01((p - 0.24) / 0.18)))
+          : reassureRig;
+
+      drawArticulatedKinematicsPerson(ctx, {
+        x: leftX,
+        groundY,
+        scale: 1.04,
+        facing: 1,
+        rig: grievingRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      drawArticulatedKinematicsPerson(ctx, {
+        x: rightX,
+        groundY,
+        scale: 1.04,
+        facing: -1,
+        rig: helperRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      const midX = (leftX + rightX) * 0.5;
+      drawSoftGlow(ctx, midX, groundY - 148, 52 + comfortP * 98, pal, (0.14 + comfortP * 0.56) * sceneAlpha);
+      drawFloorRipples(ctx, midX, groundY, 215 * comfortP, 3, localT, pal, 0.48 * comfortP * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_crescent_minaret_rise": {
+      const riseP = smoothstep(clamp01(p / 0.68));
+      const horizonY = groundY - 24;
+
+      // Twin volumetric Fajr dawn beams framing the twin minarets
+      for (let r = -1; r <= 1; r++) {
+        drawVolumetricRay(
+          ctx,
+          cx + r * 42,
+          horizonY - 330,
+          cx + r * 158,
+          groundY + 12,
+          44 + riseP * 40,
+          120 + riseP * 98,
+          pal,
+          (0.10 + riseP * 0.24) * (r === 0 ? 1.18 : 0.76) * sceneAlpha,
+        );
+      }
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Twin slender Ottoman/Andalusian stone minarets rising cleanly on left & right
+      for (const side of [-1, 1] as const) {
+        const mx = cx + side * 116;
+        const mH = 225 + riseP * 58;
+        const topY = groundY - mH;
+        const minGrad = ctx.createLinearGradient(mx - 18, topY, mx + 18, groundY);
+        minGrad.addColorStop(0, "#1E293B");
+        minGrad.addColorStop(0.55, "#0F172A");
+        minGrad.addColorStop(1, "#090E1A");
+        ctx.fillStyle = minGrad;
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(mx - 18, groundY);
+        ctx.lineTo(mx - 13, topY + 46);
+        ctx.lineTo(mx, topY);
+        ctx.lineTo(mx + 13, topY + 46);
+        ctx.lineTo(mx + 18, groundY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Balcony gallery (sherefe) with warm illuminated ring
+        ctx.fillStyle = pal.accent;
+        drawRoundedRect(ctx, mx - 20, topY + 62, 40, 8, 3);
+        ctx.fill();
+      }
+
+      // Luminous golden dawn crescent ascending smoothly between the twin minarets
+      const cresY = groundY - 190 - riseP * 112;
+      const cresR = 38 + riseP * 10;
+      ctx.fillStyle = "#FEF08A";
+      ctx.beginPath();
+      ctx.arc(cx, cresY, cresR, 0.35 * Math.PI, 1.85 * Math.PI, false);
+      ctx.arc(cx + cresR * 0.36, cresY - cresR * 0.12, cresR * 0.80, 1.78 * Math.PI, 0.42 * Math.PI, true);
+      ctx.closePath();
+      ctx.fill();
+
+      // Ascending golden dawn motes
+      for (let i = 0; i < 8; i++) {
+        const u = (((localT * 0.34 + i * 0.125) % 1) + 1) % 1;
+        const env = Math.sin(u * Math.PI);
+        const px = cx + Math.sin(localT * 0.85 + i * 1.9) * 140;
+        const py = groundY - 18 - u * 320;
+        ctx.fillStyle = `rgba(255, 248, 212, ${(0.72 * env * env * riseP).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 2.2 + (i % 3) * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      drawSoftGlow(ctx, cx, groundY - 190 - riseP * 112, 72 + riseP * 84, pal, (0.28 + riseP * 0.54) * sceneAlpha);
+      drawFloorRipples(ctx, cx, groundY, 270 * riseP, 4, localT, pal, 0.54 * riseP * sceneAlpha);
       break;
     }
   }

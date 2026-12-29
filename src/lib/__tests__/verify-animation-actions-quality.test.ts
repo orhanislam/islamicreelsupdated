@@ -134,6 +134,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "cradle_healing_bowl", "place_stone_milestone", "walk_lantern_procession",
   "share_water_traveler", "guide_elder_across_bridge", "light_oil_candle_study",
   "plant_date_palm_seed", "read_hanging_wall_scroll", "dust_off_mosque_threshold",
+  "spread_courtyard_mat", "lift_orphan_gift_bundle", "hang_crescent_oil_lamp",
+  "inscribe_stone_ayah", "shelter_sapling_wind", "walk_fajr_mosque_path",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [
@@ -6260,6 +6262,265 @@ async function run() {
 
     console.log(
       `  • Section 45: 6 new Sabr 2D actions (${worstSabr6Id}:${worstSabr6D.toFixed(3)}), dense ${densePlan.beats.length}-beat pacing, 3 new Living Stage events, 4 new choreographies & 4 new Real-Action scenes verified ... OK`,
+    );
+  }
+
+  // 46. Pass 8: +6 Sabr 2D Actions (84 total), +4 Noor Choreographies (41 total), +3 Real-Action Scenes (50 total), Star Girih Iris & Dawn Horizon Transitions + 2 Living Stage Events + 28/32-Frame Density
+  {
+    const { resolveNoorTransitionDurationSec } = await import("../noor-transitions");
+    const { resolveTransitionDurationSec } = await import("../sabr-2d-worlds");
+    const { renderSabrSafiChoreography } = await import("../sabr-stories-character-rig");
+
+    // 46a. Adaptive 32-33 frame Noor transition & 28-frame Sabr ornamental transition durations
+    assert.equal(resolveNoorTransitionDurationSec("star_girih_iris", 3.0), 0.54);
+    assert.equal(resolveNoorTransitionDurationSec("dawn_horizon_curtain", 3.0), 0.54);
+    assert.equal(resolveTransitionDurationSec("rosette_twelve_star_bloom", 3.0), 0.46);
+    assert.equal(resolveTransitionDurationSec("twin_scroll_unroll_wipe", 3.0), 0.46);
+
+    // 46b. 60fps full-stage canvas continuity for all 6 new Pass 8 Sabr 2D actions + props (cel_outlined + void_glow)
+    const c46 = createCanvas(270, 480);
+    const ctx46 = c46.getContext("2d");
+    const newActions46 = [
+      { action: "spread_courtyard_mat", prop: "woven_saff_carpet", worldId: "sabr_mosque_courtyard" },
+      { action: "lift_orphan_gift_bundle", prop: "wrapped_mercy_bundle", worldId: "sabr_scales_crossroads" },
+      { action: "hang_crescent_oil_lamp", prop: "chained_mihrab_lamp", worldId: "sabr_night_room" },
+      { action: "inscribe_stone_ayah", prop: "carved_limestone_tablet", worldId: "sabr_night_room" },
+      { action: "shelter_sapling_wind", prop: "stone_sapling_guard", worldId: "sabr_mountain_ascent" },
+      { action: "walk_fajr_mosque_path", prop: "dawn_brass_lantern", worldId: "sabr_desert_lantern" },
+    ] as const;
+
+    let worstAct46 = 0;
+    let worstAct46Id = "";
+    for (const item of newActions46) {
+      for (const renderStyle of ["cel_outlined", "void_glow"] as const) {
+        const plan46: Sabr2DStoryPlan = {
+          version: "sabr_2d_v1",
+          totalDurationSec: 3.6,
+          primaryTheme: "sabr",
+          beats: [
+            {
+              beatIndex: 0,
+              startSec: 0,
+              endSec: 3.6,
+              spokenText: "Светлина, милост и напътствие",
+              worldId: renderStyle === "void_glow" ? "sabr_void_stage" : item.worldId,
+              renderStyle,
+              action: item.action,
+              prop: item.prop,
+              kufiColor: "gold",
+              cameraMove: "steady_contemplate",
+              transition: "cut",
+              weather: "glow_motes",
+            },
+          ],
+        };
+        let prevPx: Uint8ClampedArray | null = null;
+        let maxD = 0;
+        for (let f = 0; f <= 14; f++) {
+          ctx46.setTransform(1, 0, 0, 1, 0, 0);
+          ctx46.save();
+          ctx46.setTransform(0.25, 0, 0, 0.25, 0, 0);
+          renderSabr2DWorldFrame(ctx46, plan46, 1.50 + f / 60, 0.55, (w: number, h: number) => createCanvas(w, h), undefined, undefined, 0.65);
+          ctx46.restore();
+          const cur = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+          if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+          prevPx = cur;
+        }
+        if (maxD > worstAct46) {
+          worstAct46 = maxD;
+          worstAct46Id = `${item.action}:${renderStyle}`;
+        }
+        assert.ok(
+          maxD > 0.002 && maxD < 2.2,
+          `Pass 8 Sabr 2D action ${item.action} (${renderStyle}) 60fps continuity out of bounds: ${maxD.toFixed(3)}`,
+        );
+      }
+    }
+
+    // 46c. 60fps canvas continuity for all 4 new Pass 8 Noor Cinema character rig choreographies
+    const newChoreos46: ActorChoreographyId[] = [
+      "light_mihrab_hanging_lamp",
+      "offer_dates_and_water",
+      "shield_sapling_from_storm",
+      "two_brothers_share_mushaf",
+    ];
+    let worstChoreo46 = 0;
+    let worstChoreo46Id = "";
+    for (const ch of newChoreos46) {
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f <= 14; f++) {
+        const p = 0.44 + f * (1 / (60 * 3.4));
+        ctx46.setTransform(1, 0, 0, 1, 0, 0);
+        ctx46.fillStyle = "#060912";
+        ctx46.fillRect(0, 0, 270, 480);
+        ctx46.save();
+        ctx46.setTransform(0.25, 0, 0, 0.25, 0, 0);
+        renderSabrSafiChoreography({
+          ctx: ctx46,
+          choreography: ch,
+          skin: "sabr_rim_lit",
+          cx: 540,
+          groundY: 1360,
+          p,
+          tSec: p * 3.4,
+          shotDurSec: 3.4,
+          rimColor: "#F5E6C8",
+          extraState: { cuePulse: 0.72, lightDirX: 1, floorReflectionOpacity: 0.45 },
+        });
+        ctx46.restore();
+        const cur = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      if (maxD > worstChoreo46) {
+        worstChoreo46 = maxD;
+        worstChoreo46Id = ch;
+      }
+      assert.ok(
+        maxD > 0.001 && maxD < 1.8,
+        `Pass 8 character choreography ${ch} 60fps continuity out of bounds: ${maxD.toFixed(3)}`,
+      );
+    }
+
+    // 46d. Both new Noor optical transitions (`star_girih_iris` & `dawn_horizon_curtain`): 0-pop u=0/u=1 identity + 60fps smoothness
+    const transPlan46 = buildTikTokCinemaPlanDeterministic({
+      scenes: [
+        { index: 0, startSec: 0, endSec: 4.5, spokenText: "В тишината на михраба двама братя споделят свещения Коран и запалват кандила." },
+        { index: 1, startSec: 4.5, endSec: 9.0, spokenText: "Над планините изгрява златната зора на Фаджр и озарява целия хоризонт." },
+      ],
+      totalDurationSec: 9.0,
+    });
+    const prevB46 = transPlan46.beats[0];
+    const nextB46 = transPlan46.beats[transPlan46.beats.length - 1];
+    const fullPrev46 = createCanvas(1080, 1920);
+    const fpCtx46 = fullPrev46.getContext("2d");
+    fpCtx46.fillStyle = "#081224";
+    fpCtx46.fillRect(0, 0, 1080, 1920);
+    const fullNext46 = createCanvas(1080, 1920);
+    const fnCtx46 = fullNext46.getContext("2d");
+    fnCtx46.fillStyle = "#2E2414";
+    fnCtx46.fillRect(0, 0, 1080, 1920);
+    const work46 = createCanvas(1080, 1920);
+    const wCtx46 = work46.getContext("2d");
+
+    for (const kind of ["star_girih_iris", "dawn_horizon_curtain"] as const) {
+      let prevSample: Uint8ClampedArray | null = null;
+      let maxStep = 0;
+      for (let f = 0; f <= 32; f++) {
+        const u = f / 32;
+        wCtx46.clearRect(0, 0, 1080, 1920);
+        wCtx46.drawImage(fullPrev46 as any, 0, 0);
+        renderShotTransition({
+          ctx: wCtx46,
+          offCanvas: fullNext46,
+          prevBeat: prevB46,
+          activeBeat: nextB46,
+          u01: u,
+          kind,
+        });
+        ctx46.setTransform(1, 0, 0, 1, 0, 0);
+        ctx46.drawImage(work46 as any, 0, 0, 270, 480);
+        const cur = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+        if (f === 0) {
+          ctx46.drawImage(fullPrev46 as any, 0, 0, 270, 480);
+          const refPrev = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+          assert.ok(meanAbsDiff(cur, refPrev) < 0.25, `${kind} u=0 boundary pop`);
+        }
+        if (f === 32) {
+          ctx46.drawImage(fullNext46 as any, 0, 0, 270, 480);
+          const refNext = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+          assert.ok(meanAbsDiff(cur, refNext) < 0.25, `${kind} u=1 boundary pop`);
+        }
+        if (prevSample) maxStep = Math.max(maxStep, meanAbsDiff(prevSample, cur));
+        prevSample = cur;
+      }
+      assert.ok(maxStep > 0.1 && maxStep < 12.0, `${kind} 60fps transition step out of bounds: ${maxStep.toFixed(3)}`);
+    }
+
+    // 46e. All 3 new Pass 8 Real-Action scenes at 60fps
+    const realFull46 = createCanvas(1080, 1920);
+    const rfCtx46 = realFull46.getContext("2d");
+    const pal46 = Object.values(MOTION_PALETTES)[0];
+    let worstReal46 = 0;
+    let worstReal46Id = "";
+    for (const act of ["tend_mosque_courtyard_lamp", "comfort_grieving_brother", "symbolic_crescent_minaret_rise"] as const) {
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f <= 14; f++) {
+        rfCtx46.fillStyle = "#060912";
+        rfCtx46.fillRect(0, 0, 1080, 1920);
+        renderRealActionScene(rfCtx46, {
+          action: act,
+          p: 0.44 + f / 180,
+          localT: 1.5 + f / 60,
+          voiceEnergy: 0.55,
+          palette: pal46,
+          sceneAlpha: 1,
+          groundY: 1260,
+          stageCx: 540,
+        });
+        ctx46.setTransform(1, 0, 0, 1, 0, 0);
+        ctx46.drawImage(realFull46 as any, 0, 0, 270, 480);
+        const cur = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      assert.ok(maxD > 0.002 && maxD < 1.8, `Pass 8 Real-Action ${act} 60fps diff out of bounds: ${maxD.toFixed(3)}`);
+      if (maxD > worstReal46) {
+        worstReal46 = maxD;
+        worstReal46Id = act;
+      }
+    }
+
+    // 46f. Both new Pass 8 Living Stage volumetric events (`mihrab_gold_caustics` & `starfield_sakina_drift`) at 60fps
+    for (const evKind of ["mihrab_gold_caustics", "starfield_sakina_drift"] as const) {
+      const stageCue: any = {
+        sceneIndex: 0,
+        startSec: 0,
+        endSec: 3.5,
+        durationSec: 3.5,
+        symbolicOnly: true,
+        entryX: 540,
+        exitX: 540,
+        entryDepth: 0.25,
+        exitDepth: 0.25,
+        facing: 1,
+        wordActionPeak01: 0.5,
+        actorBeats: [],
+        stageEvents: [
+          {
+            eventIndex: 0,
+            kind: evKind,
+            triggerWord: "михраб",
+            startSec: 0.1,
+            peakSec: 1.5,
+            endSec: 3.3,
+            originX: 540,
+            originY: 480,
+            targetX: 540,
+            targetY: 1120,
+            intensity01: 0.95,
+          },
+        ],
+      };
+      ctx46.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx46.fillStyle = "#060D1A";
+      ctx46.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx: ctx46, layer: "fg", tSecGlobal: 1.5, localT: 1.5, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue });
+      const pxA = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+
+      ctx46.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx46.fillStyle = "#060D1A";
+      ctx46.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx: ctx46, layer: "fg", tSecGlobal: 1.5 + 1 / 60, localT: 1.5 + 1 / 60, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue });
+      const pxB = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+      const dEv = meanAbsDiff(pxA, pxB);
+      assert.ok(dEv < 1.0, `Pass 8 Living Stage event ${evKind} 60fps diff too large: ${dEv.toFixed(3)}`);
+    }
+
+    console.log(
+      `  • Section 46: Pass 8 — 6 Sabr actions (${worstAct46Id}:${worstAct46.toFixed(3)}), 4 Noor choreographies (${worstChoreo46Id}:${worstChoreo46.toFixed(3)}), 3 Real actions (${worstReal46Id}:${worstReal46.toFixed(3)}), Star Girih/Dawn Curtain transitions & 2 Living Stage events verified ... OK`,
     );
   }
 

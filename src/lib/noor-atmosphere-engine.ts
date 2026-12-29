@@ -347,6 +347,27 @@ export function drawAmbientAtmosphere(
     ctx.restore();
   }
 
+  // c3) Subtle C∞ horizon warm ground-bounce atmospheric lift (harmonizes actor grounding with sky light)
+  const bounceAlpha =
+    (style === "interior_warm" ? 0.046 : style === "safi_gold" ? 0.052 : style === "nature" ? 0.040 : 0.032) *
+    (0.86 + 0.14 * Math.sin(tSec * 0.64 + (seedBase % 13)) + 0.20 * clamp01(voiceEnergy));
+  if (bounceAlpha > 0.004) {
+    const bounceCol = style === "nature" ? pal.accentWarm || pal.skyHorizon : "#F8DF9C";
+    const by0 = Math.max(0, Math.floor(hy - 90));
+    const by1 = Math.min(H, Math.ceil(hy + 150));
+    if (by1 > by0) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const bg = ctx.createLinearGradient(0, by0, 0, by1);
+      bg.addColorStop(0, "rgba(0,0,0,0)");
+      bg.addColorStop(0.42, hexAlpha(bounceCol, bounceAlpha));
+      bg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, by0, W, by1 - by0);
+      ctx.restore();
+    }
+  }
+
   // d) Foreground depth plane (`nature` only, bottom outer corners strictly outside center band [170..910])
   if (style === "nature") {
     const cornerShape = getCornerShapeKind(beat.sceneId);

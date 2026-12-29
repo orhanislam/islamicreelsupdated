@@ -1086,6 +1086,65 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "mihrab_gold_caustics") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const caustA = bell * bell;
+    if (caustA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 560 + 260;
+      const cy = floorY - 4;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Shimmering 24K golden caustic light ribbons across the sanctuary floor
+      for (let i = 0; i < 6; i++) {
+        const phase = tSec * (0.95 + i * 0.14) + i * 1.35;
+        const rx = cx + Math.sin(phase) * (88 + i * 24);
+        const ry = cy - 6 + Math.cos(phase * 0.7) * 12;
+        const rw = 62 + 24 * Math.sin(tSec * 1.2 + i);
+        const rh = 11 + 4 * Math.cos(tSec * 1.5 + i);
+        const cg = ctx.createRadialGradient(rx, ry, 2, rx, ry, rw);
+        cg.addColorStop(0, `rgba(255, 246, 204, ${(0.28 * caustA).toFixed(3)})`);
+        cg.addColorStop(0.52, `rgba(245, 198, 86, ${(0.12 * caustA).toFixed(3)})`);
+        cg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.ellipse(rx, ry, rw, rh, Math.sin(phase) * 0.08, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle arched golden shimmer halo behind floor bounce
+      const archG = ctx.createRadialGradient(cx, cy - 110, 14, cx, cy - 110, 210);
+      archG.addColorStop(0, `rgba(255, 248, 214, ${(0.22 * caustA).toFixed(3)})`);
+      archG.addColorStop(0.55, `rgba(245, 194, 78, ${(0.09 * caustA).toFixed(3)})`);
+      archG.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = archG;
+      ctx.fillRect(cx - 210, cy - 320, 420, 340);
+      ctx.restore();
+    }
+  } else if (ev.kind === "starfield_sakina_drift") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const starA = bell * bell;
+    if (starA > 0.008) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 14; i++) {
+        const u = (((tSec * (0.04 + (i % 4) * 0.012) + i * 0.071) % 1) + 1) % 1;
+        const sx = 170 + u * 700;
+        const sy = 330 + ((i * 53) % 340) + Math.sin(tSec * 0.65 + i * 1.4) * 8;
+        const edge = Math.sin(u * Math.PI);
+        const tw = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(tSec * (2.2 + (i % 3) * 0.6) + i * 2.1));
+        const a = edge * edge * tw * starA * 0.72;
+        if (a < 0.01) continue;
+        const r = 1.6 + (i % 3) * 0.9;
+        const sg = ctx.createRadialGradient(sx, sy, 0.5, sx, sy, r * 4.2);
+        sg.addColorStop(0, `rgba(255, 251, 226, ${a.toFixed(3)})`);
+        sg.addColorStop(0.45, `rgba(245, 212, 134, ${(a * 0.36).toFixed(3)})`);
+        sg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r * 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 }
 

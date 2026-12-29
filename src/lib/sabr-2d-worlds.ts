@@ -194,7 +194,17 @@ export function resolveTransitionDurationSec(
 ): number {
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
-  if (transition === "dip_black") {
+  if (
+    transition === "khatam_sixteen_star_bloom_iris" ||
+    transition === "zellige_petal_bloom_iris" ||
+    transition === "rosette_twelve_star_bloom" ||
+    transition === "crescent_horizon_rise" ||
+    transition === "twin_scroll_unroll_wipe" ||
+    transition === "vertical_scroll_parchment_unroll" ||
+    transition === "prism_light_curtain_part"
+  ) {
+    base = 0.46; // 28 intermediate frames @ 60fps for rich ornamental iris/scroll bloom
+  } else if (transition === "dip_black") {
     base = 0.38; // 23 intermediate frames @ 60fps, exact velvet iris midpoint at 0.19s
   } else if (transition === "whip_slide") {
     base = 0.30; // 18 intermediate frames @ 60fps for brisk kinetic whip
