@@ -654,7 +654,11 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "mihrab_triple_veil_part" ||
     t === "andalusian_star_filigree_iris" ||
     t === "celestial_crescent_veil_sweep" ||
-    t === "courtyard_arch_column_part"
+    t === "courtyard_arch_column_part" ||
+    t === "muqarnas_dome_petal_iris" ||
+    t === "qibla_arch_golden_curtain" ||
+    t === "crescent_star_veil_dissolve" ||
+    t === "lantern_halo_bloom_wipe"
   );
 }
 
@@ -3201,6 +3205,148 @@ export function compositeExtendedCinemaTransition(params: {
       colG.addColorStop(1, "rgba(255, 240, 186, 0)");
       ctx.fillStyle = colG;
       ctx.fillRect(W * 0.5 - 120, 0, 240, H);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "muqarnas_dome_petal_iris") {
+    const e = easeInOutQuart(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.46;
+    const maxR = Math.hypot(W * 0.5, H * 0.55) * 1.18;
+    const rad = e * maxR;
+    const traceDome = (radius: number) => {
+      ctx.beginPath();
+      const steps = 64;
+      for (let i = 0; i <= steps; i++) {
+        const a = (i / steps) * Math.PI * 2 - Math.PI * 0.5 + (1 - e) * 0.24;
+        const r = radius * (1 + 0.06 * Math.cos(a * 16));
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 1) {
+      ctx.save();
+      traceDome(rad);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.64;
+    if (rimA > 0.01 && rad > 4 && rad < maxR * 0.99) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(255, 234, 158, ${rimA.toFixed(3)})`;
+      ctx.lineWidth = 11;
+      traceDome(rad);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255, 252, 232, ${(rimA * 0.85).toFixed(3)})`;
+      ctx.lineWidth = 3.2;
+      traceDome(rad);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "qibla_arch_golden_curtain") {
+    const e = easeInOutQuart(t);
+    drawNext();
+    const shift = e * (W * 0.54);
+    if (shift < W * 0.52) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, Math.max(0, W * 0.5 - shift), H);
+      ctx.clip();
+      ctx.translate(-shift * 0.42, 0);
+      drawPrev();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(Math.min(W, W * 0.5 + shift), 0, Math.max(0, W * 0.5 - shift), H);
+      ctx.clip();
+      ctx.translate(shift * 0.42, 0);
+      drawPrev();
+      ctx.restore();
+    }
+    const spillA = smoothBell(t) * 0.58;
+    if (spillA > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const qg = ctx.createRadialGradient(W * 0.5, H * 0.42, 16, W * 0.5, H * 0.42, W * 0.58);
+      qg.addColorStop(0, `rgba(255, 250, 218, ${spillA.toFixed(3)})`);
+      qg.addColorStop(0.5, `rgba(245, 199, 107, ${(spillA * 0.40).toFixed(3)})`);
+      qg.addColorStop(1, "rgba(245, 199, 107, 0)");
+      ctx.fillStyle = qg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "crescent_star_veil_dissolve") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const bow = W * 0.16;
+    const frontX = -bow - 4 + e * (W + bow * 2 + 8);
+    if (frontX + bow > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(frontX, 0);
+      ctx.quadraticCurveTo(frontX + bow * smoothBell(t), H * 0.5, frontX, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const flareA = smoothBell(t) * 0.56;
+    if (flareA > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const fg = ctx.createRadialGradient(frontX, H * 0.48, 8, frontX, H * 0.48, W * 0.28);
+      fg.addColorStop(0, `rgba(255, 250, 224, ${flareA.toFixed(3)})`);
+      fg.addColorStop(0.5, `rgba(245, 199, 107, ${(flareA * 0.36).toFixed(3)})`);
+      fg.addColorStop(1, "rgba(245, 199, 107, 0)");
+      ctx.fillStyle = fg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "lantern_halo_bloom_wipe") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.45;
+    const maxR = Math.hypot(W * 0.5, H * 0.58) * 1.15;
+    const rad = e * maxR;
+    if (rad > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const bloomA = smoothBell(t) * 0.58;
+    if (bloomA > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const bg = ctx.createRadialGradient(cx, cy, Math.max(8, rad * 0.5), cx, cy, Math.max(64, rad * 1.18));
+      bg.addColorStop(0, `rgba(255, 252, 224, ${(bloomA * 0.52).toFixed(3)})`);
+      bg.addColorStop(0.65, `rgba(245, 199, 107, ${(bloomA * 0.38).toFixed(3)})`);
+      bg.addColorStop(1, "rgba(245, 199, 107, 0)");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }
     return;

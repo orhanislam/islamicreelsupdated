@@ -195,6 +195,13 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "muqarnas_dome_petal_iris" ||
+    transition === "qibla_arch_golden_curtain" ||
+    transition === "crescent_star_veil_dissolve" ||
+    transition === "lantern_halo_bloom_wipe"
+  ) {
+    base = 0.50; // 30 intermediate frames @ 60fps for Pass 9 majestic muqarnas & lantern-bloom optical reveals
+  } else if (
     transition === "andalusian_star_filigree_iris" ||
     transition === "celestial_crescent_veil_sweep" ||
     transition === "courtyard_arch_column_part" ||

@@ -3149,6 +3149,10 @@ export function composeUniqueNurPazarEpisode(params: {
     "andalusian_star_filigree_iris",
     "celestial_crescent_veil_sweep",
     "courtyard_arch_column_part",
+    "muqarnas_dome_petal_iris",
+    "qibla_arch_golden_curtain",
+    "crescent_star_veil_dissolve",
+    "lantern_halo_bloom_wipe",
     "dissolve",
   ];
 

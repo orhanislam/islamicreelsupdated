@@ -378,6 +378,35 @@ export function drawAmbientAtmosphere(
     }
   }
 
+  // c4) Pass 9: Dual-depth C∞ parallax micro-sparkle bokeh layer synced to voiceEnergy (0 wrap pop!)
+  const sparkleGain = 0.24 + 0.34 * clamp01(voiceEnergy);
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  for (let sp = 0; sp < 10; sp++) {
+    const depth = sp % 2 === 0 ? 1.0 : 0.45; // near warm bokeh vs far cool shimmer
+    const spanY = Math.max(260, hy - 140);
+    const speed = (10 + (sp % 4) * 4) * depth;
+    const rawU = ((((sp * 0.137 + (seedBase % 31) * 0.019) + (tSec * speed) / spanY) % 1) + 1) % 1;
+    const edgeS = Math.sin(rawU * Math.PI);
+    const edgeEnv = edgeS * edgeS;
+    const twinkle = 0.55 + 0.45 * Math.sin(tSec * (1.8 + (sp % 3) * 0.5) + sp * 2.1);
+    const alphaSp = sparkleGain * edgeEnv * twinkle * (depth > 0.7 ? 0.30 : 0.20);
+    if (alphaSp < 0.005) continue;
+    const sx = 120 + ((sp * 197 + (seedBase % 89) * 11) % 840) + Math.sin(tSec * 0.48 + sp * 1.4) * (24 * depth) - camPanX * (0.28 * depth);
+    const sy = hy - 20 - rawU * spanY;
+    const sr = depth > 0.7 ? 4.4 : 2.1;
+    const colSp = depth > 0.7 ? "#FFF4D2" : pal.celestialCore || "#E2F1FF";
+    const sg = ctx.createRadialGradient(sx, sy, 0.4, sx, sy, sr * 2.4);
+    sg.addColorStop(0, hexAlpha(colSp, alphaSp));
+    sg.addColorStop(0.5, hexAlpha(colSp, alphaSp * 0.35));
+    sg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr * 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
   // d) Foreground depth plane (`nature` only, bottom outer corners strictly outside center band [170..910])
   if (style === "nature") {
     const cornerShape = getCornerShapeKind(beat.sceneId);

@@ -68,7 +68,9 @@ export type RealActionId =
   | "open_chest_of_ilm"
   | "tend_mosque_courtyard_lamp"
   | "comfort_grieving_brother"
-  // 19 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
+  | "place_mushaf_on_rahle_scene"
+  | "pass_lantern_to_brother"
+  // 22 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
   | "symbolic_storm_to_sunlight"
   | "symbolic_open_book_revelation"
   | "symbolic_unlock_sanctuary_gate"
@@ -88,7 +90,9 @@ export type RealActionId =
   | "symbolic_amanah_cedar_chest"
   | "symbolic_stone_trough_spring"
   | "symbolic_mihrab_lantern_ascend"
-  | "symbolic_crescent_minaret_rise";
+  | "symbolic_crescent_minaret_rise"
+  | "symbolic_rahle_mushaf_bloom"
+  | "symbolic_well_bucket_rising";
 
 export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_storm_to_sunlight",
@@ -111,6 +115,8 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_stone_trough_spring",
   "symbolic_mihrab_lantern_ascend",
   "symbolic_crescent_minaret_rise",
+  "symbolic_rahle_mushaf_bloom",
+  "symbolic_well_bucket_rising",
 ];
 
 export const HUMAN_REAL_ACTIONS: RealActionId[] = [
@@ -152,6 +158,8 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "open_chest_of_ilm",
   "tend_mosque_courtyard_lamp",
   "comfort_grieving_brother",
+  "place_mushaf_on_rahle_scene",
+  "pass_lantern_to_brother",
 ];
 
 export const ALL_REAL_ACTIONS: RealActionId[] = [...HUMAN_REAL_ACTIONS, ...SYMBOLIC_REAL_ACTIONS];
@@ -215,6 +223,10 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   tend_mosque_courtyard_lamp: "Начало: вярващият пристъпва към високия дворен светилник -> Край: подрязва фитила, запалва топъл пламък и дворът засиява в злато",
   comfort_grieving_brother: "Начало: скърбящият брат стои приведен в тиха болка -> Край: брат полага утешаваща ръка на рамото му и двамата се озаряват в сакина",
   symbolic_crescent_minaret_rise: "Начало: утринна мъгла обгръща силуета на минаретата -> Край: златният полумесец и двойните минарета изгряват в лъчи на Фаджр",
+  place_mushaf_on_rahle_scene: "Начало: вярващият носи Мусхафа с почит -> Край: поставя го и го разтваря на кедровия рахле, а златни лъчи се издигат нагоре",
+  pass_lantern_to_brother: "Начало: брат пристъпва в тъмнината със светещ фенер -> Край: подава го от ръка на ръка на своя брат и двамата озаряват пътя",
+  symbolic_rahle_mushaf_bloom: "Начало: резбованият кедров рахле стои в тишина -> Край: Мусхафът се разтваря и златни лъчи знание разцъфват в михраба",
+  symbolic_well_bucket_rising: "Начало: древен каменен кладенец в двора -> Край: ведрото с чиста вода се издига и разпръсква живителни тюркоазени вълни",
 };
 
 // Strict Salafi Aqeedah regexes: NEVER depict Prophets, Angels, or noble Sahabah (Companions) as human silhouettes!
@@ -262,6 +274,8 @@ export function isSymbolicAction(id: RealActionId): boolean {
 export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealActionId {
   if (isSymbolicAction(action)) return action;
   const low = text.toLowerCase();
+  if (/(рахл|поставк.*коран|отвар.*мусхаф)/i.test(low)) return "symbolic_rahle_mushaf_bloom";
+  if (/(ведро|кладенец.*вода|издиг.*вода)/i.test(low)) return "symbolic_well_bucket_rising";
   if (/(коран|аят|сура|откровени|книга|чете|знани|сунн|хадис)/i.test(low)) return "symbolic_open_book_revelation";
   if (/(везна|дела|наград|съден|справедлив|дунйа|ахира)/i.test(low)) return "symbolic_scale_mizan";
   if (/(вериг|окови|грях|покаяни|тауба|освобод)/i.test(low)) return "symbolic_chains_shatter";
@@ -275,6 +289,10 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
   if (/(михраб.*фенер|издиг.*фенер|арк.*светлин)/i.test(low)) return "symbolic_mihrab_lantern_ascend";
 
   switch (action) {
+    case "place_mushaf_on_rahle_scene":
+      return "symbolic_rahle_mushaf_bloom";
+    case "pass_lantern_to_brother":
+      return "symbolic_lantern_constellation";
     case "read_open_quran":
     case "open_chest_of_ilm":
       return "symbolic_mushaf_light";
@@ -311,7 +329,7 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
     case "knock_mercy_gate":
       return "symbolic_unlock_sanctuary_gate";
     case "share_water_charity":
-      return "symbolic_well_living_water";
+      return "symbolic_well_bucket_rising";
     case "bow_shukr_gratitude":
       return "symbolic_storm_to_sunlight";
     case "light_fajr_lantern_path":
@@ -372,7 +390,11 @@ export function resolveRealActionForScene(params: {
   // 2. Rich semantic verb & concept matcher (ordered from most concrete physical verbs -> broader themes)
   let matched: RealActionId | null = null;
 
-  if (/(утеши.*брат|скръб.*брат|подкрепи.*скърб|ръка.*рамото|comfort.*brother)/i.test(txt)) {
+  if (/(рахл|поставя.*мусхаф|поставя.*коран|place.*mushaf.*rahle)/i.test(txt)) {
+    matched = "place_mushaf_on_rahle_scene";
+  } else if (/(подай.*фенер|предава.*фенер|сподел.*фенер.*брат|pass.*lantern.*brother)/i.test(txt)) {
+    matched = "pass_lantern_to_brother";
+  } else if (/(утеши.*брат|скръб.*брат|подкрепи.*скърб|ръка.*рамото|comfort.*brother)/i.test(txt)) {
     matched = "comfort_grieving_brother";
   } else if (/(дворен.*светилник|фитил.*лампа|поддържа.*светилник|tend.*courtyard.*lamp)/i.test(txt)) {
     matched = "tend_mosque_courtyard_lamp";
@@ -6347,6 +6369,331 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
 
       drawSoftGlow(ctx, cx, groundY - 190 - riseP * 112, 72 + riseP * 84, pal, (0.28 + riseP * 0.54) * sceneAlpha);
       drawFloorRipples(ctx, cx, groundY, 270 * riseP, 4, localT, pal, 0.54 * riseP * sceneAlpha);
+      break;
+    }
+
+    case "place_mushaf_on_rahle_scene": {
+      const approachP = smoothstep(clamp01(p / 0.34));
+      const setP = smoothstep(clamp01((p - 0.32) / 0.34));
+      const glowP = smoothstep(clamp01((p - 0.56) / 0.38));
+      const actorX = lerp(cx - 150, cx - 54, approachP);
+      const rahleX = cx + 52;
+      const rahleY = groundY - 82;
+
+      const walkRig = buildWalkPoseRig(localT * 1.65, { speed: 1 });
+      const setPose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 16,
+        torsoLean: 0.28,
+        headTilt: 0.24,
+        lShoulder: 0.72,
+        lElbow: 0.50,
+        rShoulder: 0.84,
+        rElbow: 0.44,
+      };
+      const calmPose: PoseRig = {
+        ...POSE_HEART_HANDS,
+        pelvisDrop: 2,
+        torsoLean: 0.04,
+        headTilt: -0.06,
+      };
+      const baseRig =
+        p < 0.34
+          ? blendPoseRig(walkRig, setPose, smoothstep(clamp01((p - 0.16) / 0.18)))
+          : p < 0.66
+            ? setPose
+            : blendPoseRig(setPose, calmPose, smoothstep(clamp01((p - 0.66) / 0.28)));
+
+      // Carved cedar X-frame rahle
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.strokeStyle = "#C99A4E";
+      ctx.lineWidth = 4.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(rahleX - 28, groundY - 2);
+      ctx.lineTo(rahleX + 24, rahleY - 6);
+      ctx.moveTo(rahleX + 28, groundY - 2);
+      ctx.lineTo(rahleX - 24, rahleY - 6);
+      ctx.stroke();
+
+      // Luminous Mushaf gliding onto rahle & opening
+      const mx = lerp(actorX + 46, rahleX, setP);
+      const my = lerp(groundY - 126, rahleY - 8, setP);
+      const spread = 16 + glowP * 24;
+      ctx.fillStyle = "#FEF9DF";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(mx - spread, my - 12);
+      ctx.quadraticCurveTo(mx, my - 2, mx + spread, my - 12);
+      ctx.lineTo(mx + spread, my + 5);
+      ctx.quadraticCurveTo(mx, my + 12, mx - spread, my + 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      drawArticulatedKinematicsPerson(ctx, {
+        x: actorX,
+        groundY,
+        scale: 1.05,
+        facing: 1,
+        rig: baseRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      if (glowP > 0.02) {
+        drawVolumetricRay(ctx, rahleX, rahleY - 240, rahleX, groundY, 36 + glowP * 32, 118 + glowP * 68, pal, 0.28 * glowP * sceneAlpha);
+      }
+      drawSoftGlow(ctx, rahleX, rahleY - 16, 52 + glowP * 96, pal, (0.18 + glowP * 0.62) * sceneAlpha);
+      drawFloorRipples(ctx, rahleX, groundY, 220 * glowP, 3, localT, pal, 0.48 * glowP * sceneAlpha);
+      break;
+    }
+
+    case "pass_lantern_to_brother": {
+      const approachP = smoothstep(clamp01(p / 0.40));
+      const handoffP = smoothstep(clamp01((p - 0.38) / 0.26));
+      const liftP = smoothstep(clamp01((p - 0.62) / 0.32));
+      const leftX = lerp(cx - 164, cx - 64, approachP);
+      const rightX = cx + 70;
+
+      const walkRig = buildWalkPoseRig(localT * 1.65, { speed: 1 });
+      const giveRig: PoseRig = {
+        ...POSE_GIVE_HANDOFF,
+        pelvisDrop: 4,
+        torsoLean: 0.14,
+        rShoulder: 1.02,
+        rElbow: 0.38,
+      };
+      const giverCalm: PoseRig = {
+        ...POSE_HEART_HANDS,
+        pelvisDrop: 2,
+        torsoLean: 0.04,
+      };
+      const giverRig =
+        p < 0.40
+          ? blendPoseRig(walkRig, giveRig, smoothstep(clamp01((p - 0.22) / 0.18)))
+          : p < 0.66
+            ? giveRig
+            : blendPoseRig(giveRig, giverCalm, smoothstep(clamp01((p - 0.66) / 0.28)));
+
+      const recvAccept: PoseRig = {
+        ...POSE_GIVE_HANDOFF,
+        pelvisDrop: 4,
+        torsoLean: 0.12,
+        rShoulder: 0.96,
+        rElbow: 0.42,
+      };
+      const recvLift: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 1,
+        torsoLean: -0.04,
+        headTilt: -0.14,
+        rShoulder: 1.24,
+        rElbow: 0.48,
+      };
+      const receiverRig =
+        p < 0.38
+          ? POSE_STAND_IDLE
+          : p < 0.62
+            ? blendPoseRig(POSE_STAND_IDLE, recvAccept, smoothstep(clamp01((p - 0.38) / 0.24)))
+            : blendPoseRig(recvAccept, recvLift, liftP);
+
+      drawArticulatedKinematicsPerson(ctx, {
+        x: leftX,
+        groundY,
+        scale: 1.04,
+        facing: 1,
+        rig: giverRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      drawArticulatedKinematicsPerson(ctx, {
+        x: rightX,
+        groundY,
+        scale: 1.04,
+        facing: -1,
+        rig: receiverRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      const lx = lerp(leftX + 54, rightX - 46, handoffP);
+      const ly = groundY - lerp(128, 174, liftP) - Math.sin(handoffP * Math.PI) * 14;
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#B45309";
+      ctx.strokeStyle = "#FEF3C7";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(lx - 13, ly);
+      ctx.quadraticCurveTo(lx, ly - 15, lx + 13, ly);
+      ctx.lineTo(lx + 9, ly + 24);
+      ctx.quadraticCurveTo(lx, ly + 31, lx - 9, ly + 24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#FEF08A";
+      ctx.beginPath();
+      ctx.ellipse(lx, ly + 12, 5.5, 8.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      drawSoftGlow(ctx, lx, ly + 12, 58 + liftP * 98, pal, (0.28 + liftP * 0.54) * sceneAlpha);
+      drawFloorRipples(ctx, (leftX + rightX) * 0.5, groundY, 240 * (0.4 + liftP * 0.6), 3, localT, pal, 0.52 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_rahle_mushaf_bloom": {
+      const openP = smoothstep(clamp01(p / 0.62));
+      const ry = groundY - 96;
+
+      for (let r = -1; r <= 1; r++) {
+        drawVolumetricRay(
+          ctx,
+          cx + r * 36,
+          ry - 310,
+          cx + r * 145,
+          groundY + 10,
+          40 + openP * 38,
+          115 + openP * 92,
+          pal,
+          (0.10 + openP * 0.25) * (r === 0 ? 1.2 : 0.78) * sceneAlpha,
+        );
+      }
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Ornate inlaid cedar X-rahle stand
+      ctx.strokeStyle = "#D4A146";
+      ctx.lineWidth = 6.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - 46, groundY - 2);
+      ctx.lineTo(cx + 38, ry - 14);
+      ctx.moveTo(cx + 46, groundY - 2);
+      ctx.lineTo(cx - 38, ry - 14);
+      ctx.stroke();
+
+      // Unfolding illuminated Mushaf
+      const spread = 24 + openP * 54;
+      ctx.fillStyle = "#065F46";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - spread, ry - 20);
+      ctx.lineTo(cx, ry + 4);
+      ctx.lineTo(cx + spread, ry - 20);
+      ctx.lineTo(cx + spread, ry - 4);
+      ctx.lineTo(cx, ry + 18);
+      ctx.lineTo(cx - spread, ry - 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#FFFDF4";
+      ctx.beginPath();
+      ctx.moveTo(cx - spread * 0.90, ry - 24);
+      ctx.quadraticCurveTo(cx - spread * 0.45, ry - 26 * openP - 14, cx, ry);
+      ctx.quadraticCurveTo(cx + spread * 0.45, ry - 26 * openP - 14, cx + spread * 0.90, ry - 24);
+      ctx.lineTo(cx, ry + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Ascending golden knowledge motes
+      for (let i = 0; i < 8; i++) {
+        const u = (((localT * 0.36 + i * 0.125) % 1) + 1) % 1;
+        const env = Math.sin(u * Math.PI);
+        const px = cx + Math.sin(localT * 0.9 + i * 1.7) * 124;
+        const py = ry - 16 - u * 270;
+        ctx.fillStyle = `rgba(255, 248, 212, ${(0.76 * env * env * openP).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 2.2 + (i % 3) * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      drawSoftGlow(ctx, cx, ry - 22, 68 + openP * 92, pal, (0.24 + openP * 0.58) * sceneAlpha);
+      drawFloorRipples(ctx, cx, groundY, 260 * openP, 4, localT, pal, 0.52 * openP * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_well_bucket_rising": {
+      const liftP = smoothstep(clamp01(p / 0.72));
+      const wellY = groundY - 76;
+      const bucketY = lerp(wellY + 18, wellY - 96, liftP);
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Timber windlass posts & crossbar
+      ctx.strokeStyle = "#92400E";
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - 88, groundY - 2);
+      ctx.lineTo(cx - 88, wellY - 148);
+      ctx.moveTo(cx + 88, groundY - 2);
+      ctx.lineTo(cx + 88, wellY - 148);
+      ctx.moveTo(cx - 98, wellY - 134);
+      ctx.lineTo(cx + 98, wellY - 134);
+      ctx.stroke();
+
+      // Rope & rising brass bucket brimming with living water
+      ctx.strokeStyle = "#F5C76B";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, wellY - 134);
+      ctx.lineTo(cx, bucketY - 18);
+      ctx.stroke();
+
+      ctx.fillStyle = "#B45309";
+      ctx.strokeStyle = "#FEF3C7";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 26, bucketY - 14);
+      ctx.lineTo(cx + 26, bucketY - 14);
+      ctx.lineTo(cx + 20, bucketY + 24);
+      ctx.lineTo(cx - 20, bucketY + 24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#BAE6FD";
+      ctx.beginPath();
+      ctx.ellipse(cx, bucketY - 12, 22, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Carved stone well curb in front
+      const stoneG = ctx.createLinearGradient(cx - 84, wellY, cx + 84, groundY);
+      stoneG.addColorStop(0, "#334155");
+      stoneG.addColorStop(1, "#0F172A");
+      ctx.fillStyle = stoneG;
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      drawRoundedRect(ctx, cx - 84, wellY, 168, 76, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Sparkling falling droplets from rising bucket
+      for (let i = 0; i < 6; i++) {
+        const u = (((localT * 1.3 + i * 0.167) % 1) + 1) % 1;
+        const env = Math.sin(u * Math.PI);
+        const dx = cx + (i - 2.5) * 14;
+        const dy = bucketY + 24 + u * Math.max(24, wellY - bucketY);
+        ctx.fillStyle = `rgba(186, 242, 255, ${(0.82 * env * liftP).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      drawSoftGlow(ctx, cx, bucketY - 8, 56 + liftP * 86, pal, (0.20 + liftP * 0.56) * sceneAlpha);
+      drawFloorRipples(ctx, cx, groundY, 265 * liftP, 4, localT, pal, 0.56 * liftP * sceneAlpha);
       break;
     }
   }

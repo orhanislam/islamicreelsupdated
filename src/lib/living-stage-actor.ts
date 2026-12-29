@@ -1348,6 +1348,109 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "rahle_noor_pillars") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const pillarA = bell * bell;
+    if (pillarA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 480 + 300;
+      const baseY = floorY - 24;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (const side of [-1, 1] as const) {
+        const px = cx + side * 64;
+        const sway = Math.sin(tSec * 1.1 + side) * 10;
+        const pg = ctx.createLinearGradient(px, baseY, px + sway, baseY - 380);
+        pg.addColorStop(0, `rgba(255, 250, 222, ${(0.36 * pillarA).toFixed(3)})`);
+        pg.addColorStop(0.55, `rgba(245, 199, 107, ${(0.18 * pillarA).toFixed(3)})`);
+        pg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.moveTo(px - 22, baseY);
+        ctx.lineTo(px + 22, baseY);
+        ctx.lineTo(px + sway + 46, baseY - 380);
+        ctx.lineTo(px + sway - 46, baseY - 380);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Rising gilded page-light motes
+      for (let i = 0; i < 8; i++) {
+        const u = (((tSec * 0.95 + i * 0.125) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const ma = sU * sU * pillarA * 0.82;
+        const mx = cx + Math.sin(tSec * 1.3 + i * 1.8) * 78;
+        const my = baseY - 18 - u * 310;
+        ctx.fillStyle = `rgba(255, 248, 214, ${ma.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 1.8 + (1 - u) * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "wellspring_aqua_caustics") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const aquaA = bell * bell;
+    if (aquaA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 480 + 300;
+      const fy = floorY - 16;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Concentric glowing turquoise-gold floor caustics
+      for (let i = 0; i < 5; i++) {
+        const rp = (((tSec * 1.05 + i * 0.2) % 1) + 1) % 1;
+        const rS = Math.sin(rp * Math.PI);
+        const ra = rS * rS * aquaA * 0.68;
+        ctx.strokeStyle = i % 2 === 0 ? `rgba(165, 243, 252, ${ra.toFixed(3)})` : `rgba(253, 230, 152, ${(ra * 0.72).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(cx, fy, 26 + rp * 178, 7 + rp * 34, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Ascending pearl mist droplets
+      for (let i = 0; i < 7; i++) {
+        const dp = (((tSec * 1.25 + i * 0.143) % 1) + 1) % 1;
+        const dS = Math.sin(dp * Math.PI);
+        const da = dS * dS * aquaA * 0.80;
+        const dx = cx + (i - 3) * 28 + Math.sin(tSec * 2.1 + i * 1.4) * 9;
+        const dy = fy - dp * 140;
+        ctx.fillStyle = `rgba(224, 249, 255, ${da.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 1.9 + (1 - dp) * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "brotherhood_lantern_bridge") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const bridgeA = bell * bell;
+    if (bridgeA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const ay = floorY - 155;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Warm amber horizontal brotherhood light-arc connecting both silhouettes
+      const bg = ctx.createRadialGradient(cx, ay, 14, cx, ay, 210);
+      bg.addColorStop(0, `rgba(255, 248, 214, ${(0.44 * bridgeA).toFixed(3)})`);
+      bg.addColorStop(0.45, `rgba(245, 199, 107, ${(0.22 * bridgeA).toFixed(3)})`);
+      bg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.ellipse(cx, ay, 210, 86, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Shared golden lantern embers gliding gently left-to-right across the arc
+      for (let i = 0; i < 8; i++) {
+        const u = (((tSec * 0.85 + i * 0.125) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const ea = sU * sU * bridgeA * 0.84;
+        const ex = cx - 150 + u * 300;
+        const ey = ay - Math.sin(u * Math.PI) * 34 + Math.sin(tSec * 2.2 + i * 1.6) * 8;
+        ctx.fillStyle = `rgba(255, 244, 192, ${ea.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 2.0 + sU * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 }
 

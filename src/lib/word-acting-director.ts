@@ -37,7 +37,10 @@ export type ActorBeatKind =
   | "pour_oil_lamp"
   | "set_keystone_pillar"
   | "pour_charity_stream"
-  | "clear_road_obstacle";
+  | "clear_road_obstacle"
+  | "place_mushaf_rahle"
+  | "draw_well_water"
+  | "pass_lantern_brother";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -60,7 +63,10 @@ export type StageEventKind =
   | "lantern_oil_gold_stream"
   | "keystone_arch_halo"
   | "charity_trough_ripples"
-  | "path_clear_gold_sweep";
+  | "path_clear_gold_sweep"
+  | "rahle_noor_pillars"
+  | "wellspring_aqua_caustics"
+  | "brotherhood_lantern_bridge";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -286,6 +292,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(препятств|премахн|пътек|чистот)/iu,
     actorKind: "clear_road_obstacle",
     stageKind: "path_clear_gold_sweep",
+    priority: 10,
+  },
+  {
+    re: /^(рахл|поставк.*коран|отвар.*мусхаф|свещен.*страниц)/iu,
+    actorKind: "place_mushaf_rahle",
+    stageKind: "rahle_noor_pillars",
+    priority: 10,
+  },
+  {
+    re: /^(кладенец|ведро|черпи.*вода|жив.*извор|кладен)/iu,
+    actorKind: "draw_well_water",
+    stageKind: "wellspring_aqua_caustics",
+    priority: 10,
+  },
+  {
+    re: /^(подай.*фенер|братств|предава.*светлин|сподел.*фенер)/iu,
+    actorKind: "pass_lantern_brother",
+    stageKind: "brotherhood_lantern_bridge",
     priority: 10,
   },
   {

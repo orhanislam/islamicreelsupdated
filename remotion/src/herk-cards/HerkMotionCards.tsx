@@ -407,7 +407,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
         </div>
       )}
 
-      {/* 5. Golden Retention Progress Bar + Brand Tag */}
+      {/* 5. Golden Retention Progress Bar + Luminous Head Spark + Brand Tag */}
       <div
         style={{
           position: "absolute",
@@ -417,17 +417,37 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
           height: 5,
           borderRadius: 99,
           background: "rgba(255,255,255,0.16)",
-          overflow: "hidden",
+          overflow: "visible",
         }}
       >
         <div
           style={{
+            position: "relative",
             width: `${videoProg * 100}%`,
             height: "100%",
-            background: palette.accent,
+            borderRadius: 99,
+            background: `linear-gradient(90deg, ${palette.accent} 0%, #FFF3C4 100%)`,
             boxShadow: `0 0 12px ${palette.accentGlow}`,
           }}
-        />
+        >
+          {videoProg > 0.01 && (
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                right: -4,
+                top: "50%",
+                width: 9,
+                height: 9,
+                borderRadius: 999,
+                transform: "translateY(-50%)",
+                background: "#FFFDF4",
+                boxShadow: `0 0 12px 3px ${palette.accentGlow}`,
+                opacity: 0.78 + 0.22 * Math.sin((globalFrame / Math.max(1, fps)) * 5.2),
+              }}
+            />
+          )}
+        </div>
       </div>
       <div
         style={{

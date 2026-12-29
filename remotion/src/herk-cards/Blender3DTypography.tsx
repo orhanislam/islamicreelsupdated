@@ -101,13 +101,15 @@ const Extruded3DTextMesh: React.FC<{
   const sheenNorm = Math.max(0, Math.min(1, sheenPhase / 1.4));
   const sheenEnv = Math.sin(sheenNorm * Math.PI);
 
+  const activeLiftY = !isTitle && variant !== "arabic" ? -3.4 * goldBlend : 0;
+
   return (
     <span
       style={{
         position: "relative",
         display: "inline-block",
         transformStyle: "preserve-3d",
-        transform: `translateZ(${popZ}px) scale(${scale})`,
+        transform: `translate3d(0, ${activeLiftY.toFixed(2)}px, ${popZ}px) scale(${scale})`,
         fontFamily,
         fontSize,
         fontWeight: variant === "arabic" ? 700 : 900,
