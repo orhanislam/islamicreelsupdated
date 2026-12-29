@@ -359,48 +359,67 @@ export function drawSabrMinimalistFigure(
       ctx.fill();
     };
 
-    const drawShoesAndHands = () => {
-      for (let i = 0; i < 2; i++) {
-        const ft = i === 0 ? sk.lFoot : sk.rFoot;
-        ctx.fillStyle = i === 0 ? activeBackStyle : activeStyle;
-        ctx.beginPath();
-        ctx.ellipse(
-          ft.x + opts.facing * 5 * scale * torsoWidthMul,
-          ft.y - 2 * scale,
-          11.2 * scale * torsoWidthMul + pad * 0.9,
-          5.0 * scale + pad * 0.85,
-          0,
-          0,
-          Math.PI * 2,
-        );
-        ctx.fill();
-      }
-      for (let i = 0; i < 2; i++) {
-        const ha = i === 0 ? sk.lHand : sk.rHand;
-        ctx.fillStyle = i === 0 ? activeBackStyle : activeStyle;
-        ctx.beginPath();
-        ctx.arc(ha.x, ha.y, handR + pad * 0.85, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    const drawBackFootAndHand = () => {
+      // Draw back shoe and back hand BEFORE torso so back limbs never punch dark dots onto the front torso!
+      ctx.fillStyle = activeBackStyle;
+      ctx.beginPath();
+      ctx.ellipse(
+        sk.lFoot.x + opts.facing * 5 * scale * torsoWidthMul,
+        sk.lFoot.y - 2 * scale,
+        11.2 * scale * torsoWidthMul + pad * 0.9,
+        5.0 * scale + pad * 0.85,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(sk.lHand.x, sk.lHand.y, handR + pad * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    const drawFrontFootAndHand = () => {
+      ctx.fillStyle = activeStyle;
+      ctx.beginPath();
+      ctx.ellipse(
+        sk.rFoot.x + opts.facing * 5 * scale * torsoWidthMul,
+        sk.rFoot.y - 2 * scale,
+        11.2 * scale * torsoWidthMul + pad * 0.9,
+        5.0 * scale + pad * 0.85,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(sk.rHand.x, sk.rHand.y, handR + pad * 0.85, 0, Math.PI * 2);
+      ctx.fill();
     };
 
     drawTaperedLimb(sk.shoulderL, sk.lElbow, sk.lHand, 7.6 * scale, 6.2 * scale, 4.8 * scale, activeBackStyle);
     drawTaperedLimb(sk.pelvis, sk.lKnee, sk.lFoot, 8.6 * scale, 6.8 * scale, 4.9 * scale, activeBackStyle);
+    drawBackFootAndHand();
     drawTaperedLimb(sk.pelvis, sk.rKnee, sk.rFoot, 8.6 * scale, 6.8 * scale, 4.9 * scale, activeStyle);
     drawNeckAndTorso();
     drawHead();
     drawTaperedLimb(sk.shoulderR, sk.rElbow, sk.rHand, 7.6 * scale, 6.2 * scale, 4.8 * scale, activeStyle);
-    drawShoesAndHands();
+    drawFrontFootAndHand();
 
-    // Soft spherical crown & shoulder specular highlight on inner pass toward light source
+    // Soft spherical crown & robe-fold specular highlight on inner pass toward light source (zero hard inner stroke arc!)
     if (!isOuter && !opts.isReflection && !isIvory) {
-      ctx.strokeStyle = "rgba(255, 248, 224, 0.24)";
-      ctx.lineWidth = Math.max(1.2, 2.0 * scale);
+      ctx.save();
       ctx.beginPath();
-      const angStart = lightDir >= 0 ? -Math.PI * 0.45 : Math.PI * 0.95;
-      const angEnd = lightDir >= 0 ? 0.15 : Math.PI * 1.48;
-      ctx.arc(sk.head.x, sk.head.y, headR * 0.72, angStart, angEnd);
-      ctx.stroke();
+      ctx.arc(sk.head.x, sk.head.y, headR, 0, Math.PI * 2);
+      ctx.clip();
+      const specCx = sk.head.x + lightDir * headR * 0.58;
+      const specCy = sk.head.y - headR * 0.36;
+      const headSpec = ctx.createRadialGradient(specCx, specCy, headR * 0.08, specCx, specCy, headR * 1.05);
+      headSpec.addColorStop(0, "rgba(255, 248, 224, 0.24)");
+      headSpec.addColorStop(0.52, "rgba(245, 230, 200, 0.07)");
+      headSpec.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = headSpec;
+      ctx.fillRect(sk.head.x - headR, sk.head.y - headR, headR * 2, headR * 2);
+      ctx.restore();
 
       if (wearRobe && rig.pelvisDrop < 30 && rig.torsoLean < 0.85) {
         const hemY = Math.min(groundY - 4 * scale, sk.pelvis.y + 72 * scale);
@@ -422,6 +441,26 @@ export function drawSabrMinimalistFigure(
       ctx.restore();
     }
   };
+
+  // Grounded ambient-occlusion contact shadow directly beneath feet/knees
+  if (!opts.isReflection) {
+    const aoX = (sk.lFoot.x + sk.rFoot.x) * 0.5;
+    const aoY = Math.max(groundY - 1 * scale, Math.max(sk.lFoot.y, sk.rFoot.y));
+    const aoRx = Math.max(32 * scale, Math.abs(sk.lFoot.x - sk.rFoot.x) * 0.65 + 22 * scale);
+    const aoRy = 9.5 * scale;
+    ctx.save();
+    ctx.translate(aoX, aoY);
+    ctx.scale(1, aoRy / aoRx);
+    const aog = ctx.createRadialGradient(0, 0, 2, 0, 0, aoRx);
+    aog.addColorStop(0, "rgba(0, 0, 0, 0.56)");
+    aog.addColorStop(0.55, "rgba(0, 0, 0, 0.24)");
+    aog.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = aog;
+    ctx.beginPath();
+    ctx.arc(0, 0, aoRx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   paintPass("outer_rim");
   paintPass("inner_fill");

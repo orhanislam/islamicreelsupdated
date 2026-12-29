@@ -268,35 +268,62 @@ export function drawSafiVelvetAtmosphereAndSpotlight(
     ctx.restore();
   }
 
-  // 3. Soft radiating starburst light bulb at top of spotlight cone
+  // 3. Soft feathered anamorphic light crown & tapered rays at top of spotlight cone (zero harsh stick lines!)
   if (opts.showBulbStarburst) {
     ctx.save();
     ctx.globalCompositeOperation = "screen";
-    const glow = ctx.createRadialGradient(lx, ly, 4, lx, ly, 165 * pulse);
-    if (mode === "warning_crimson") {
-      glow.addColorStop(0, "rgba(255, 224, 210, 0.95)");
-      glow.addColorStop(0.24, "rgba(239, 68, 68, 0.55)");
+    const isCrimsonBulb = mode === "warning_crimson";
+    const glow = ctx.createRadialGradient(lx, ly, 4, lx, ly, 168 * pulse);
+    if (isCrimsonBulb) {
+      glow.addColorStop(0, "rgba(255, 224, 210, 0.88)");
+      glow.addColorStop(0.24, "rgba(239, 68, 68, 0.44)");
+      glow.addColorStop(0.62, "rgba(217, 119, 6, 0.12)");
       glow.addColorStop(1, "rgba(0,0,0,0)");
     } else {
-      glow.addColorStop(0, "rgba(255, 252, 232, 0.98)");
-      glow.addColorStop(0.24, "rgba(247, 215, 130, 0.52)");
+      glow.addColorStop(0, "rgba(255, 252, 232, 0.90)");
+      glow.addColorStop(0.24, "rgba(247, 215, 130, 0.42)");
+      glow.addColorStop(0.62, "rgba(232, 186, 82, 0.11)");
       glow.addColorStop(1, "rgba(0,0,0,0)");
     }
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(lx, ly, 165 * pulse, 0, Math.PI * 2);
+    ctx.arc(lx, ly, 168 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle starburst rays
-    ctx.strokeStyle = mode === "warning_crimson" ? "rgba(254, 202, 202, 0.35)" : "rgba(255, 250, 220, 0.42)";
-    ctx.lineWidth = 2;
-    for (let r = 0; r < 12; r++) {
-      const a = (r / 12) * Math.PI * 2 + opts.tSec * 0.08;
-      const len = (r % 2 === 0 ? 78 : 48) * pulse;
+    // Soft horizontal anamorphic lens flare whisper (cinema optical character without cutting through badges)
+    const flareW = 240 * pulse;
+    const flareH = 14 * pulse;
+    const fg = ctx.createLinearGradient(lx - flareW, ly, lx + flareW, ly);
+    fg.addColorStop(0, "rgba(0,0,0,0)");
+    fg.addColorStop(0.32, isCrimsonBulb ? "rgba(254, 180, 160, 0.12)" : "rgba(255, 238, 185, 0.14)");
+    fg.addColorStop(0.5, isCrimsonBulb ? "rgba(255, 236, 226, 0.34)" : "rgba(255, 252, 232, 0.36)");
+    fg.addColorStop(0.68, isCrimsonBulb ? "rgba(254, 180, 160, 0.12)" : "rgba(255, 238, 185, 0.14)");
+    fg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.ellipse(lx, ly, flareW, flareH, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft feathered tapered radial light wedges (zero hard 2px geometric stick strokes!)
+    for (let r = 0; r < 8; r++) {
+      const a = (r / 8) * Math.PI * 2 + opts.tSec * 0.06;
+      const len = (r % 2 === 0 ? 96 : 64) * pulse;
+      const endX = lx + Math.cos(a) * len;
+      const endY = ly + Math.sin(a) * len;
+      const nx = -Math.sin(a) * (r % 2 === 0 ? 7.5 : 5.0);
+      const ny = Math.cos(a) * (r % 2 === 0 ? 7.5 : 5.0);
+      const wg = ctx.createLinearGradient(lx, ly, endX, endY);
+      wg.addColorStop(0, isCrimsonBulb ? "rgba(255, 224, 210, 0.24)" : "rgba(255, 250, 224, 0.26)");
+      wg.addColorStop(0.55, isCrimsonBulb ? "rgba(254, 175, 150, 0.08)" : "rgba(247, 215, 130, 0.08)");
+      wg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = wg;
       ctx.beginPath();
-      ctx.moveTo(lx, ly);
-      ctx.lineTo(lx + Math.cos(a) * len, ly + Math.sin(a) * len);
-      ctx.stroke();
+      ctx.moveTo(lx - nx * 0.4, ly - ny * 0.4);
+      ctx.lineTo(lx + nx * 0.4, ly + ny * 0.4);
+      ctx.lineTo(endX + nx, endY + ny);
+      ctx.lineTo(endX - nx, endY - ny);
+      ctx.closePath();
+      ctx.fill();
     }
     ctx.restore();
   }

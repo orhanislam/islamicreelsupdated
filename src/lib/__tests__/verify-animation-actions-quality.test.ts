@@ -3921,6 +3921,95 @@ async function run() {
     );
   }
 
+  // 27. Wave 1 Visual Polish: Dual-radius golden optical bloom & clean obsidian shadows,
+  //     feathered anamorphic spotlight crown, back-hand Z-order/AO shadow, C2 voice/word envelopes,
+  //     Sabr condensed word spacing clearance & broadcast BT.709 master chroma flags
+  {
+    const filmSrc27 = fs.readFileSync(path.join(process.cwd(), "src/lib/cinema-film-finish.ts"), "utf8");
+    const luxSrc27 = fs.readFileSync(path.join(process.cwd(), "src/lib/safideen-luxury-shaders.ts"), "utf8");
+    const rigSrc27 = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-stories-character-rig.ts"), "utf8");
+    const mgSrc27 = fs.readFileSync(path.join(process.cwd(), "src/lib/motion-graphics-renderer.ts"), "utf8");
+
+    // 27a. Golden highlight (#F3D179, luma ~209) actually blooms with dual-radius optical bloom
+    //      while pure obsidian dark sky (#070A13) stays clean with zero chalky blotch lift
+    const darkSrc = createCanvas(1080, 1920);
+    const darkCtx = darkSrc.getContext("2d");
+    darkCtx.fillStyle = "#070A13";
+    darkCtx.fillRect(0, 0, 1080, 1920);
+    ctx.drawImage(darkSrc as any, 0, 0);
+    applyCinemaFilmFinish(ctx, {
+      frameCanvas: darkSrc,
+      tSec: 0.5,
+      shotKey: "wave1_obsidian_check",
+      createOffscreenCanvas: (w, h) => createCanvas(w, h),
+    });
+    tctx.drawImage(canvas as any, 0, 0, 180, 320);
+    const darkOut = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+    // Measure upper dark sky band (y = 10..60 in 180x320 thumb) -> average luma must stay deeply dark (< 14)
+    let skyLumaSum = 0;
+    let skySamples = 0;
+    for (let y = 10; y < 60; y++) {
+      for (let x = 20; x < 160; x++) {
+        const idx = (y * 180 + x) * 4;
+        skyLumaSum += 0.2126 * darkOut[idx] + 0.7152 * darkOut[idx + 1] + 0.0722 * darkOut[idx + 2];
+        skySamples++;
+      }
+    }
+    const avgObsidianSkyLuma = skyLumaSum / Math.max(1, skySamples);
+    assert.ok(
+      avgObsidianSkyLuma < 14,
+      `Expected deep clean obsidian sky without chalky blotch lift (< 14), got ${avgObsidianSkyLuma.toFixed(2)}`,
+    );
+
+    // Pure 24K gold disc (#F3D179, luma=209.8) MUST emit a soft optical bloom halo beyond its 48px radius
+    const goldSrc = createCanvas(1080, 1920);
+    const goldCtx = goldSrc.getContext("2d");
+    goldCtx.fillStyle = "#070A13";
+    goldCtx.fillRect(0, 0, 1080, 1920);
+    goldCtx.fillStyle = "#F3D179";
+    goldCtx.beginPath();
+    goldCtx.arc(540, 960, 48, 0, Math.PI * 2);
+    goldCtx.fill();
+    ctx.drawImage(goldSrc as any, 0, 0);
+    applyCinemaFilmFinish(ctx, {
+      frameCanvas: goldSrc,
+      tSec: 0.5,
+      shotKey: "wave1_gold_bloom_check",
+      createOffscreenCanvas: (w, h) => createCanvas(w, h),
+    });
+    // Sample primary optical halation ring 8px outside the 48px gold disc edge (540 + 56, 960)
+    const haloPx = ctx.getImageData(540 + 56, 960, 1, 1).data;
+    const haloLuma = 0.2126 * haloPx[0] + 0.7152 * haloPx[1] + 0.0722 * haloPx[2];
+    assert.ok(
+      haloLuma > 15,
+      `Expected genuine golden optical bloom halo outside 48px #F3D179 disc (> 15 luma), got ${haloLuma.toFixed(2)}`,
+    );
+
+    // 27b. Structural invariants for Wave 1 upgrades
+    assert.ok(
+      filmSrc27.includes("sharedBloom135Wide") && filmSrc27.includes("parseHexRgb("),
+      "cinema-film-finish must implement dual-radius bloom + palette-aware split-tone/vignette",
+    );
+    assert.ok(
+      luxSrc27.includes("Soft feathered anamorphic light crown") && !luxSrc27.includes("for (let r = 0; r < 12; r++)"),
+      "safideen-luxury-shaders spotlight must use feathered tapered flares instead of 12 hard stick rays",
+    );
+    assert.ok(
+      rigSrc27.includes("drawBackFootAndHand") && rigSrc27.includes("Grounded ambient-occlusion contact shadow"),
+      "sabr-stories-character-rig must paint back hand before torso and add grounded AO foot shadow",
+    );
+    assert.ok(
+      mgSrc27.includes("const spaceRatio = 0.36;") &&
+        mgSrc27.includes("goldBlend01?: number;") &&
+        mgSrc27.includes("out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int+full_chroma_inp"),
+      "motion-graphics-renderer must enforce Sabr word spacing clearance, smooth goldBlend01 release, and BT.709 accurate chroma flags",
+    );
+
+    console.log(
+      `  • Section 27: Clean obsidian sky (luma=${avgObsidianSkyLuma.toFixed(2)}), golden optical bloom (halo=${haloLuma.toFixed(1)}), anamorphic spotlight, character Z-order/AO, Sabr spacing & BT.709 chroma verified ... OK`,
+    );
+  }
+
   console.log("  • Upgraded Sabr & Nur Pazar canvas renders verified cleanly ... OK");
   console.log("\n✅ ALL ANIMATION FRAMES & ACTIONS QUALITY CHECKS PASSED 100%!");
 }
