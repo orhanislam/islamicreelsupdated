@@ -29,6 +29,8 @@ export type NoorTransitionKind =
   | "dawn_horizon_curtain"
   | "qandil_halo_dissolve"
   | "calligraphy_sweep_reveal"
+  | "mashrabiya_light_veil_reveal"
+  | "astrolabe_arc_iris_dissolve"
   | "mashrabiya_star_bloom"
   | "sanctuary_gate_part";
 
@@ -42,8 +44,13 @@ export function resolveNoorTransitionDurationSec(
 ): number {
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
-  if (kind === "mashrabiya_star_bloom" || kind === "sanctuary_gate_part") {
-    base = 0.60; // 36 intermediate frames @ 60fps for Pass 10 mashrabiya lattice & sanctuary gate reveals
+  if (
+    kind === "mashrabiya_light_veil_reveal" ||
+    kind === "astrolabe_arc_iris_dissolve" ||
+    kind === "mashrabiya_star_bloom" ||
+    kind === "sanctuary_gate_part"
+  ) {
+    base = 0.60; // 36 intermediate frames @ 60fps for Pass 10 mashrabiya light veil & astrolabe iris dissolves
   } else if (kind === "qandil_halo_dissolve" || kind === "calligraphy_sweep_reveal") {
     base = 0.56; // 34 intermediate frames @ 60fps for Pass 9 qandil halo & calligraphy veil sweeps
   } else if (
@@ -122,13 +129,11 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_night_masjid_tahajjud" ||
     activeBeat.sceneId === "sabr_grand_arch_chandeliers"
   ) {
-    return activeBeat.shotIndex % 4 === 0
-      ? "sanctuary_gate_part"
-      : activeBeat.shotIndex % 3 === 0
-        ? "qandil_halo_dissolve"
-        : activeBeat.shotIndex % 2 === 0
-          ? "mihrab_arch_iris"
-          : "andalusian_arch_curtain";
+    return activeBeat.shotIndex % 3 === 0
+      ? "qandil_halo_dissolve"
+      : activeBeat.shotIndex % 2 === 0
+        ? "mihrab_arch_iris"
+        : "andalusian_arch_curtain";
   }
 
   if (
@@ -136,7 +141,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_celestial_cosmos_ayat" ||
     activeBeat.sceneId === "sabr_moonlight_prayer_dua"
   ) {
-    return activeBeat.shotIndex % 2 === 0 ? "crescent_moon_iris" : "mashrabiya_star_bloom";
+    return activeBeat.shotIndex % 2 === 0 ? "astrolabe_arc_iris_dissolve" : "crescent_moon_iris";
   }
 
   if (
@@ -150,7 +155,7 @@ export function pickTransitionKind(
     return activeBeat.shotIndex % 2 === 0 ? "star_girih_iris" : "calligraphy_sweep_reveal";
   }
   if (activeBeat.sceneId === "sabr_warm_room_nasiha") {
-    return activeBeat.shotIndex % 2 === 0 ? "calligraphy_sweep_reveal" : "mashrabiya_star_bloom";
+    return activeBeat.shotIndex % 2 === 0 ? "mashrabiya_light_veil_reveal" : "calligraphy_sweep_reveal";
   }
 
   if (prevBeat.visualFamily === activeBeat.visualFamily) {
@@ -864,6 +869,100 @@ export function renderShotTransition(params: {
       lg.addColorStop(0.5, hexAlpha("#FFF6D2", pulse * 0.42));
       lg.addColorStop(1, "rgba(255, 232, 152, 0)");
       ctx.fillStyle = lg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "mashrabiya_light_veil_reveal") {
+    const pulse = smoothBell(u);
+    const openEase = smootherstep01(u);
+    const halfGap = openEase * (W * 0.56);
+
+    if (halfGap > 0.5) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(W * 0.5 - halfGap, 0, halfGap * 2, H);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+
+      // 10-band feathered vertical mashrabiya light veil dissolve along both opening seams
+      const featherW = 64;
+      const bands = 10;
+      for (let b = 0; b < bands; b++) {
+        const frac = (b + 0.5) / bands;
+        const a = smootherstep01(1 - frac) * 0.45 * pulse;
+        if (a < 0.005) continue;
+        const bw = featherW / bands + 0.8;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.beginPath();
+        ctx.rect(W * 0.5 - halfGap - (b + 1) * (featherW / bands), 0, bw, H);
+        ctx.rect(W * 0.5 + halfGap + b * (featherW / bands), 0, bw, H);
+        ctx.clip();
+        ctx.drawImage(offCanvas, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const cg = ctx.createLinearGradient(W * 0.5 - 150, 0, W * 0.5 + 150, 0);
+      cg.addColorStop(0, "rgba(255, 240, 184, 0)");
+      cg.addColorStop(0.5, hexAlpha("#FFF8DE", pulse * 0.36));
+      cg.addColorStop(1, "rgba(255, 240, 184, 0)");
+      ctx.fillStyle = cg;
+      ctx.fillRect(W * 0.5 - 150, 0, 300, H);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "astrolabe_arc_iris_dissolve") {
+    const pulse = smoothBell(u);
+    const irisEase = smootherstep01(u);
+    const cx = W * 0.5;
+    const cy = H * 0.46;
+    const maxR = Math.hypot(W * 0.55, H * 0.58) * 1.15;
+    const r = irisEase * maxR;
+
+    if (r > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const ringR = Math.max(40, r);
+      const rg = ctx.createRadialGradient(cx, cy, Math.max(0, ringR - 95), cx, cy, ringR + 95);
+      rg.addColorStop(0, "rgba(0,0,0,0)");
+      rg.addColorStop(0.5, hexAlpha("#FFF4CC", pulse * 0.44));
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }

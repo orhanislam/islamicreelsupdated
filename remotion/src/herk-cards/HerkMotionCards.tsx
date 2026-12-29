@@ -177,7 +177,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
           const rightEnter = spring({ frame: Math.max(0, localFrame - Math.round(fps * 0.18)), fps, config: { damping: 14, stiffness: 130, mass: 0.85 } });
           const leftTilt = interpolate(leftEnter, [0, 1], [-4.5, -1.2], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
           const rightTilt = interpolate(rightEnter, [0, 1], [5.0, 1.4], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-          // Pass 10: Deterministic C∞ specular golden sheen across comparison_split highlight card (0% wrap flash)
+          // Pass 10: Deterministic C∞ specular golden shimmer across comparison_split eternal card (0% wrap flash)
           const splitSheen = (((globalFrame / Math.max(1, fps)) * 0.38) % 1 + 1) % 1;
           const splitSheenEnv = Math.sin(splitSheen * Math.PI);
           const splitSheenX = -40 + splitSheen * 180;
@@ -225,7 +225,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                     position: "absolute",
                     inset: 0,
                     pointerEvents: "none",
-                    background: `linear-gradient(112deg, transparent ${splitSheenX - 18}%, rgba(255,250,224,${(0.16 * splitSheenEnv * splitSheenEnv).toFixed(3)}) ${splitSheenX}%, transparent ${splitSheenX + 18}%)`,
+                    background: `linear-gradient(112deg, transparent ${splitSheenX - 18}%, rgba(255,250,224,${(0.18 * splitSheenEnv * splitSheenEnv).toFixed(3)}) ${splitSheenX}%, transparent ${splitSheenX + 18}%)`,
                   }}
                 />
                 <div style={{ position: "relative", fontSize: 22, color: palette.accent, fontWeight: 800, letterSpacing: 1.5 }}>

@@ -909,11 +909,14 @@ async function main() {
             "qandil_lantern_bloom_iris",
             "muqarnas_vault_curtain_reveal",
             "calligraphy_gold_ribbon_wipe",
+            "mashrabiya_lattice_shutter_part",
+            "mihrab_golden_arch_bloom",
+            "astrolabe_ring_celestial_sweep",
             "mashrabiya_lattice_bloom",
             "mihrab_golden_curtain_part",
             "crescent_meridian_arc_sweep",
           ] as const
-        )[idx % 65],
+        )[idx % 68],
         weather: (["glow_motes", "light_rays", "stars", "wind_leaves"] as const)[idx % 4],
       })),
     ];

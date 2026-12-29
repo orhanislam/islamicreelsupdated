@@ -63,6 +63,8 @@ export type DawahLightingMoodId =
   | "qayrawan_moonlit_indigo_mist"
   | "fez_carved_cedar_amber_dusk"
   | "alhambra_moonlit_marble_jade"
+  | "cordoba_gold_mihrab_twilight"
+  | "medina_fajr_alabaster_rose"
   | "granada_courtyard_rose_dawn"
   | "medina_palm_emerald_twilight";
 
@@ -151,6 +153,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "qayrawan_moonlit_indigo_mist",
   "fez_carved_cedar_amber_dusk",
   "alhambra_moonlit_marble_jade",
+  "cordoba_gold_mihrab_twilight",
+  "medina_fajr_alabaster_rose",
   "granada_courtyard_rose_dawn",
   "medina_palm_emerald_twilight",
 ] as const;
@@ -1201,6 +1205,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.38,
     warmthShift: -0.36,
   },
+  cordoba_gold_mihrab_twilight: {
+    id: "cordoba_gold_mihrab_twilight",
+    labelBg: "Кордобски Златен Михраб & Сумрак",
+    skyTopTint: "#160E28",
+    skyBottomTint: "#C48A34",
+    accentGlow: "#FFE28A",
+    shadowTint: "#0C0717",
+    fogColor: "rgba(218, 162, 64, 0.19)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: 0.26,
+    warmthShift: 0.52,
+  },
+  medina_fajr_alabaster_rose: {
+    id: "medina_fajr_alabaster_rose",
+    labelBg: "Мединска Зора & Алабастрова Светлина",
+    skyTopTint: "#101E38",
+    skyBottomTint: "#D8A49B",
+    accentGlow: "#FFF0D4",
+    shadowTint: "#081020",
+    fogColor: "rgba(232, 186, 174, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.24,
+    warmthShift: 0.18,
+  },
   granada_courtyard_rose_dawn: {
     id: "granada_courtyard_rose_dawn",
     labelBg: "Гранада Розова Утрин & Мрамор",
@@ -1427,6 +1457,9 @@ export type CinemaTransitionId =
   | "qandil_lantern_bloom_iris"
   | "muqarnas_vault_curtain_reveal"
   | "calligraphy_gold_ribbon_wipe"
+  | "mashrabiya_lattice_shutter_part"
+  | "mihrab_golden_arch_bloom"
+  | "astrolabe_ring_celestial_sweep"
   | "mashrabiya_lattice_bloom"
   | "mihrab_golden_curtain_part"
   | "crescent_meridian_arc_sweep";
@@ -1508,6 +1541,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "qandil_lantern_bloom_iris",
   "muqarnas_vault_curtain_reveal",
   "calligraphy_gold_ribbon_wipe",
+  "mashrabiya_lattice_shutter_part",
+  "mihrab_golden_arch_bloom",
+  "astrolabe_ring_celestial_sweep",
   "mashrabiya_lattice_bloom",
   "mihrab_golden_curtain_part",
   "crescent_meridian_arc_sweep",
