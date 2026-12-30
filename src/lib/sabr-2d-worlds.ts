@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "clepsydra_golden_sand_iris" ||
+    transition === "turquoise_fanous_octagram_veil" ||
+    transition === "hibiscus_arch_crimson_curtain"
+  ) {
+    base = 0.900; // 54 intermediate frames @ 60fps for Pass 36 clepsydra golden sand iris, turquoise fanous octagram veil & hibiscus arch crimson curtain
+  } else if (
     transition === "fanous_starlight_lattice_iris" ||
     transition === "waqf_parchment_emerald_unfurl" ||
     transition === "myrtle_courtyard_dew_veil" ||

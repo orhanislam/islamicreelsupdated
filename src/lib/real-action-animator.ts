@@ -200,7 +200,11 @@ export type RealActionId =
   | "share_spearmint_tea_brother"
   | "gild_kufic_folio_desk"
   | "symbolic_oasis_well_starlight"
-  | "symbolic_saffron_brazier_embers";
+  | "symbolic_saffron_brazier_embers"
+  | "share_hibiscus_carafe_brother"
+  | "kindle_turquoise_fanous_pedestal"
+  | "symbolic_cedar_sand_clepsydra"
+  | "symbolic_turquoise_mosaic_fanous";
 
 export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_storm_to_sunlight",
@@ -279,6 +283,8 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_marble_sahn_rain_ripples",
   "symbolic_oasis_well_starlight",
   "symbolic_saffron_brazier_embers",
+  "symbolic_cedar_sand_clepsydra",
+  "symbolic_turquoise_mosaic_fanous",
 ];
 
 export const HUMAN_REAL_ACTIONS: RealActionId[] = [
@@ -376,6 +382,8 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "open_inlaid_qibla_compass_pedestal",
   "share_spearmint_tea_brother",
   "gild_kufic_folio_desk",
+  "share_hibiscus_carafe_brother",
+  "kindle_turquoise_fanous_pedestal",
 ];
 
 export const ALL_REAL_ACTIONS: RealActionId[] = [...HUMAN_REAL_ACTIONS, ...SYMBOLIC_REAL_ACTIONS];
@@ -551,6 +559,10 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   gild_kufic_folio_desk: "Начало: калиграфът се навежда над ореховия скрипторий с куфически ръкопис -> Край: позлатените букви засияват с кротка светлина на знанието",
   symbolic_oasis_well_starlight: "Начало: варовиков оазисен кладенец под звездното небе -> Край: кристални отражения и звездни кръгове озаряват тихата вода",
   symbolic_saffron_brazier_embers: "Начало: резбован пясъчников мангал в тихия двор -> Край: златни въглени и леки искри се издигат в топло сияние на мира",
+  share_hibiscus_carafe_brother: "Начало: вярващият носи медна гарафа с рубинен хибискус чай -> Край: подава топлата чаша на брат си със сияйна барака",
+  kindle_turquoise_fanous_pedestal: "Начало: вярващият се приближава към мраморния пиедестал с тюркоазен фанус -> Край: запалва светлината и звездни лъчи озаряват нощния двор",
+  symbolic_cedar_sand_clepsydra: "Начало: кедров пясъчен часовник в златната утрин -> Край: сияен златен пясък тече плавно сред концентрични кръгове на времето",
+  symbolic_turquoise_mosaic_fanous: "Начало: осмоъгълен тюркоазен мозаечен фанус под звездното небе -> Край: тюркоазени и златни лъчи се разгръщат в тиха светлина на мира",
 };
 
 // Strict Salafi Aqeedah regexes: NEVER depict Prophets, Angels, or noble Sahabah (Companions) as human silhouettes!
@@ -662,8 +674,14 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
 
   if (/(оазис.*кладен|звезд.*кладен|кладен.*отраж)/i.test(low)) return "symbolic_oasis_well_starlight";
   if (/(пясъчник.*мангал|шафран.*жарав|искр.*мангал)/i.test(low)) return "symbolic_saffron_brazier_embers";
+  if (/(кедров.*пясъч.*часов|пясъчен.*часовник.*двор|клепсидр.*пясък)/i.test(low)) return "symbolic_cedar_sand_clepsydra";
+  if (/(тюркоаз.*фанус|мозаеч.*фанус|хибискус.*гараф)/i.test(low)) return "symbolic_turquoise_mosaic_fanous";
 
   switch (action) {
+    case "share_hibiscus_carafe_brother":
+      return "symbolic_cedar_sand_clepsydra";
+    case "kindle_turquoise_fanous_pedestal":
+      return "symbolic_turquoise_mosaic_fanous";
     case "share_spearmint_tea_brother":
       return "symbolic_oasis_well_starlight";
     case "gild_kufic_folio_desk":
@@ -14402,6 +14420,285 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
         ctx.fillStyle = `rgba(254, 240, 138, ${(eSin * eSin * (0.44 + 0.50 * bloom)).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(ex, ey, 2.6 + (i % 3) * 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 276 * (0.28 + 0.72 * bloom), 4, localT, pal, 0.48 * sceneAlpha);
+      break;
+    }
+
+    case "share_hibiscus_carafe_brother": {
+      const approach = smoothstep(clamp01(p / 0.40));
+      const offer = smoothstep(clamp01((p - 0.36) / 0.32));
+      const barakah = smoothstep(clamp01((p - 0.56) / 0.36));
+      const hostX = lerp(cx - 196, cx - 86, approach);
+      const guestX = cx + 106;
+      const hostRig: PoseRig = {
+        ...POSE_GIVE_HANDOFF,
+        pelvisDrop: lerp(2, 6, offer),
+        torsoLean: lerp(0.06, 0.17, offer),
+        headTilt: lerp(0.04, 0.10, offer),
+        lShoulder: lerp(0.36, 0.74, offer),
+        lElbow: lerp(0.64, 0.48, offer),
+        rShoulder: lerp(0.52, 0.96, offer),
+        rElbow: lerp(0.60, 0.42, offer),
+        breath: Math.sin(localT * 2.4) * (1 + voiceEnergy * 0.4),
+      };
+      const guestRig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: lerp(2, 5, offer),
+        torsoLean: lerp(0.04, 0.14, offer),
+        headTilt: lerp(0.04, 0.09, offer),
+        lShoulder: lerp(0.20, 0.68, offer),
+        lElbow: lerp(0.52, 0.48, offer),
+        rShoulder: lerp(0.26, 0.84, offer),
+        rElbow: lerp(0.54, 0.44, offer),
+        breath: Math.sin(localT * 2.3 + 0.7) * 0.9,
+      };
+      const gx = lerp(hostX + 74, guestX - 68, smoothstep(clamp01((p - 0.42) / 0.30)));
+      const gy = groundY - 148 - Math.sin(smoothstep(clamp01((p - 0.42) / 0.30)) * Math.PI) * 18;
+      drawSoftGlow(ctx, (hostX + guestX) * 0.5, gy, 114 + barakah * 84, pal, (0.20 + 0.34 * barakah) * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: hostX,
+        groundY,
+        scale: 1.05,
+        facing: 1,
+        rig: hostRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      drawArticulatedKinematicsPerson(ctx, {
+        x: guestX,
+        groundY,
+        scale: 1.05,
+        facing: -1,
+        rig: guestRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Chased copper tray & ruby hibiscus cup with rising warm aromatic wisps
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#C2410C";
+      ctx.strokeStyle = "#FEF3C7";
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.ellipse(gx, gy + 12, 22, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#E11D48";
+      ctx.beginPath();
+      ctx.roundRect(gx - 7, gy - 10, 14, 20, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      for (let i = 0; i < 3; i++) {
+        const su = (((localT * 0.72 + i * 0.333) % 1) + 1) % 1;
+        const sSin = Math.sin(su * Math.PI);
+        const sx = gx + (i - 1) * 7 + Math.sin(localT * 2.3 + i) * 4;
+        const sy = gy - 14 - su * 44;
+        ctx.strokeStyle = `rgba(255, 228, 230, ${(sSin * sSin * 0.80).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 6);
+        ctx.quadraticCurveTo(sx + 4, sy, sx - 2, sy - 7);
+        ctx.stroke();
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, (hostX + guestX) * 0.5, groundY, 240 * (0.28 + 0.72 * barakah), 3, localT, pal, 0.44 * sceneAlpha);
+      break;
+    }
+
+    case "kindle_turquoise_fanous_pedestal": {
+      const reach = smoothstep(clamp01((p - 0.08) / 0.34));
+      const ignite = smoothstep(clamp01((p - 0.34) / 0.50));
+      const actorX = cx - 72;
+      const fx = cx + 64;
+      const lampY = groundY - 156;
+      const pulse = 0.82 + 0.18 * Math.sin(localT * 3.1);
+      const rig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: lerp(2, 7, reach),
+        torsoLean: lerp(0.04, 0.17, reach),
+        headTilt: lerp(0.02, 0.08, reach) - ignite * 0.10,
+        lShoulder: lerp(0.24, 0.56, reach),
+        lElbow: lerp(0.54, 0.56, reach),
+        rShoulder: lerp(0.34, 0.96, reach),
+        rElbow: lerp(0.56, 0.42, reach),
+        breath: Math.sin(localT * 2.4) * (1 + voiceEnergy * 0.4),
+      };
+      drawSoftGlow(ctx, fx, lampY, 108 + ignite * 116, pal, (0.20 + 0.40 * ignite * pulse) * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: actorX,
+        groundY,
+        scale: 1.05,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Carved limestone pedestal + octagonal turquoise stained-glass fanous lantern
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#CBD5E1";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(fx - 24, groundY - 116, 48, 116, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#0F766E";
+      ctx.beginPath();
+      ctx.moveTo(fx - 18, groundY - 116);
+      ctx.lineTo(fx - 24, lampY - 26);
+      ctx.lineTo(fx + 24, lampY - 26);
+      ctx.lineTo(fx + 18, groundY - 116);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#5EEAD4";
+      ctx.globalAlpha = sceneAlpha * (0.34 + 0.64 * ignite) * pulse;
+      ctx.beginPath();
+      ctx.roundRect(fx - 12, lampY - 16, 24, 34, 4);
+      ctx.fill();
+
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#D97706";
+      ctx.beginPath();
+      ctx.moveTo(fx - 26, lampY - 26);
+      ctx.quadraticCurveTo(fx, lampY - 58, fx + 26, lampY - 26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      drawFloorRipples(ctx, fx, groundY, 232 * (0.28 + 0.72 * ignite), 3, localT, pal, 0.44 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_cedar_sand_clepsydra": {
+      const flow = smoothstep(clamp01((p - 0.06) / 0.80));
+      const pulse = 0.80 + 0.20 * Math.sin(localT * 2.8);
+      drawSoftGlow(ctx, cx, groundY - 148, 142 + flow * 140, pal, (0.22 + 0.38 * flow * pulse) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Floor-grounded carved cedar pedestal & gilded hourglass cradle
+      ctx.fillStyle = "#6B3A1E";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - 48, groundY);
+      ctx.lineTo(cx - 28, groundY - 82);
+      ctx.lineTo(cx + 28, groundY - 82);
+      ctx.lineTo(cx + 48, groundY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Top & bottom brass plates + twin cedar columns
+      ctx.fillStyle = "#D97706";
+      ctx.beginPath();
+      ctx.roundRect(cx - 56, groundY - 246, 112, 16, 4);
+      ctx.roundRect(cx - 56, groundY - 98, 112, 16, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = "#92400E";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(cx - 44, groundY - 230);
+      ctx.lineTo(cx - 44, groundY - 98);
+      ctx.moveTo(cx + 44, groundY - 230);
+      ctx.lineTo(cx + 44, groundY - 98);
+      ctx.stroke();
+
+      // Hourglass chambers & shimmering falling sand ribbon
+      ctx.fillStyle = "rgba(254, 240, 138, 0.82)";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 34, groundY - 228);
+      ctx.lineTo(cx + 34, groundY - 228);
+      ctx.lineTo(cx + 5, groundY - 164);
+      ctx.lineTo(cx + 34, groundY - 100);
+      ctx.lineTo(cx - 34, groundY - 100);
+      ctx.lineTo(cx - 5, groundY - 164);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      for (let i = 0; i < 6; i++) {
+        const gu = (((localT * 0.88 + i * 0.167) % 1) + 1) % 1;
+        const gSin = Math.sin(gu * Math.PI);
+        ctx.fillStyle = `rgba(255, 251, 235, ${(gSin * (0.50 + 0.45 * flow)).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(cx + Math.sin(localT * 3.0 + i) * 2.5, groundY - 164 + gu * 56, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 272 * (0.30 + 0.70 * flow), 4, localT, pal, 0.46 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_turquoise_mosaic_fanous": {
+      const bloom = smoothstep(clamp01((p - 0.06) / 0.80));
+      const pulse = 0.82 + 0.18 * Math.sin(localT * 3.2);
+      drawSoftGlow(ctx, cx, groundY - 166, 152 + bloom * 150, pal, (0.24 + 0.42 * bloom * pulse) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Limestone plinth + octagonal turquoise-gold mosaic fanous lantern
+      ctx.fillStyle = "#CBD5E1";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(cx - 46, groundY - 106, 92, 106, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#0F766E";
+      ctx.beginPath();
+      ctx.moveTo(cx - 34, groundY - 106);
+      ctx.lineTo(cx - 46, groundY - 216);
+      ctx.lineTo(cx + 46, groundY - 216);
+      ctx.lineTo(cx + 34, groundY - 106);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#5EEAD4";
+      ctx.globalAlpha = sceneAlpha * (0.36 + 0.62 * bloom) * pulse;
+      ctx.beginPath();
+      ctx.roundRect(cx - 22, groundY - 202, 44, 72, 6);
+      ctx.fill();
+
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#D97706";
+      ctx.beginPath();
+      ctx.moveTo(cx - 48, groundY - 216);
+      ctx.quadraticCurveTo(cx, groundY - 274, cx + 48, groundY - 216);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Radial C∞ turquoise-gold starlight motes
+      for (let i = 0; i < 8; i++) {
+        const mu = (((localT * 0.54 + i * 0.125) % 1) + 1) % 1;
+        const mSin = Math.sin(mu * Math.PI);
+        const ang = (i / 8) * Math.PI * 2 + localT * 0.32;
+        const rad = 54 + mu * 124;
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(94, 234, 212, ${(mSin * mSin * (0.44 + 0.50 * bloom)).toFixed(3)})`
+          : `rgba(254, 240, 138, ${(mSin * mSin * (0.44 + 0.50 * bloom)).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(ang) * rad, groundY - 166 + Math.sin(ang) * rad * 0.72, 2.8 + (i % 2) * 1.1, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();

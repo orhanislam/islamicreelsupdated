@@ -1100,6 +1100,66 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
+          {/* Pass 36: Symbolic Cedar Sand Clepsydra — carved cedar pedestal, gilded hourglass chambers & falling sand grains */}
+          {realAction === "symbolic_cedar_sand_clepsydra" && (() => {
+            const flowP = easeInOut(clamp01(p / 0.78));
+            const pulse = 0.80 + 0.20 * Math.sin(tSec * 2.8);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-144} r={54 + flowP * 72} fill={rim} opacity={(0.18 + flowP * 0.22) * pulse} />
+                <polygon points="-44,0 -26,-78 26,-78 44,0" fill="#6B3A1E" stroke={rim} strokeWidth={2.6} />
+                <rect x={-52} y={-236} width={104} height={15} rx={4} fill="#D97706" stroke={rim} strokeWidth={2.4} />
+                <rect x={-52} y={-94} width={104} height={15} rx={4} fill="#D97706" stroke={rim} strokeWidth={2.4} />
+                <line x1={-40} y1={-221} x2={-40} y2={-94} stroke="#92400E" strokeWidth={5.5} />
+                <line x1={40} y1={-221} x2={40} y2={-94} stroke="#92400E" strokeWidth={5.5} />
+                <polygon points="-30,-220 30,-220 5,-158 30,-96 -30,-96 -5,-158" fill="#FEF08A" opacity={0.86} stroke={rim} strokeWidth={2.2} />
+                {[0, 1, 2, 3].map((gi) => {
+                  const gu = (((tSec * 0.86 + gi * 0.25) % 1) + 1) % 1;
+                  const gEnv = Math.sin(gu * Math.PI);
+                  return (
+                    <circle
+                      key={`clep-sand-${gi}`}
+                      cx={Math.sin(tSec * 3.0 + gi) * 2.5}
+                      cy={-158 + gu * 52}
+                      r={2.4}
+                      fill="#FFFBEB"
+                      opacity={gEnv * (0.48 + 0.46 * flowP)}
+                    />
+                  );
+                })}
+              </g>
+            );
+          })()}
+          {/* Pass 36: Symbolic Turquoise Mosaic Fanous — limestone plinth, octagonal turquoise lantern & radial starlight motes */}
+          {realAction === "symbolic_turquoise_mosaic_fanous" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.78));
+            const pulse = 0.82 + 0.18 * Math.sin(tSec * 3.2);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-162} r={58 + bloomP * 76} fill="#5EEAD4" opacity={(0.16 + bloomP * 0.22) * pulse} />
+                <rect x={-42} y={-102} width={84} height={102} rx={6} fill="#CBD5E1" stroke={rim} strokeWidth={2.6} />
+                <polygon points="-32,-102 -42,-208 42,-208 32,-102" fill="#0F766E" stroke={rim} strokeWidth={2.6} />
+                <rect x={-20} y={-194} width={40} height={68} rx={5} fill="#5EEAD4" opacity={(0.36 + 0.62 * bloomP) * pulse} />
+                <path d="M -44 -208 Q 0 -262 44 -208 Z" fill="#D97706" stroke={rim} strokeWidth={2.6} />
+                {[0, 1, 2, 3, 4, 5].map((mi) => {
+                  const mu = (((tSec * 0.54 + mi * 0.167) % 1) + 1) % 1;
+                  const mEnv = Math.sin(mu * Math.PI);
+                  const ang = (mi / 6) * Math.PI * 2 + tSec * 0.34;
+                  const rad = 52 + mu * 114;
+                  return (
+                    <circle
+                      key={`turq-mote-${mi}`}
+                      cx={Math.cos(ang) * rad}
+                      cy={-162 + Math.sin(ang) * rad * 0.72}
+                      r={2.5 + (mi % 2) * 1.1}
+                      fill={mi % 2 === 0 ? "#5EEAD4" : "#FEF08A"}
+                      opacity={mEnv * mEnv * (0.42 + 0.50 * bloomP)}
+                    />
+                  );
+                })}
+              </g>
+            );
+          })()}
           {realAction !== "symbolic_open_book_revelation" &&
             realAction !== "symbolic_chains_shatter" &&
             realAction !== "symbolic_zellige_star_bloom" &&
@@ -1121,7 +1181,9 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction !== "symbolic_amber_mihrab_qandil_bloom" &&
             realAction !== "symbolic_marble_sahn_rain_ripples" &&
             realAction !== "symbolic_oasis_well_starlight" &&
-            realAction !== "symbolic_saffron_brazier_embers" && (
+            realAction !== "symbolic_saffron_brazier_embers" &&
+            realAction !== "symbolic_cedar_sand_clepsydra" &&
+            realAction !== "symbolic_turquoise_mosaic_fanous" && (
 
             <g>
               {[0, 1, 2, 3].map((i) => {
@@ -1202,7 +1264,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     realAction === "share_pomegranate_goblet_brother" ||
     realAction === "share_mint_tea_pistachio_brother" ||
     realAction === "share_barley_broth_brother" ||
-    realAction === "share_spearmint_tea_brother"
+    realAction === "share_spearmint_tea_brother" ||
+    realAction === "share_hibiscus_carafe_brother"
   ) {
     showSecond = true;
     const approach = clamp01(p / 0.45);
@@ -1834,7 +1897,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_pomegranate_goblet_brother" ||
           realAction === "share_mint_tea_pistachio_brother" ||
           realAction === "share_barley_broth_brother" ||
-          realAction === "share_spearmint_tea_brother") && skSecond && (() => {
+          realAction === "share_spearmint_tea_brother" ||
+          realAction === "share_hibiscus_carafe_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
           const arcLift = arcBell * arcBell;
@@ -1851,7 +1915,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_mint_tea_brother" ||
             realAction === "share_mint_tea_pistachio_brother" ||
             realAction === "share_barley_broth_brother" ||
-            realAction === "share_spearmint_tea_brother";
+            realAction === "share_spearmint_tea_brother" ||
+            realAction === "share_hibiscus_carafe_brother";
           const isCopperLentil =
             realAction === "share_hospitality_lentil_brother" ||
             realAction === "share_barley_broth_brother";
@@ -1862,7 +1927,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_cardamom_qahwa_brother" ||
             realAction === "share_mint_tea_brother" ||
             realAction === "share_mint_tea_pistachio_brother" ||
-            realAction === "share_spearmint_tea_brother";
+            realAction === "share_spearmint_tea_brother" ||
+            realAction === "share_hibiscus_carafe_brother";
           const isHoneyGoblet =
             realAction === "share_honey_milk_goblet_brother" ||
             realAction === "share_pomegranate_goblet_brother";
@@ -2362,6 +2428,41 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
                   />
                 );
               })}
+            </g>
+          );
+        })()}
+
+        {/* Pass 36: Kindle Turquoise Fanous Pedestal — limestone plinth, octagonal turquoise-gold mosaic fanous & starlight glow */}
+        {realAction === "kindle_turquoise_fanous_pedestal" && (() => {
+          const igniteU = easeInOut(clamp01((p - 0.24) / 0.54));
+          const fx = curX + curFacing * 116;
+          const lampY = groundY - 148;
+          const glowBreath = 0.84 + 0.16 * Math.sin(tSec * 3.1);
+          return (
+            <g>
+              <ellipse cx={fx} cy={groundY + 3} rx={72 + igniteU * 52} ry={15 + igniteU * 7} fill="#5EEAD4" opacity={0.14 + igniteU * 0.18 * glowBreath} />
+              <rect x={fx - 22} y={groundY - 110} width={44} height={110} rx={4} fill="#CBD5E1" stroke={rim} strokeWidth={2.2} />
+              <polygon
+                points={`${fx - 16},${groundY - 110} ${fx - 22},${lampY - 24} ${fx + 22},${lampY - 24} ${fx + 16},${groundY - 110}`}
+                fill="#0F766E"
+                stroke={rim}
+                strokeWidth={2.4}
+              />
+              <rect
+                x={fx - 11}
+                y={lampY - 14}
+                width={22}
+                height={32}
+                rx={4}
+                fill="#5EEAD4"
+                opacity={(0.34 + 0.64 * igniteU) * glowBreath}
+              />
+              <path
+                d={`M ${fx - 24} ${lampY - 24} Q ${fx} ${lampY - 56} ${fx + 24} ${lampY - 24} Z`}
+                fill="#D97706"
+                stroke={rim}
+                strokeWidth={2.2}
+              />
             </g>
           );
         })()}

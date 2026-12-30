@@ -703,6 +703,28 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {/* Pass 36: Twin PBR octagonal turquoise-glass & brass sanctuary floor fanous lanterns with C∞ starlight breath */}
+            {[-1.82, 1.82].map((fx, fi) => (
+              <group key={`pbr-turquoise-fanous-${fi}`} position={[fx, 0, isStudy ? -2.10 : -3.15]}>
+                <mesh position={[0, 0.22, 0]}>
+                  <cylinderGeometry args={[0.095, 0.125, 0.44, 8]} />
+                  <meshStandardMaterial color="#CBD5E1" roughness={0.38} metalness={0.16} />
+                </mesh>
+                <mesh position={[0, 0.56, 0]}>
+                  <cylinderGeometry args={[0.09, 0.075, 0.26, 8]} />
+                  <meshStandardMaterial
+                    color="#5EEAD4"
+                    emissive="#2DD4BF"
+                    emissiveIntensity={(0.88 + 0.24 * Math.sin(tSec * 2.45 + fi * 1.6)) * warmFlicker}
+                    roughness={0.20}
+                  />
+                </mesh>
+                <mesh position={[0, 0.76, 0]}>
+                  <coneGeometry args={[0.11, 0.14, 8]} />
+                  <meshStandardMaterial color="#D9A441" metalness={0.86} roughness={0.22} />
+                </mesh>
+              </group>
+            ))}
             {/* Pass 30: Twin sculpted brass-capped sanctuary aisle threshold plinth finials with C∞ warm bounce */}
             {[-1.56, 1.56].map((px, pi) => (
               <mesh key={`pbr-aisle-finial-${pi}`} position={[px, 0.24, isStudy ? -1.85 : -2.65]}>

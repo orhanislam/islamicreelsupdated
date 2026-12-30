@@ -312,6 +312,22 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 pointerEvents: "none",
               }}
             />
+            {/* Pass 36: C∞ upper-arch turquoise-gold filigree crown hairline framing glass_quote inside safe corridor */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                top: 6,
+                left: "50%",
+                width: 96,
+                height: 2,
+                borderRadius: 999,
+                background: `linear-gradient(90deg, transparent 0%, rgba(94, 234, 212, 0.72) 32%, ${palette.accent} 50%, rgba(94, 234, 212, 0.72) 68%, transparent 100%)`,
+                transform: `translateX(-50%) scaleX(${(0.74 + 0.26 * sheenEnv).toFixed(3)})`,
+                opacity: (0.48 + 0.30 * sheenEnv).toFixed(3),
+                pointerEvents: "none",
+              }}
+            />
             {/* Pass 30: C∞ luminous corner filigree crown ticks framing glass_quote safe-zone silhouette */}
             {[
               { top: 10, left: 10, borderTop: `2px solid ${palette.accent}`, borderLeft: `2px solid ${palette.accent}` },

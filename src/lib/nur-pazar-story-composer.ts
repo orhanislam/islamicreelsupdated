@@ -3234,6 +3234,9 @@ export function composeUniqueNurPazarEpisode(params: {
     "kufic_gold_leaf_shimmer_veil",
     "oasis_well_starlight_iris",
     "brazier_ember_arch_parting",
+    "clepsydra_golden_sand_iris",
+    "turquoise_fanous_octagram_veil",
+    "hibiscus_arch_crimson_curtain",
     "dissolve",
   ];
 

@@ -1967,6 +1967,12 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                           ? "hoist_fajr_shade_canopy"
                         : /(пясъчник.*мангал|жарав.*мангал|запал.*мангал)/iu.test(cl.text)
                           ? "kindle_sanctuary_hearth_brazier"
+                        : /(кедров.*пясъч.*часов|пясъчен.*часовник.*двор|клепсидр.*пясък)/iu.test(cl.text)
+                          ? "turn_sanctuary_sand_clepsydra"
+                        : /(тюркоаз.*фанус|мозаеч.*фанус|запал.*тюркоаз)/iu.test(cl.text)
+                          ? "kindle_turquoise_mosaic_fanous"
+                        : /(почиств.*рахле|прах.*рахле|орехов.*рахле.*четк)/iu.test(cl.text)
+                          ? "dust_walnut_sanctuary_rahle"
 
                           : /(мабхара|благовон.*тамян|тамян.*жарав)/iu.test(cl.text)
                       ? "kindle_courtyard_brass_mabkhara"
@@ -2060,13 +2066,14 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(шамфъстък.*баклав|ментов.*чай.*поднос|поднос.*шамфъстък)/iu.test(cl.text)
                         ? "share_mint_tea_pistachio_hospitality"
+                        : /(хибискус.*гараф|рубинен.*хибискус|каркаде.*чай)/iu.test(cl.text)
+                        ? "share_hibiscus_carafe_hospitality"
                         : /(бокал.*нар|сок.*нар.*поднос|рубинен.*бокал)/iu.test(cl.text)
                         ? "share_pomegranate_goblet_hospitality"
                       : /(ечемич.*чорб|топла.*чорб|имарет.*купа)/iu.test(cl.text)
                         ? "share_warm_barley_broth_hospitality"
-                      : /(ментов.*чай|чайник.*мента|поднос.*мента)/iu.test(cl.text)
+                      : /(джоджен.*чай|чайник.*джоджен|поднос.*джоджен|spearmint.*tea)/iu.test(cl.text)
                         ? "share_spearmint_tea_hospitality"
-
                         : /(ментов.*чай|чайник.*мента|мароканск.*чай)/iu.test(cl.text)
                         ? "share_mint_tea_hospitality"
                         : /(кардамон.*кафе|месингов.*дала|налива.*кахуа)/iu.test(cl.text)

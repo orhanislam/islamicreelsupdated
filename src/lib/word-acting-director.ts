@@ -121,7 +121,10 @@ export type ActorBeatKind =
   | "sweep_sahn_rain_act"
   | "pour_spearmint_tea_act"
   | "gild_kufic_folio_act"
-  | "draw_oasis_well_act";
+  | "draw_oasis_well_act"
+  | "pour_hibiscus_carafe_act"
+  | "turn_sand_clepsydra_act"
+  | "kindle_turquoise_fanous_act";
 
 
 export type StageEventKind =
@@ -229,7 +232,10 @@ export type StageEventKind =
   | "sahn_marble_rain_shimmer"
   | "mint_tea_steam_arabesques"
   | "kufic_gold_leaf_motes"
-  | "oasis_well_starlight_ripples";
+  | "oasis_well_starlight_ripples"
+  | "hibiscus_ruby_steam_veils"
+  | "clepsydra_golden_sand_stream"
+  | "turquoise_fanous_starlight_rays";
 
 
 export interface WordActingBeat {
@@ -894,6 +900,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(оазис.*кладен|кладен.*ведро|полумесец.*кладен|кладенец)/iu,
     actorKind: "draw_oasis_well_act",
     stageKind: "oasis_well_starlight_ripples",
+    priority: 10,
+  },
+  {
+    re: /^(хибискус.*гараф|рубинен.*хибискус|каркаде|хибискус)/iu,
+    actorKind: "pour_hibiscus_carafe_act",
+    stageKind: "hibiscus_ruby_steam_veils",
+    priority: 10,
+  },
+  {
+    re: /^(кедров.*пясъч.*часов|пясъчен.*часовник|клепсидр.*пясък)/iu,
+    actorKind: "turn_sand_clepsydra_act",
+    stageKind: "clepsydra_golden_sand_stream",
+    priority: 10,
+  },
+  {
+    re: /^(тюркоаз.*фанус|мозаеч.*фанус|тюркоазен.*фенер)/iu,
+    actorKind: "kindle_turquoise_fanous_act",
+    stageKind: "turquoise_fanous_starlight_rays",
     priority: 10,
   },
   {

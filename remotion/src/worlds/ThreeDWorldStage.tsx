@@ -488,6 +488,36 @@ const SceneContents: React.FC<{
                   </group>
                 );
               })}
+              {/* Pass 36: Twin low-poly carved cedar-and-brass sanctuary clepsydra hourglass pedestals with C∞ golden sand glow */}
+              {[-2.02, 2.02].map((hx, hi) => {
+                const sandGlow = 0.78 + 0.22 * Math.sin(tSec * 2.15 + hi * 1.5);
+                return (
+                  <group key={`arch-clepsydra-pedestal-${hi}`} position={[hx, 0, 1.15]}>
+                    <mesh position={[0, 0.16, 0]}>
+                      <cylinderGeometry args={[0.10, 0.13, 0.32, 6]} />
+                      <meshStandardMaterial color="#6B3A1E" roughness={0.52} metalness={0.22} />
+                    </mesh>
+                    <mesh position={[0, 0.42, 0]}>
+                      <coneGeometry args={[0.085, 0.18, 6]} />
+                      <meshStandardMaterial
+                        color="#FEF08A"
+                        emissive={accentColor}
+                        emissiveIntensity={0.82 * sandGlow}
+                        roughness={0.24}
+                      />
+                    </mesh>
+                    <mesh position={[0, 0.56, 0]} rotation={[Math.PI, 0, 0]}>
+                      <coneGeometry args={[0.085, 0.18, 6]} />
+                      <meshStandardMaterial
+                        color="#FEF08A"
+                        emissive={accentColor}
+                        emissiveIntensity={0.82 * sandGlow}
+                        roughness={0.24}
+                      />
+                    </mesh>
+                  </group>
+                );
+              })}
               {/* Pass 30: Twin C∞ gilded sanctuary floor-channel light inlays flanking archway path */}
               {[-1.58, 1.58].map((fx, fi) => (
                 <mesh key={`arch-floor-rail-${fi}`} rotation={[-Math.PI / 2, 0, 0]} position={[fx, 0.02, 0.65]}>

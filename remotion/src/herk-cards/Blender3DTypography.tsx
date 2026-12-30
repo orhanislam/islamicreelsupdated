@@ -893,6 +893,21 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                 pointerEvents: "none",
               }}
             />
+            {/* Pass 36: C∞ turquoise-gold sanctuary kinetic subtitle cadence anchor */}
+            <div
+              aria-hidden="true"
+              style={{
+                width: 74,
+                height: 1.5,
+                margin: "2px auto 3px",
+                borderRadius: 999,
+                background:
+                  "linear-gradient(90deg, rgba(45,212,191,0) 0%, rgba(94,234,212,0.52) 50%, rgba(45,212,191,0) 100%)",
+                opacity: (0.34 + 0.18 * Math.sin(tSec * 2.0 + 0.9)).toFixed(3),
+                transform: `scaleX(${(0.76 + 0.24 * Math.sin(tSec * 1.6 + 0.4)).toFixed(3)})`,
+                pointerEvents: "none",
+              }}
+            />
             {/* Pass 30: C∞ flanking golden diamond cadence accents unifying active 3D subtitle pedestal */}
             {/* Pass 31: Synchronized dual-end golden filigree micro-beads flanking the active 3D Cyrillic subtitle focus pedestal */}
             <div
