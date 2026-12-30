@@ -125,6 +125,14 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
         }}
       />
 
+      {/* Pass 24: Subtle C∞ lower sanctuary floor reflection bloom grounding 2D silhouette & subtitle stage */}
+      <AbsoluteFill
+        style={{
+          background: `radial-gradient(ellipse 66% 18% at 50% 62%, rgba(246, 200, 102, ${(0.06 + 0.02 * Math.sin(tSec * 1.35 + 0.9)).toFixed(3)}) 0%, transparent 74%)`,
+          pointerEvents: "none",
+        }}
+      />
+
       {/* Pass 24: Subtle C∞ lower-sanctuary floor-lift radiance framing 2D silhouette & subtitle separation */}
       <AbsoluteFill
         style={{

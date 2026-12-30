@@ -2790,6 +2790,190 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "candelabra_triple_gold_rays") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const cx = clamp01(actorFocus.x / 1080) * 460 + 310;
+      const baseY = floorY - 190;
+      for (let i = -1; i <= 1; i++) {
+        const rx = cx + i * 54;
+        const g = ctx.createLinearGradient(rx, baseY - 210, rx, floorY);
+        g.addColorStop(0, "rgba(255, 244, 186, 0)");
+        g.addColorStop(0.5, `rgba(255, 232, 142, ${(0.28 * env).toFixed(3)})`);
+        g.addColorStop(1, "rgba(245, 190, 72, 0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(rx - 18, baseY - 210, 36, floorY - (baseY - 210));
+      }
+      for (let k = 0; k < 6; k++) {
+        const eu = (((tSec * 0.62 + k * 0.166) % 1) + 1) % 1;
+        const eSin = Math.sin(eu * Math.PI);
+        ctx.fillStyle = `rgba(255, 244, 184, ${(eSin * eSin * env * 0.78).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(cx + (k - 2.5) * 34 + Math.sin(tSec * 2.2 + k) * 12, baseY + 40 - eu * 210, 2.0 + eSin * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "zamzam_mist_prism_ripples") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const oy = floorY - 14;
+      const cx = clamp01(actorFocus.x / 1080) * 460 + 310;
+      for (let i = 0; i < 4; i++) {
+        const ru = (((tSec * 0.62 + i * 0.25) % 1) + 1) % 1;
+        const rSin = Math.sin(ru * Math.PI);
+        ctx.strokeStyle = `rgba(196, 250, 255, ${(rSin * rSin * env * 0.68).toFixed(3)})`;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.ellipse(cx, oy, 28 + ru * 148, 6 + ru * 22, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let k = 0; k < 6; k++) {
+        const mu = (((tSec * 0.56 + k * 0.166) % 1) + 1) % 1;
+        const mSin = Math.sin(mu * Math.PI);
+        ctx.fillStyle = `rgba(186, 248, 255, ${(mSin * mSin * env * 0.72).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(cx + (k - 2.5) * 46 + Math.sin(tSec * 2.0 + k) * 14, oy - 18 - mu * 142, 2.2 + mSin * 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "marble_rosette_chisel_sparks") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const cx = clamp01(actorFocus.x / 1080) * 480 + 300;
+      const cy = floorY - 175;
+      ctx.translate(cx, cy);
+      ctx.rotate(tSec * 0.18);
+      ctx.strokeStyle = `rgba(255, 240, 178, ${(0.44 * env).toFixed(3)})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const r = i % 2 === 0 ? 78 + 22 * env : 42 + 12 * env;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      for (let k = 0; k < 8; k++) {
+        const du = (((tSec * 0.52 + k * 0.125) % 1) + 1) % 1;
+        const dSin = Math.sin(du * Math.PI);
+        const a = (k / 8) * Math.PI * 2;
+        ctx.fillStyle = `rgba(255, 248, 214, ${(dSin * dSin * env * 0.80).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * (36 + du * 78), Math.sin(a) * (36 + du * 78), 2.0 + dSin * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "astrolabe_celestial_reticle_rings") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const aA = bell * bell;
+    if (aA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 480 + 300;
+      const cy = floorY - 220;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let r = 0; r < 3; r++) {
+        const u = (((tSec * 0.58 + r * 0.333) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const rad = 52 + u * 134;
+        ctx.strokeStyle = `rgba(255, 244, 192, ${(sU * sU * aA * 0.64).toFixed(3)})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, -Math.PI * 0.85 + r * 0.2, -Math.PI * 0.15 + r * 0.2);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 6; i++) {
+        const u = (((tSec * 0.72 + i * 0.167) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const ang = i * 1.05 + tSec * 0.55;
+        const px = cx + Math.cos(ang) * (48 + u * 96);
+        const py = cy + Math.sin(ang) * (36 + u * 64);
+        ctx.fillStyle = `rgba(255, 250, 218, ${(sU * sU * aA * 0.84).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 2.2 + sU * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "charity_hearth_warmth_wisps") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const wA = bell * bell;
+    if (wA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 480 + 300;
+      const cy = floorY - 125;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const hg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 195);
+      hg.addColorStop(0, `rgba(255, 244, 196, ${(0.40 * wA).toFixed(3)})`);
+      hg.addColorStop(0.55, `rgba(235, 168, 72, ${(0.18 * wA).toFixed(3)})`);
+      hg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 195, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 5; i++) {
+        const u = (((tSec * 0.70 + i * 0.2) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const wx = cx + (i - 2) * 32 + Math.sin(tSec * 1.9 + i) * 14;
+        const wy = cy + 36 - u * 188;
+        ctx.strokeStyle = `rgba(255, 248, 214, ${(sU * sU * wA * 0.68).toFixed(3)})`;
+        ctx.lineWidth = 3.0;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(wx, wy + 18);
+        ctx.quadraticCurveTo(wx + 12, wy, wx - 4, wy - 18);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "zellige_turquoise_prism_glints") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const zA = bell * bell;
+    if (zA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 480 + 300;
+      const cy = floorY - 155;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const zg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 185);
+      zg.addColorStop(0, `rgba(148, 244, 248, ${(0.38 * zA).toFixed(3)})`);
+      zg.addColorStop(0.55, `rgba(245, 199, 107, ${(0.18 * zA).toFixed(3)})`);
+      zg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = zg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 185, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 6; i++) {
+        const u = (((tSec * 0.76 + i * 0.167) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const gx = cx + Math.cos(i * 1.1 + tSec * 0.8) * (44 + u * 86);
+        const gy = cy + Math.sin(i * 1.1 + tSec * 0.8) * (32 + u * 62);
+        const sz = 4.5 + sU * 5.0;
+        ctx.save();
+        ctx.translate(gx, gy);
+        ctx.rotate(Math.PI / 4 + tSec * 0.6);
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(162, 248, 250, ${(sU * sU * zA * 0.80).toFixed(3)})`
+          : `rgba(255, 244, 188, ${(sU * sU * zA * 0.80).toFixed(3)})`;
+        ctx.fillRect(-sz * 0.5, -sz * 0.5, sz, sz);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
   } else if (ev.kind === "astrolabe_meridian_star_arcs") {
     const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
     const env = bell * bell;

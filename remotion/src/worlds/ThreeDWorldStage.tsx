@@ -256,6 +256,28 @@ const SceneContents: React.FC<{
                   </group>
                 );
               })}
+              {/* Pass 24: Sculpted brass sanctuary arch-rosette medallion with C∞ warm rim breath */}
+              <group position={[0, 5.72, 0.18]} rotation={[0, 0, Math.sin(tSec * 0.45) * 0.08]}>
+                <mesh>
+                  <ringGeometry args={[0.24, 0.34, 8]} />
+                  <meshStandardMaterial
+                    color="#FFF6D6"
+                    emissive={accentColor}
+                    emissiveIntensity={0.62 + 0.16 * Math.sin(tSec * 2.1)}
+                    metalness={0.82}
+                    roughness={0.22}
+                  />
+                </mesh>
+                <mesh position={[0, 0, -0.02]}>
+                  <circleGeometry args={[0.48, 16]} />
+                  <meshBasicMaterial
+                    color={accentColor}
+                    transparent
+                    opacity={0.14 + 0.05 * Math.sin(tSec * 2.1)}
+                    depthWrite={false}
+                  />
+                </mesh>
+              </group>
               {/* Pass 24: C∞ breathing golden sanctuary colonnade floor reflection strips grounding 3D pillars */}
               {[-1.9, 1.9].map((px, pi) => {
                 const stripOp = 0.085 + 0.03 * Math.sin(tSec * 1.9 + pi * 1.5);
@@ -338,6 +360,31 @@ const SceneContents: React.FC<{
                   />
                 </mesh>
               ))}
+              {/* Pass 22: Low-poly celestial brass astrolabe halo ring & sanctuary threshold floor reflection disc */}
+              <mesh
+                position={[0, 4.35, -0.22]}
+                rotation={[0, 0, tSec * 0.16]}
+              >
+                <torusGeometry args={[1.42, 0.032, 8, 24]} />
+                <meshStandardMaterial
+                  color="#FFF4CC"
+                  emissive={accentColor}
+                  emissiveIntensity={0.48 + 0.12 * Math.sin(tSec * 2.1)}
+                  metalness={0.86}
+                  roughness={0.2}
+                  transparent
+                  opacity={0.78}
+                />
+              </mesh>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.022, 0.65]}>
+                <circleGeometry args={[1.82, 24]} />
+                <meshBasicMaterial
+                  color="#FFEBB8"
+                  transparent
+                  opacity={0.12 + 0.035 * Math.sin(tSec * 2.0)}
+                  depthWrite={false}
+                />
+              </mesh>
             </group>
 
             {/* Flanking 3D Colonnade Pillars receding into depth + Pass 11/Pass 12 glowing brass pillar sconces */}

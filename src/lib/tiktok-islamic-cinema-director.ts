@@ -1943,7 +1943,15 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(диск.*астролаб|полир.*астролаб|меридиан.*астролаб)/iu.test(cl.text)
+                    ? /(зелидж|тюркоаз.*мозайк|плочк.*звезд)/iu.test(cl.text)
+                      ? "inlay_turquoise_zellige_star"
+                      : /(трисвещник|михраб.*свещник|запал.*канделаб)/iu.test(cl.text)
+                      ? "kindle_mihrab_candelabra_lamps"
+                      : /(замзам.*флакон|месингов.*флакон|лива.*замзам)/iu.test(cl.text)
+                        ? "pour_zamzam_brass_flask"
+                        : /(мрамор.*медальон|розетк.*мрамор|дял.*розетк)/iu.test(cl.text)
+                          ? "carve_marble_rosette_medallion"
+                    : /(диск.*астролаб|полир.*астролаб|меридиан.*астролаб)/iu.test(cl.text)
                       ? "polish_courtyard_brass_astrolabe"
                       : /(маслинов.*мангал|разпал.*мангал|ажур.*мангал)/iu.test(cl.text)
                         ? "kindle_sanctuary_olive_brazier"
@@ -1997,7 +2005,15 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(мляко.*мед|чаша.*мед|топло.*мляко.*мед)/iu.test(cl.text)
+                      ? /(морск.*астролаб|звезд.*астролаб|мери.*звезд)/iu.test(cl.text)
+                        ? "sight_celestial_brass_astrolabe"
+                        : /(ечемич.*хляб|кошниц.*хляб|топъл.*хляб.*садака)/iu.test(cl.text)
+                          ? "share_warm_charity_bread"
+                          : /(сребър.*ибрик|розов.*вода.*гост|налив.*розов)/iu.test(cl.text)
+                            ? "pour_silver_rosewater_hospitality"
+                            : /(фурми.*мляко|поднос.*мляко|сребър.*поднос.*фурм)/iu.test(cl.text)
+                        ? "share_dates_milk_hospitality"
+                      : /(мляко.*мед|чаша.*мед|топло.*мляко.*мед)/iu.test(cl.text)
                         ? "share_honey_milk_hospitality"
                         : /(топла.*лещ|купа.*лещ|медна.*купа.*лещ)/iu.test(cl.text)
                         ? "share_lentil_bowl_hospitality"

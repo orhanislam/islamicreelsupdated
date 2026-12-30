@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 1.12s) or exceed max 76 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 1.10s) or exceed max 76 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -857,7 +857,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
       }
     }
     const needTrim = slices.length > 76;
-    const isTooShort = shortestDur < 1.12;
+    const isTooShort = shortestDur < 1.10;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
 
@@ -1541,6 +1541,9 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_mosque_courtyard: [
     { action: "salah_ruku_sujood", prop: "prayer_mat" },
+    { action: "sight_brass_mariner_astrolabe", prop: "mariner_brass_astrolabe" },
+    { action: "string_courtyard_ramadan_lanterns", prop: "festoon_brass_lantern_cord" },
+    { action: "restore_kufic_mosaic_tile", prop: "turquoise_zellige_tile_tray" },
     { action: "unfurl_green_mosque_banner", prop: "emerald_arch_banner_pole" },
     { action: "light_courtyard_tall_torch", prop: "brass_courtyard_standing_torch" },
     { action: "pour_oasis_well_bucket", prop: "cedar_well_water_bucket" },
@@ -1606,12 +1609,21 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_night_room: [
     { action: "read_mushaf", prop: "mushaf" },
+    { action: "knead_charity_barley_loaf", prop: "warm_sadaqah_bread_basket" },
+    { action: "unfurl_traveler_sajjadah_rug", prop: "woven_emerald_sajjadah_roll" },
+    { action: "pour_rosewater_guest_basin", prop: "silver_rosewater_ewer_basin" },
     { action: "pour_brass_ablution_ewer", prop: "carved_brass_ibrik_ewer" },
     { action: "unfurl_emerald_mihrab_runner", prop: "gilded_emerald_mihrab_runner" },
     { action: "hang_star_pierced_qandil", prop: "pierced_star_brass_qandil" },
     { action: "carve_muqarnas_stone_niche", prop: "carved_muqarnas_stone_block" },
     { action: "tend_courtyard_fig_trellis", prop: "stone_courtyard_fig_trellis" },
     { action: "offer_warm_lentil_bowl", prop: "copper_hospitality_lentil_bowl" },
+    { action: "pour_brass_zamzam_flask", prop: "etched_brass_zamzam_flask" },
+    { action: "unfurl_saffron_quran_cloth", prop: "embroidered_saffron_rahle_cloth" },
+    { action: "kindle_brass_mihrab_candelabra", prop: "tiered_brass_mihrab_candelabra" },
+    { action: "inscribe_marble_arch_medallion", prop: "carved_marble_arch_medallion" },
+    { action: "tend_courtyard_pomegranate_trellis", prop: "stone_pomegranate_courtyard_trellis" },
+    { action: "offer_warm_dates_milk_tray", prop: "hammered_silver_dates_milk_tray" },
     { action: "polish_brass_astrolabe_disc", prop: "gilded_meridian_astrolabe_disc" },
     { action: "sweep_sanctuary_marble_steps", prop: "woven_palm_sanctuary_broom" },
     { action: "kindle_olive_wood_brazier", prop: "pierced_olive_wood_brazier" },
@@ -3088,6 +3100,30 @@ function pickActionAndProp(
     semanticCandidate = { action: "tend_courtyard_fig_trellis", prop: "stone_courtyard_fig_trellis" };
   } else if (/(топла.*лещ|купа.*лещ|медна.*купа.*лещ|lentil.*bowl|warm.*lentil)/iu.test(low)) {
     semanticCandidate = { action: "offer_warm_lentil_bowl", prop: "copper_hospitality_lentil_bowl" };
+  } else if (/(замзам.*флакон|месингов.*флакон|лива.*замзам|zamzam.*flask|brass.*flask)/iu.test(low)) {
+    semanticCandidate = { action: "pour_brass_zamzam_flask", prop: "etched_brass_zamzam_flask" };
+  } else if (/(шафран.*покривк|коприн.*рахле|разстел.*шафран|saffron.*cloth|rahle.*cloth)/iu.test(low)) {
+    semanticCandidate = { action: "unfurl_saffron_quran_cloth", prop: "embroidered_saffron_rahle_cloth" };
+  } else if (/(трисвещник|михраб.*свещник|запал.*канделаб|mihrab.*candelabra|kindle.*candelabra)/iu.test(low)) {
+    semanticCandidate = { action: "kindle_brass_mihrab_candelabra", prop: "tiered_brass_mihrab_candelabra" };
+  } else if (/(мрамор.*медальон|розетк.*мрамор|дял.*розетк|marble.*medallion|arch.*medallion)/iu.test(low)) {
+    semanticCandidate = { action: "inscribe_marble_arch_medallion", prop: "carved_marble_arch_medallion" };
+  } else if (/(нар.*асм|двор.*нар|клонк.*нар|pomegranate.*trellis|pomegranate.*pergola)/iu.test(low)) {
+    semanticCandidate = { action: "tend_courtyard_pomegranate_trellis", prop: "stone_pomegranate_courtyard_trellis" };
+  } else if (/(фурми.*мляко|поднос.*мляко|сребър.*поднос.*фурм|dates.*milk|milk.*tray)/iu.test(low)) {
+    semanticCandidate = { action: "offer_warm_dates_milk_tray", prop: "hammered_silver_dates_milk_tray" };
+  } else if (/(морск.*астролаб|месингов.*астролаб|звезд.*пръстен|mariner.*astrolabe|sight.*astrolabe)/iu.test(low)) {
+    semanticCandidate = { action: "sight_brass_mariner_astrolabe", prop: "mariner_brass_astrolabe" };
+  } else if (/(ечемич.*хляб|меси.*хляб|кошниц.*хляб|barley.*loaf|charity.*bread)/iu.test(low)) {
+    semanticCandidate = { action: "knead_charity_barley_loaf", prop: "warm_sadaqah_bread_basket" };
+  } else if (/(гирлянд.*фенер|окач.*рамадан.*фенер|въже.*фенер|ramadan.*lantern.*cord|festoon.*lantern)/iu.test(low)) {
+    semanticCandidate = { action: "string_courtyard_ramadan_lanterns", prop: "festoon_brass_lantern_cord" };
+  } else if (/(зелидж|мозайк.*плочк|тюркоаз.*звезд|kufic.*mosaic|zellige.*tile)/iu.test(low)) {
+    semanticCandidate = { action: "restore_kufic_mosaic_tile", prop: "turquoise_zellige_tile_tray" };
+  } else if (/(пътнич.*килимч|смарагд.*саджад|разгъ.*саджад|traveler.*sajjadah|emerald.*sajjadah)/iu.test(low)) {
+    semanticCandidate = { action: "unfurl_traveler_sajjadah_rug", prop: "woven_emerald_sajjadah_roll" };
+  } else if (/(сребър.*ибрик|розов.*вода.*леген|гост.*леген|silver.*rosewater|rosewater.*basin)/iu.test(low)) {
+    semanticCandidate = { action: "pour_rosewater_guest_basin", prop: "silver_rosewater_ewer_basin" };
   } else if (/(диск.*астролаб|полир.*астролаб|меридиан.*астролаб|astrolabe.*disc|polish.*astrolabe)/iu.test(low)) {
     semanticCandidate = { action: "polish_brass_astrolabe_disc", prop: "gilded_meridian_astrolabe_disc" };
   } else if (/(мрамор.*стъпал|мете.*стъпал|палмов.*метл|marble.*steps|sweep.*steps)/iu.test(low)) {
@@ -4170,6 +4206,18 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "carve_muqarnas_stone_niche",
   "tend_courtyard_fig_trellis",
   "offer_warm_lentil_bowl",
+  "pour_brass_zamzam_flask",
+  "unfurl_saffron_quran_cloth",
+  "kindle_brass_mihrab_candelabra",
+  "inscribe_marble_arch_medallion",
+  "tend_courtyard_pomegranate_trellis",
+  "offer_warm_dates_milk_tray",
+  "sight_brass_mariner_astrolabe",
+  "knead_charity_barley_loaf",
+  "string_courtyard_ramadan_lanterns",
+  "restore_kufic_mosaic_tile",
+  "unfurl_traveler_sajjadah_rug",
+  "pour_rosewater_guest_basin",
   "polish_brass_astrolabe_disc",
   "sweep_sanctuary_marble_steps",
   "kindle_olive_wood_brazier",
@@ -4809,6 +4857,12 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "qandil_star_aperture_bloom",
     "ibrik_water_arc_curtain",
     "muqarnas_tiered_arch_part",
+    "zellige_octagram_petal_iris",
+    "zamzam_arch_cascade_curtain",
+    "candelabra_tri_arch_reveal",
+    "astrolabe_celestial_ring_aperture",
+    "damascene_muqarnas_cascade_wipe",
+    "crescent_minaret_dawn_curtain",
     "astrolabe_compass_aperture_bloom",
     "brazier_hearth_lantern_veil",
     "pomegranate_arch_petal_part",

@@ -308,7 +308,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
           const splitSheenEnv = Math.sin(splitSheen * Math.PI);
           const splitSheenX = -40 + splitSheen * 180;
           return (
-            <div style={{ display: "flex", gap: 18, width: "100%", maxWidth: 820 }}>
+            <div style={{ position: "relative", display: "flex", gap: 18, width: "100%", maxWidth: 820 }}>
               <div
                 style={{
                   flex: 1,
@@ -389,6 +389,24 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                   }}
                 />
               </div>
+              {/* Pass 23: Centered sculpted golden fulcrum diamond unifying comparison_split contrast cards */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  left: "50%",
+                  top: "50%",
+                  width: 14,
+                  height: 14,
+                  borderRadius: 3,
+                  background: "#FFFBE6",
+                  border: `2px solid ${palette.accent}`,
+                  boxShadow: `0 0 14px ${palette.accentGlow}`,
+                  opacity: Math.min(1, Math.max(0, rightEnter)) * 0.92,
+                  transform: `translate(-50%, -50%) rotate(45deg) scale(${(0.86 + 0.14 * splitSheenEnv).toFixed(3)})`,
+                  pointerEvents: "none",
+                }}
+              />
             </div>
           );
         })()}
@@ -615,6 +633,37 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                   background: `linear-gradient(110deg, transparent ${statSheenX - 18}%, rgba(255,248,218,${(0.14 * statSheenEnv * statSheenEnv).toFixed(3)}) ${statSheenX}%, transparent ${statSheenX + 18}%)`,
                 }}
               />
+              {/* Pass 23: Subtle architectural flanking golden corner ticks for kinetic_stat focus */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  top: 10,
+                  left: 18,
+                  width: 16,
+                  height: 16,
+                  borderTop: `2px solid ${palette.accent}`,
+                  borderLeft: `2px solid ${palette.accent}`,
+                  borderTopLeftRadius: 6,
+                  opacity: 0.55 + 0.25 * statSheenEnv,
+                  pointerEvents: "none",
+                }}
+              />
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  top: 10,
+                  right: 18,
+                  width: 16,
+                  height: 16,
+                  borderTop: `2px solid ${palette.accent}`,
+                  borderRight: `2px solid ${palette.accent}`,
+                  borderTopRightRadius: 6,
+                  opacity: 0.55 + 0.25 * statSheenEnv,
+                  pointerEvents: "none",
+                }}
+              />
               <div
                 style={{
                   position: "relative",
@@ -626,6 +675,20 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                   transform: `translateY(${interpolate(enter, [0, 1], [16, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px)`,
                 }}
               >
+                {/* Pass 24: C2 spring-driven golden crown diamond crest framing kinetic_stat */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    width: 9,
+                    height: 9,
+                    margin: "0 auto 10px",
+                    borderRadius: 2,
+                    background: "#FFFBE6",
+                    border: `1.5px solid ${palette.accent}`,
+                    boxShadow: `0 0 14px ${palette.accentGlow}`,
+                    transform: `rotate(45deg) scale(${interpolate(enter, [0, 1], [0.2, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }).toFixed(3)})`,
+                  }}
+                />
                 {beat.headlineTop}
               </div>
               <div
@@ -646,14 +709,44 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               <div
                 style={{
                   position: "relative",
-                  width: `${interpolate(accentEnter, [0, 1], [0, 220], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px`,
-                  height: 4,
-                  borderRadius: 4,
-                  background: palette.accent,
-                  boxShadow: `0 0 14px ${palette.accentGlow}`,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 10,
                   margin: "10px auto 0",
                 }}
-              />
+              >
+                <div
+                  style={{
+                    width: `${interpolate(accentEnter, [0, 1], [0, 96], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px`,
+                    height: 3.5,
+                    borderRadius: 4,
+                    background: `linear-gradient(90deg, transparent, ${palette.accent})`,
+                    boxShadow: `0 0 12px ${palette.accentGlow}`,
+                  }}
+                />
+                <div
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: 2,
+                    background: "#FFFBE6",
+                    border: `1.5px solid ${palette.accent}`,
+                    boxShadow: `0 0 12px ${palette.accentGlow}`,
+                    transform: `rotate(45deg) scale(${(0.84 + 0.16 * statSheenEnv).toFixed(3)})`,
+                    opacity: Math.min(1, accentEnter),
+                  }}
+                />
+                <div
+                  style={{
+                    width: `${interpolate(accentEnter, [0, 1], [0, 96], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px`,
+                    height: 3.5,
+                    borderRadius: 4,
+                    background: `linear-gradient(270deg, transparent, ${palette.accent})`,
+                    boxShadow: `0 0 12px ${palette.accentGlow}`,
+                  }}
+                />
+              </div>
             </div>
           );
         })()}

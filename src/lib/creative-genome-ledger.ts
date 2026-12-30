@@ -93,6 +93,10 @@ export type DawahLightingMoodId =
   | "medina_oasis_fajr_emerald"
   | "qayrawan_qandil_gold_isha"
   | "cordoba_ibrik_dawn_jade"
+  | "fez_zellige_emerald_maghrib"
+  | "damascus_marble_fajr_pearl"
+  | "cordoba_zellige_twilight_teal"
+  | "damascus_rosewater_dawn_amber"
   | "samarkand_astrolabe_indigo_gold"
   | "granada_pomegranate_amber_dawn";
 
@@ -211,6 +215,10 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "medina_oasis_fajr_emerald",
   "qayrawan_qandil_gold_isha",
   "cordoba_ibrik_dawn_jade",
+  "fez_zellige_emerald_maghrib",
+  "damascus_marble_fajr_pearl",
+  "cordoba_zellige_twilight_teal",
+  "damascus_rosewater_dawn_amber",
   "samarkand_astrolabe_indigo_gold",
   "granada_pomegranate_amber_dawn",
 ] as const;
@@ -1651,6 +1659,58 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.30,
     warmthShift: -0.06,
   },
+  fez_zellige_emerald_maghrib: {
+    id: "fez_zellige_emerald_maghrib",
+    labelBg: "Фес — Зелидж Изумруд и Магриб",
+    skyTopTint: "#081C24",
+    skyBottomTint: "#3E7A66",
+    accentGlow: "#FFE6A0",
+    shadowTint: "#040E14",
+    fogColor: "rgba(246, 200, 102, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: -0.22,
+    warmthShift: 0.44,
+  },
+  damascus_marble_fajr_pearl: {
+    id: "damascus_marble_fajr_pearl",
+    labelBg: "Дамаск — Мраморна Перла и Фаджр",
+    skyTopTint: "#102430",
+    skyBottomTint: "#76BDB5",
+    accentGlow: "#FFF6CC",
+    shadowTint: "#07131A",
+    fogColor: "rgba(182, 240, 232, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: 0.32,
+    warmthShift: -0.04,
+  },
+  cordoba_zellige_twilight_teal: {
+    id: "cordoba_zellige_twilight_teal",
+    labelBg: "Кордобски Зелидж (Тюркоаз & Ковано Злато)",
+    skyTopTint: "#0A1C2C",
+    skyBottomTint: "#1E6674",
+    accentGlow: "#FFEAA8",
+    shadowTint: "#05101A",
+    fogColor: "rgba(116, 204, 214, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: -0.22,
+    warmthShift: -0.12,
+  },
+  damascus_rosewater_dawn_amber: {
+    id: "damascus_rosewater_dawn_amber",
+    labelBg: "Дамаскинска Зора (Розов Кехлибар & Сребро)",
+    skyTopTint: "#1A1934",
+    skyBottomTint: "#D4886A",
+    accentGlow: "#FFF1D0",
+    shadowTint: "#0B0D1D",
+    fogColor: "rgba(238, 184, 152, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: 0.28,
+    warmthShift: 0.44,
+  },
   samarkand_astrolabe_indigo_gold: {
     id: "samarkand_astrolabe_indigo_gold",
     labelBg: "Самарканд — Астролабия и Индигово Злато",
@@ -1923,6 +1983,12 @@ export type CinemaTransitionId =
   | "qandil_star_aperture_bloom"
   | "ibrik_water_arc_curtain"
   | "muqarnas_tiered_arch_part"
+  | "zellige_octagram_petal_iris"
+  | "zamzam_arch_cascade_curtain"
+  | "candelabra_tri_arch_reveal"
+  | "astrolabe_celestial_ring_aperture"
+  | "damascene_muqarnas_cascade_wipe"
+  | "crescent_minaret_dawn_curtain"
   | "astrolabe_compass_aperture_bloom"
   | "brazier_hearth_lantern_veil"
   | "pomegranate_arch_petal_part";
@@ -2050,6 +2116,12 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "qandil_star_aperture_bloom",
   "ibrik_water_arc_curtain",
   "muqarnas_tiered_arch_part",
+  "zellige_octagram_petal_iris",
+  "zamzam_arch_cascade_curtain",
+  "candelabra_tri_arch_reveal",
+  "astrolabe_celestial_ring_aperture",
+  "damascene_muqarnas_cascade_wipe",
+  "crescent_minaret_dawn_curtain",
   "astrolabe_compass_aperture_bloom",
   "brazier_hearth_lantern_veil",
   "pomegranate_arch_petal_part",

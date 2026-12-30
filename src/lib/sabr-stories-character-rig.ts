@@ -166,6 +166,14 @@ export type ActorChoreographyId =
   | "hang_archway_star_qandil"
   | "pour_brass_ibrik_ablution"
   | "sculpt_muqarnas_arch_stone"
+  | "share_dates_milk_hospitality"
+  | "kindle_mihrab_candelabra_lamps"
+  | "pour_zamzam_brass_flask"
+  | "carve_marble_rosette_medallion"
+  | "sight_celestial_brass_astrolabe"
+  | "share_warm_charity_bread"
+  | "inlay_turquoise_zellige_star"
+  | "pour_silver_rosewater_hospitality"
   | "share_honey_milk_hospitality"
   | "polish_courtyard_brass_astrolabe"
   | "kindle_sanctuary_olive_brazier"
@@ -2180,6 +2188,375 @@ export function computeChoreographySkeletons(
         rig: guestRig,
         sk: computeSkeleton(cx + 76, groundY, effScale, -1, guestRig),
         effScale,
+        speed01: 0,
+      },
+    ];
+  }
+
+  if (choreography === "share_warm_charity_bread") {
+    const effScale = scale * 1.09;
+    const bakerLoco = sampleLocomotion(
+      [
+        { p: 0.0, x: cx - 134 },
+        { p: 0.42, x: cx - 64 },
+        { p: 1.0, x: cx - 64 },
+      ],
+      p,
+      shotDurSec,
+      effScale,
+      1,
+    );
+    const bakerCarry: PoseRig = {
+      ...POSE_STAND_IDLE,
+      pelvisDrop: 3,
+      torsoLean: 0.08,
+      headTilt: 0.06,
+      lShoulder: 0.44,
+      lElbow: 0.78,
+      rShoulder: 0.56,
+      rElbow: 0.74,
+    };
+    const bakerOffer: PoseRig = {
+      ...POSE_GIVE_HANDOFF,
+      pelvisDrop: 5,
+      torsoLean: 0.15,
+      headTilt: 0.06,
+      lShoulder: 0.76,
+      lElbow: 0.46,
+      rShoulder: 0.96,
+      rElbow: 0.38,
+    };
+    const bakerShukr: PoseRig = {
+      ...POSE_HEART_HANDS,
+      pelvisDrop: 2,
+      torsoLean: 0.03,
+      headTilt: -0.04,
+      breath: 1.6,
+    };
+    const bakerBase = sampleOverlapPose(
+      [
+        { p: 0.0, pose: bakerCarry },
+        { p: 0.38, pose: bakerOffer },
+        { p: 0.68, pose: bakerOffer },
+        { p: 0.90, pose: bakerShukr, hold: true },
+        { p: 1.0, pose: bakerShukr },
+      ],
+      p,
+      { armLag: 0.02, headLag: 0.026, robeLag: 0.036 },
+    );
+    const bakerBlended = plantWalkFeet(
+      addIdleLife(blendLocomotion(bakerBase, bakerLoco), tSec, 0.85),
+      bakerLoco,
+      effScale,
+    );
+
+    const brotherIdle: PoseRig = {
+      ...POSE_STAND_IDLE,
+      pelvisDrop: 2,
+      torsoLean: 0.05,
+      headTilt: 0.05,
+      lShoulder: 0.20,
+      lElbow: 0.56,
+      rShoulder: 0.26,
+      rElbow: 0.58,
+    };
+    const brotherReceive: PoseRig = {
+      ...POSE_GIVE_HANDOFF,
+      pelvisDrop: 4,
+      torsoLean: 0.14,
+      headTilt: 0.08,
+      lShoulder: 0.68,
+      lElbow: 0.50,
+      rShoulder: 0.92,
+      rElbow: 0.42,
+    };
+    const brotherDua: PoseRig = {
+      ...POSE_HEART_HANDS,
+      pelvisDrop: 2,
+      torsoLean: 0.02,
+      headTilt: -0.06,
+      breath: 1.7,
+    };
+    const brotherRig = addIdleLife(
+      sampleOverlapPose(
+        [
+          { p: 0.0, pose: brotherIdle },
+          { p: 0.38, pose: brotherIdle },
+          { p: 0.64, pose: brotherReceive },
+          { p: 0.88, pose: brotherDua, hold: true },
+          { p: 1.0, pose: brotherDua },
+        ],
+        p,
+        { armLag: 0.022, headLag: 0.028, robeLag: 0.038 },
+      ),
+      tSec,
+      0.86,
+    );
+
+    return [
+      {
+        id: "bread_giver_brother",
+        x: bakerLoco.x,
+        facing: 1,
+        foreshortenX: 1,
+        rig: bakerBlended,
+        sk: computeSkeleton(bakerLoco.x, groundY, effScale, 1, bakerBlended),
+        effScale,
+        speed01: bakerLoco.speed01,
+      },
+      {
+        id: "bread_receiver_brother",
+        x: cx + 74,
+        facing: -1,
+        foreshortenX: 1,
+        rig: brotherRig,
+        sk: computeSkeleton(cx + 74, groundY, effScale, -1, brotherRig),
+        effScale,
+        speed01: 0,
+      },
+    ];
+  }
+
+  if (choreography === "pour_silver_rosewater_hospitality") {
+    const effScale = scale * 1.09;
+    const hostLoco = sampleLocomotion(
+      [
+        { p: 0.0, x: cx - 142 },
+        { p: 0.36, x: cx - 90 },
+        { p: 1.0, x: cx - 90 },
+      ],
+      p,
+      shotDurSec,
+      effScale,
+      1,
+    );
+    const hostHold: PoseRig = {
+      ...POSE_STAND_IDLE,
+      pelvisDrop: 3,
+      torsoLean: 0.06,
+      headTilt: 0.06,
+      lShoulder: 0.32,
+      lElbow: 0.68,
+      rShoulder: 0.48,
+      rElbow: 0.62,
+    };
+    const hostPour: PoseRig = {
+      ...POSE_GIVE_HANDOFF,
+      pelvisDrop: 6,
+      torsoLean: 0.16,
+      headTilt: 0.16,
+      lShoulder: 0.40,
+      lElbow: 0.62,
+      rShoulder: 0.72,
+      rElbow: 0.48,
+    };
+    const hostBow: PoseRig = {
+      ...POSE_HEART_HANDS,
+      pelvisDrop: 2,
+      torsoLean: 0.04,
+      headTilt: -0.02,
+      breath: 1.6,
+    };
+    const hostBase = sampleOverlapPose(
+      [
+        { p: 0.0, pose: hostHold },
+        { p: 0.34, pose: hostPour },
+        { p: 0.72, pose: hostPour },
+        { p: 0.92, pose: hostBow, hold: true },
+        { p: 1.0, pose: hostBow },
+      ],
+      p,
+      { armLag: 0.02, headLag: 0.026, robeLag: 0.036 },
+    );
+    const hostBlended = plantWalkFeet(
+      addIdleLife(blendLocomotion(hostBase, hostLoco), tSec, 0.85),
+      hostLoco,
+      effScale,
+    );
+
+    const guestIdle: PoseRig = {
+      ...POSE_STAND_IDLE,
+      pelvisDrop: 2,
+      torsoLean: 0.04,
+      headTilt: 0.06,
+      lShoulder: 0.20,
+      lElbow: 0.56,
+      rShoulder: 0.24,
+      rElbow: 0.58,
+    };
+    const guestCupHands: PoseRig = {
+      ...POSE_GIVE_HANDOFF,
+      pelvisDrop: 5,
+      torsoLean: 0.14,
+      headTilt: 0.18,
+      lShoulder: 0.52,
+      lElbow: 0.54,
+      rShoulder: 0.60,
+      rElbow: 0.52,
+    };
+    const guestGrateful: PoseRig = {
+      ...POSE_HEART_HANDS,
+      pelvisDrop: 2,
+      torsoLean: 0.02,
+      headTilt: -0.05,
+      breath: 1.7,
+    };
+    const guestRig = addIdleLife(
+      sampleOverlapPose(
+        [
+          { p: 0.0, pose: guestIdle },
+          { p: 0.30, pose: guestCupHands },
+          { p: 0.72, pose: guestCupHands },
+          { p: 0.92, pose: guestGrateful, hold: true },
+          { p: 1.0, pose: guestGrateful },
+        ],
+        p,
+        { armLag: 0.022, headLag: 0.028, robeLag: 0.038 },
+      ),
+      tSec,
+      0.86,
+    );
+
+    return [
+      {
+        id: "rosewater_host_brother",
+        x: hostLoco.x,
+        facing: 1,
+        foreshortenX: 1,
+        rig: hostBlended,
+        sk: computeSkeleton(hostLoco.x, groundY, effScale, 1, hostBlended),
+        effScale,
+        speed01: hostLoco.speed01,
+      },
+      {
+        id: "rosewater_guest_brother",
+        x: cx + 90,
+        facing: -1,
+        foreshortenX: 1,
+        rig: guestRig,
+        sk: computeSkeleton(cx + 90, groundY, effScale, -1, guestRig),
+        effScale,
+        speed01: 0,
+      },
+    ];
+  }
+
+
+  if (choreography === "share_dates_milk_hospitality") {
+    const effScale = scale * 1.09;
+    const hostLoco = sampleLocomotion(
+      [
+        { p: 0.0, x: cx - 144 },
+        { p: 0.42, x: cx - 64 },
+        { p: 1.0, x: cx - 64 },
+      ],
+      p,
+      shotDurSec,
+      effScale,
+      1,
+    );
+    const hostCarry: PoseRig = {
+      ...POSE_STAND_IDLE,
+      pelvisDrop: 3,
+      torsoLean: 0.08,
+      headTilt: 0.06,
+      lShoulder: 0.44,
+      lElbow: 0.78,
+      rShoulder: 0.56,
+      rElbow: 0.76,
+    };
+    const hostOffer: PoseRig = {
+      ...POSE_GIVE_HANDOFF,
+      pelvisDrop: 6,
+      torsoLean: 0.16,
+      headTilt: 0.08,
+      lShoulder: 0.78,
+      lElbow: 0.44,
+      rShoulder: 0.96,
+      rElbow: 0.40,
+    };
+    const hostShukr: PoseRig = {
+      ...POSE_HEART_HANDS,
+      pelvisDrop: 2,
+      torsoLean: 0.04,
+      headTilt: -0.04,
+      breath: 1.6,
+    };
+    const hostBase = sampleOverlapPose(
+      [
+        { p: 0.0, pose: hostCarry },
+        { p: 0.36, pose: hostOffer },
+        { p: 0.66, pose: hostOffer },
+        { p: 0.90, pose: hostShukr, hold: true },
+        { p: 1.0, pose: hostShukr },
+      ],
+      p,
+      { armLag: 0.020, headLag: 0.026, robeLag: 0.036 },
+    );
+    const hostBlended = plantWalkFeet(
+      addIdleLife(blendLocomotion(hostBase, hostLoco), tSec, 0.85),
+      hostLoco,
+      effScale,
+    );
+
+    const guestIdle: PoseRig = {
+      ...POSE_STAND_IDLE,
+      pelvisDrop: 2,
+      torsoLean: 0.05,
+      headTilt: 0.05,
+      lShoulder: 0.22,
+      lElbow: 0.54,
+      rShoulder: 0.28,
+      rElbow: 0.56,
+    };
+    const guestAccept: PoseRig = {
+      ...POSE_GIVE_HANDOFF,
+      pelvisDrop: 5,
+      torsoLean: 0.14,
+      headTilt: 0.08,
+      lShoulder: 0.70,
+      lElbow: 0.48,
+      rShoulder: 0.90,
+      rElbow: 0.44,
+    };
+    const guestGratitude: PoseRig = {
+      ...POSE_HEART_HANDS,
+      pelvisDrop: 2,
+      torsoLean: 0.04,
+      headTilt: -0.03,
+      breath: 1.6,
+    };
+    const guestBase = sampleOverlapPose(
+      [
+        { p: 0.0, pose: guestIdle },
+        { p: 0.36, pose: guestIdle },
+        { p: 0.58, pose: guestAccept },
+        { p: 0.86, pose: guestGratitude, hold: true },
+        { p: 1.0, pose: guestGratitude },
+      ],
+      p,
+      { armLag: 0.022, headLag: 0.028, robeLag: 0.036 },
+    );
+    const guestRig = addIdleLife(guestBase, tSec + 0.65, 0.8);
+    return [
+      {
+        id: "dates_milk_host_brother",
+        x: hostLoco.x,
+        facing: 1,
+        foreshortenX: 1,
+        rig: hostBlended,
+        sk: computeSkeleton(hostLoco.x, groundY, effScale, 1, hostBlended),
+        effScale,
+        speed01: hostLoco.speed01,
+      },
+      {
+        id: "dates_milk_guest_brother",
+        x: cx + 78,
+        facing: -1,
+        foreshortenX: 1,
+        rig: guestRig,
+        sk: computeSkeleton(cx + 78, groundY, effScale * 0.985, -1, guestRig),
+        effScale: effScale * 0.985,
         speed01: 0,
       },
     ];
@@ -7900,6 +8277,322 @@ export function computeChoreographySkeletons(
       break;
     }
 
+    case "kindle_mihrab_candelabra_lamps": {
+      const loco = sampleLocomotion(
+        [
+          { p: 0.0, x: cx - 72 },
+          { p: 0.32, x: cx - 32 },
+          { p: 1.0, x: cx - 32 },
+        ],
+        p,
+        shotDurSec,
+        effScale,
+        1,
+      );
+      ax = loco.x;
+      speed01 = loco.speed01;
+      activeLoco = loco;
+      const approachPose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 2,
+        torsoLean: 0.06,
+        headTilt: -0.05,
+        lShoulder: 0.20,
+        lElbow: 0.56,
+        rShoulder: 0.72,
+        rElbow: 0.64,
+      };
+      const igniteLeft: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 1,
+        torsoLean: 0.03,
+        headTilt: -0.18,
+        lShoulder: 0.26,
+        lElbow: 0.52,
+        rShoulder: 1.72,
+        rElbow: 0.36,
+      };
+      const igniteCenter: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: -2,
+        torsoLean: -0.04,
+        headTilt: -0.24,
+        lShoulder: 0.32,
+        lElbow: 0.50,
+        rShoulder: 1.98,
+        rElbow: 0.28,
+      };
+      const admireGlow: PoseRig = {
+        ...POSE_HEART_HANDS,
+        pelvisDrop: 2,
+        torsoLean: -0.04,
+        headTilt: -0.16,
+        breath: 1.5,
+      };
+      const base = sampleOverlapPose(
+        [
+          { p: 0.0, pose: approachPose },
+          { p: 0.28, pose: approachPose },
+          { p: 0.48, pose: igniteLeft },
+          { p: 0.68, pose: igniteCenter },
+          { p: 0.90, pose: admireGlow, hold: true },
+          { p: 1.0, pose: admireGlow },
+        ],
+        p,
+      );
+      rig = addIdleLife(blendLocomotion(base, loco), tSec, 0.88);
+      break;
+    }
+
+    case "pour_zamzam_brass_flask": {
+      const loco = sampleLocomotion(
+        [
+          { p: 0.0, x: cx - 64 },
+          { p: 0.32, x: cx - 26 },
+          { p: 1.0, x: cx - 26 },
+        ],
+        p,
+        shotDurSec,
+        effScale,
+        1,
+      );
+      ax = loco.x;
+      speed01 = loco.speed01;
+      activeLoco = loco;
+      const liftFlask: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 5,
+        torsoLean: 0.10,
+        headTilt: 0.12,
+        lShoulder: 0.46,
+        lElbow: 0.72,
+        rShoulder: 0.84,
+        rElbow: 0.62,
+      };
+      const pourFlask: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 10,
+        torsoLean: 0.20,
+        headTilt: 0.22,
+        lShoulder: 0.64,
+        lElbow: 0.56,
+        rShoulder: 1.06,
+        rElbow: 0.42,
+      };
+      const settleFlask: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 4,
+        torsoLean: 0.06,
+        headTilt: 0.06,
+        lShoulder: 0.38,
+        lElbow: 0.66,
+        rShoulder: 0.54,
+        rElbow: 0.64,
+      };
+      const base = sampleOverlapPose(
+        [
+          { p: 0.0, pose: liftFlask },
+          { p: 0.30, pose: liftFlask },
+          { p: 0.54, pose: pourFlask },
+          { p: 0.76, pose: pourFlask },
+          { p: 0.94, pose: settleFlask, hold: true },
+          { p: 1.0, pose: settleFlask },
+        ],
+        p,
+      );
+      rig = addIdleLife(blendLocomotion(base, loco), tSec, 0.85);
+      break;
+    }
+
+    case "carve_marble_rosette_medallion": {
+      const loco = sampleLocomotion(
+        [
+          { p: 0.0, x: cx - 60 },
+          { p: 0.32, x: cx - 26 },
+          { p: 1.0, x: cx - 26 },
+        ],
+        p,
+        shotDurSec,
+        effScale,
+        1,
+      );
+      ax = loco.x;
+      speed01 = loco.speed01;
+      activeLoco = loco;
+      const poiseChisel: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 8,
+        torsoLean: 0.16,
+        headTilt: 0.18,
+        lShoulder: 0.72,
+        lElbow: 0.54,
+        rShoulder: 1.16,
+        rElbow: 0.82,
+      };
+      const strikeChisel: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 11,
+        torsoLean: 0.21,
+        headTilt: 0.20,
+        lShoulder: 0.76,
+        lElbow: 0.52,
+        rShoulder: 0.88,
+        rElbow: 0.46,
+      };
+      const admireMedallion: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 4,
+        torsoLean: 0.05,
+        headTilt: 0.07,
+        lShoulder: 0.40,
+        lElbow: 0.62,
+        rShoulder: 0.50,
+        rElbow: 0.58,
+      };
+      const base = sampleOverlapPose(
+        [
+          { p: 0.0, pose: poiseChisel },
+          { p: 0.26, pose: poiseChisel },
+          { p: 0.44, pose: strikeChisel },
+          { p: 0.58, pose: poiseChisel },
+          { p: 0.74, pose: strikeChisel },
+          { p: 0.94, pose: admireMedallion, hold: true },
+          { p: 1.0, pose: admireMedallion },
+        ],
+        p,
+      );
+      rig = addIdleLife(blendLocomotion(base, loco), tSec, 0.86);
+      break;
+    }
+    case "sight_celestial_brass_astrolabe": {
+      const loco = sampleLocomotion(
+        [
+          { p: 0.0, x: cx - 58 },
+          { p: 0.28, x: cx - 22 },
+          { p: 1.0, x: cx - 22 },
+        ],
+        p,
+        shotDurSec,
+        effScale,
+        1,
+      );
+      ax = loco.x;
+      speed01 = loco.speed01;
+      activeLoco = loco;
+      const liftAstro: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 2,
+        torsoLean: -0.06,
+        headTilt: -0.22,
+        lShoulder: 0.74,
+        lElbow: 0.64,
+        rShoulder: 1.24,
+        rElbow: 0.42,
+      };
+      const scanZenith: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 1,
+        torsoLean: -0.10,
+        headTilt: -0.28,
+        lShoulder: 0.82,
+        lElbow: 0.58,
+        rShoulder: 1.38,
+        rElbow: 0.34,
+      };
+      const calmReflect: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 2,
+        torsoLean: 0.02,
+        headTilt: -0.08,
+        lShoulder: 0.24,
+        lElbow: 0.48,
+        rShoulder: 0.42,
+        rElbow: 0.52,
+      };
+      const base = sampleOverlapPose(
+        [
+          { p: 0.0, pose: POSE_STAND_IDLE },
+          { p: 0.24, pose: POSE_STAND_IDLE },
+          { p: 0.48, pose: liftAstro },
+          { p: 0.70, pose: scanZenith },
+          { p: 0.92, pose: calmReflect, hold: true },
+          { p: 1.0, pose: calmReflect },
+        ],
+        p,
+      );
+      rig = addIdleLife(blendLocomotion(base, loco), tSec, 0.86);
+      break;
+    }
+
+    case "inlay_turquoise_zellige_star": {
+      const loco = sampleLocomotion(
+        [
+          { p: 0.0, x: cx - 60 },
+          { p: 0.28, x: cx - 24 },
+          { p: 1.0, x: cx - 24 },
+        ],
+        p,
+        shotDurSec,
+        effScale,
+        1,
+      );
+      ax = loco.x;
+      speed01 = loco.speed01;
+      activeLoco = loco;
+      const crouchDado: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 28,
+        torsoLean: 0.26,
+        headTilt: 0.26,
+        lHip: 0.28,
+        lKnee: 0.58,
+        rHip: 0.36,
+        rKnee: 0.64,
+        lShoulder: 0.50,
+        lElbow: 0.56,
+        rShoulder: 0.78,
+        rElbow: 0.42,
+      };
+      const pressTile: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 30,
+        torsoLean: 0.28,
+        headTilt: 0.24,
+        lHip: 0.30,
+        lKnee: 0.62,
+        rHip: 0.38,
+        rKnee: 0.68,
+        lShoulder: 0.56,
+        lElbow: 0.50,
+        rShoulder: 0.92,
+        rElbow: 0.36,
+      };
+      const riseAdmire: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 3,
+        torsoLean: 0.03,
+        headTilt: 0.02,
+        lShoulder: 0.18,
+        lElbow: 0.44,
+        rShoulder: 0.34,
+        rElbow: 0.48,
+      };
+      const base = sampleOverlapPose(
+        [
+          { p: 0.0, pose: POSE_STAND_IDLE },
+          { p: 0.26, pose: POSE_STAND_IDLE },
+          { p: 0.50, pose: crouchDado },
+          { p: 0.70, pose: pressTile },
+          { p: 0.92, pose: riseAdmire, hold: true },
+          { p: 1.0, pose: riseAdmire },
+        ],
+        p,
+      );
+      rig = addIdleLife(blendLocomotion(base, loco), tSec, 0.86);
+      break;
+    }
+
+
     case "polish_courtyard_brass_astrolabe": {
       const loco = sampleLocomotion(
         [
@@ -8936,6 +9629,261 @@ export function renderSabrSafiChoreography(params: {
       ctx.fillStyle = hg;
       ctx.beginPath();
       ctx.arc(bx, by - 10, 74 + barakah01 * 58, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (choreography === "share_warm_charity_bread" && instances.length >= 2) {
+    const giver = instances[0];
+    const receiver = instances[1];
+    const handoff01 = smoothstep(clamp01((p - 0.40) / 0.26));
+    const barakah01 = smoothstep(clamp01((p - 0.58) / 0.34));
+    const bx = lerp(giver.sk.rHand.x + 12, receiver.sk.rHand.x - 10, handoff01);
+    const by = lerp(giver.sk.rHand.y + 2, receiver.sk.rHand.y + 2, handoff01) - Math.sin(handoff01 * Math.PI) * 14;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const pool = ctx.createRadialGradient(bx, groundY + 4, 14, bx, groundY + 4, 210 + barakah01 * 68);
+    pool.addColorStop(0, `rgba(255, 244, 200, ${(0.30 + barakah01 * 0.18).toFixed(3)})`);
+    pool.addColorStop(0.55, "rgba(245, 192, 82, 0.14)");
+    pool.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = pool;
+    ctx.beginPath();
+    ctx.ellipse(bx, groundY + 4, 210 + barakah01 * 68, 40, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const drawPair = (isRef: boolean, c: any = ctx) => {
+      for (let i = 0; i < instances.length; i++) {
+        const actorInst = instances[i];
+        drawSabrMinimalistFigure(c, {
+          sk: actorInst.sk,
+          rig: actorInst.rig,
+          groundY,
+          scale: actorInst.effScale,
+          facing: actorInst.facing,
+          foreshortenX: actorInst.foreshortenX,
+          variant: skin === "sabr_ivory_glow" ? "sabr_ivory_glow" : "sabr_rim_lit",
+          rimColor,
+          wearRobe: actorInst.wearRobe,
+          lightDirX: i === 0 ? 1 : -1,
+          isReflection: isRef,
+        });
+      }
+    };
+    drawSabrFloorReflection(ctx, groundY, (rCtx) => drawPair(true, rCtx || ctx), 0.25);
+    drawPair(false, ctx);
+
+    // Woven sadaqah basket with warm barley loaves & rising golden wisps
+    ctx.save();
+    ctx.fillStyle = "#C68E45";
+    ctx.strokeStyle = "#FEF3C7";
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.moveTo(bx - 24, by + 6);
+    ctx.lineTo(bx - 18, by - 8);
+    ctx.lineTo(bx + 18, by - 8);
+    ctx.lineTo(bx + 24, by + 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#E5AE5E";
+    for (const [dx, dy] of [
+      [-8, -10],
+      [8, -10],
+      [0, -16],
+    ] as const) {
+      ctx.beginPath();
+      ctx.ellipse(bx + dx, by + dy, 9.5, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    if (barakah01 > 0.04) {
+      ctx.globalCompositeOperation = "screen";
+      const hg = ctx.createRadialGradient(bx, by - 12, 4, bx, by - 12, 68 + barakah01 * 56);
+      hg.addColorStop(0, `rgba(255, 250, 218, ${(0.50 * barakah01).toFixed(3)})`);
+      hg.addColorStop(0.55, `rgba(245, 199, 107, ${(0.20 * barakah01).toFixed(3)})`);
+      hg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(bx, by - 12, 68 + barakah01 * 56, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (choreography === "pour_silver_rosewater_hospitality" && instances.length >= 2) {
+    const host = instances[0];
+    const guest = instances[1];
+    const pour01 = Math.sin(clamp01((p - 0.24) / 0.56) * Math.PI);
+    const bx = (host.x + guest.x) * 0.5;
+    const by = groundY - 8;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const pool = ctx.createRadialGradient(bx, groundY + 4, 14, bx, groundY + 4, 210 + pour01 * 56);
+    pool.addColorStop(0, `rgba(216, 248, 255, ${(0.26 + pour01 * 0.22).toFixed(3)})`);
+    pool.addColorStop(0.55, "rgba(245, 199, 107, 0.14)");
+    pool.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = pool;
+    ctx.beginPath();
+    ctx.ellipse(bx, groundY + 4, 210 + pour01 * 56, 40, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const drawPair = (isRef: boolean, c: any = ctx) => {
+      for (let i = 0; i < instances.length; i++) {
+        const actorInst = instances[i];
+        drawSabrMinimalistFigure(c, {
+          sk: actorInst.sk,
+          rig: actorInst.rig,
+          groundY,
+          scale: actorInst.effScale,
+          facing: actorInst.facing,
+          foreshortenX: actorInst.foreshortenX,
+          variant: skin === "sabr_ivory_glow" ? "sabr_ivory_glow" : "sabr_rim_lit",
+          rimColor,
+          wearRobe: actorInst.wearRobe,
+          lightDirX: i === 0 ? 1 : -1,
+          isReflection: isRef,
+        });
+      }
+    };
+    drawSabrFloorReflection(ctx, groundY, (rCtx) => drawPair(true, rCtx || ctx), 0.25);
+    drawPair(false, ctx);
+
+    // Silver ewer in host hand + carved hospitality basin between brothers + shimmering rosewater ribbon
+    const ex = host.sk.rHand.x + 8;
+    const ey = host.sk.rHand.y - 4;
+    ctx.save();
+    ctx.fillStyle = "#CBD5E1";
+    ctx.strokeStyle = "#F5C76B";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(bx, by, 32, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(ex, ey);
+    ctx.rotate(0.18 + pour01 * 0.56);
+    ctx.fillStyle = "#E2E8F0";
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 10, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(-4, -20, 8, 12, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    if (pour01 > 0.04) {
+      ctx.strokeStyle = `rgba(210, 248, 255, ${(pour01 * 0.88).toFixed(3)})`;
+      ctx.lineWidth = 3.4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(ex + 14, ey - 8);
+      ctx.quadraticCurveTo(bx - 4, (ey + by) * 0.48, bx, by - 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+
+  if (choreography === "share_dates_milk_hospitality" && instances.length >= 2) {
+    const host = instances[0];
+    const guest = instances[1];
+    const handoff01 = smoothstep(clamp01((p - 0.40) / 0.26));
+    const barakah01 = smoothstep(clamp01((p - 0.58) / 0.34));
+    const bx = lerp(host.sk.rHand.x + 12, guest.sk.rHand.x - 10, handoff01);
+    const by = lerp(host.sk.rHand.y + 4, guest.sk.rHand.y + 4, handoff01) - Math.sin(handoff01 * Math.PI) * 15;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const pool = ctx.createRadialGradient(bx, groundY + 4, 14, bx, groundY + 4, 228 + barakah01 * 80);
+    pool.addColorStop(0, `rgba(255, 240, 186, ${(0.34 + barakah01 * 0.18).toFixed(3)})`);
+    pool.addColorStop(0.55, "rgba(245, 178, 72, 0.14)");
+    pool.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = pool;
+    ctx.beginPath();
+    ctx.ellipse(bx, groundY + 4, 228 + barakah01 * 80, 42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const drawPair = (isRef: boolean, c: any = ctx) => {
+      for (let i = 0; i < instances.length; i++) {
+        const actorInst = instances[i];
+        drawSabrMinimalistFigure(c, {
+          sk: actorInst.sk,
+          rig: actorInst.rig,
+          groundY,
+          scale: actorInst.effScale,
+          facing: actorInst.facing,
+          foreshortenX: actorInst.foreshortenX,
+          variant: skin === "sabr_ivory_glow" ? "sabr_ivory_glow" : "sabr_rim_lit",
+          rimColor,
+          wearRobe: actorInst.wearRobe,
+          lightDirX: i === 0 ? 1 : -1,
+          isReflection: isRef,
+        });
+      }
+    };
+    drawSabrFloorReflection(ctx, groundY, (rCtx) => drawPair(true, rCtx || ctx), 0.25);
+    drawPair(false, ctx);
+
+    // Hammered silver hospitality tray with warm milk chalice, Medjool dates & rising C∞ steam
+    ctx.save();
+    ctx.fillStyle = "#CBD5E1";
+    ctx.strokeStyle = "#FEF3C7";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(bx, by + 5, 30, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#FFFDF4";
+    ctx.beginPath();
+    ctx.roundRect(bx - 18, by - 13, 13, 17, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#78350F";
+    for (let d = 0; d < 3; d++) {
+      ctx.beginPath();
+      ctx.ellipse(bx + 4 + d * 6.5, by - 1 - (d === 1 ? 3 : 0), 4.8, 3.2, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (let i = 0; i < 3; i++) {
+      const su = (((tSec * 0.74 + i * 0.333) % 1) + 1) % 1;
+      const sSin = Math.sin(su * Math.PI);
+      const sx = bx - 11 + (i - 1) * 6 + Math.sin(tSec * 2.5 + i * 1.9) * 4;
+      const sy = by - 18 - su * 46;
+      ctx.strokeStyle = `rgba(255, 252, 240, ${(sSin * sSin * 0.76).toFixed(3)})`;
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(sx, sy + 6);
+      ctx.quadraticCurveTo(sx + 4, sy, sx - 2, sy - 6);
+      ctx.stroke();
+    }
+
+    if (barakah01 > 0.04) {
+      ctx.globalCompositeOperation = "screen";
+      const hg = ctx.createRadialGradient(bx, by - 10, 4, bx, by - 10, 78 + barakah01 * 58);
+      hg.addColorStop(0, `rgba(255, 248, 214, ${(0.52 * barakah01).toFixed(3)})`);
+      hg.addColorStop(0.5, `rgba(245, 190, 82, ${(0.22 * barakah01).toFixed(3)})`);
+      hg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(bx, by - 10, 78 + barakah01 * 58, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -12989,6 +13937,272 @@ export function renderSabrSafiChoreography(params: {
     }
     ctx.restore();
   }
+
+  if (choreography === "kindle_mihrab_candelabra_lamps") {
+    const ignite01 = smoothstep(clamp01((p - 0.30) / 0.42));
+    const pulse = 0.86 + 0.14 * Math.sin(tSec * 4.4);
+    const lx = cx + 64;
+    const ly = groundY;
+    const topY = ly - 222;
+    ctx.save();
+    // Warm golden sanctuary floor pool & 3-branch crown glow
+    ctx.globalCompositeOperation = "screen";
+    const glow = ctx.createRadialGradient(lx, topY - 10, 8, lx, topY - 10, 86 + ignite01 * 56);
+    glow.addColorStop(0, `rgba(255, 244, 188, ${((0.18 + 0.42 * ignite01) * pulse).toFixed(3)})`);
+    glow.addColorStop(0.55, `rgba(245, 182, 62, ${((0.08 + 0.18 * ignite01) * pulse).toFixed(3)})`);
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(lx, topY - 10, 86 + ignite01 * 56, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = "#C58B2B";
+    ctx.strokeStyle = "#FDE68A";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.roundRect(lx - 24, ly - 14, 48, 14, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = "#E5B44B";
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(lx, ly - 14);
+    ctx.lineTo(lx, topY);
+    ctx.stroke();
+
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(lx - 32, topY + 10);
+    ctx.quadraticCurveTo(lx - 18, topY + 32, lx, topY + 26);
+    ctx.quadraticCurveTo(lx + 18, topY + 32, lx + 32, topY + 10);
+    ctx.stroke();
+
+    const cups: Array<[number, number, number]> = [
+      [lx - 32, topY + 10, 0.34],
+      [lx, topY - 2, 0.48],
+      [lx + 32, topY + 10, 0.60],
+    ];
+    for (let i = 0; i < cups.length; i++) {
+      const [bx, by, thresh] = cups[i];
+      const lit = smoothstep(clamp01((p - thresh) / 0.16));
+      ctx.fillStyle = "#D49B35";
+      ctx.beginPath();
+      ctx.ellipse(bx, by, 9, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (lit > 0.02) {
+        const fh = (18 + 4 * Math.sin(tSec * 5.0 + i * 1.4)) * lit;
+        ctx.fillStyle = "#FFF7CC";
+        ctx.strokeStyle = "#F59E0B";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(bx, by - fh - 3);
+        ctx.quadraticCurveTo(bx + 7 * lit, by - fh * 0.4, bx, by - 2);
+        ctx.quadraticCurveTo(bx - 7 * lit, by - fh * 0.4, bx, by - fh - 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  if (choreography === "pour_zamzam_brass_flask") {
+    const pour01 = smoothstep(clamp01((p - 0.30) / 0.38));
+    const bx = cx + 56;
+    const by = groundY;
+    ctx.save();
+    // Carved stone pedestal & stoneware cup
+    ctx.fillStyle = "#CFC2AA";
+    ctx.strokeStyle = "#FDE68A";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.roundRect(bx - 24, by - 64, 48, 64, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#E7DEC8";
+    ctx.beginPath();
+    ctx.moveTo(bx - 16, by - 82);
+    ctx.lineTo(bx - 12, by - 64);
+    ctx.lineTo(bx + 12, by - 64);
+    ctx.lineTo(bx + 16, by - 82);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Etched brass flask tilted near actor's front hand
+    const fx = bx - 30;
+    const fy = by - 134;
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.rotate(0.45 + pour01 * 0.42);
+    ctx.fillStyle = "#D49B35";
+    ctx.strokeStyle = "#FFF7D6";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 15, 19, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    if (pour01 > 0.03) {
+      ctx.strokeStyle = `rgba(186, 248, 255, ${(0.84 * pour01).toFixed(3)})`;
+      ctx.lineWidth = 3.8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(fx + 14, fy - 4);
+      ctx.quadraticCurveTo(bx - 4, fy + 16, bx, by - 78);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 3; i++) {
+      const u = (((tSec * 0.94 + i * 0.333) % 1) + 1) % 1;
+      const sU = Math.sin(u * Math.PI);
+      ctx.strokeStyle = `rgba(216, 252, 255, ${(sU * sU * (0.30 + 0.56 * pour01)).toFixed(3)})`;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.ellipse(bx, by - 80, 6 + u * 22, 2 + u * 4.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  if (choreography === "carve_marble_rosette_medallion") {
+    const work01 = smoothstep(clamp01((p - 0.24) / 0.54));
+    const sx = cx + 58;
+    const sy = groundY;
+    ctx.save();
+    // Cedar easel stand + carved white marble medallion
+    ctx.strokeStyle = "#8C5A34";
+    ctx.lineWidth = 6.0;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(sx - 28, sy);
+    ctx.lineTo(sx, sy - 160);
+    ctx.lineTo(sx + 28, sy);
+    ctx.stroke();
+
+    ctx.fillStyle = "#F5F0E6";
+    ctx.strokeStyle = "#F5C76B";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(sx, sy - 118, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = "#B48332";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + work01 * 0.22;
+      const r = i % 2 === 0 ? 25 : 12;
+      const px = sx + Math.cos(a) * r;
+      const py = sy - 118 + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.stroke();
+
+    for (let i = 0; i < 5; i++) {
+      const du = (((tSec * 0.80 + i * 0.20) % 1) + 1) % 1;
+      const dSin = Math.sin(du * Math.PI);
+      ctx.fillStyle = `rgba(255, 246, 200, ${(dSin * dSin * (0.34 + 0.56 * work01)).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(sx - 8 + Math.sin(tSec * 2.2 + i * 1.6) * 18, sy - 122 - du * 56, 2.0 + dSin * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  if (choreography === "sight_celestial_brass_astrolabe") {
+    const sight01 = smoothstep(clamp01((p - 0.24) / 0.54));
+    const ax = cx + 38;
+    const ay = groundY - 186 - sight01 * 28;
+    ctx.save();
+    const g = ctx.createRadialGradient(ax, ay, 4, ax, ay, 42 + sight01 * 56);
+    g.addColorStop(0, `rgba(255, 250, 214, ${(0.28 + sight01 * 0.48).toFixed(3)})`);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(ax, ay, 42 + sight01 * 56, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#F5C76B";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(ax, ay, 20, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "#FFF8DC";
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.arc(ax, ay, 11, 0, Math.PI * 2);
+    ctx.stroke();
+    const rot = -0.32 + sight01 * 0.44 + Math.sin(tSec * 1.6) * 0.06;
+    ctx.beginPath();
+    ctx.moveTo(ax - Math.cos(rot) * 22, ay - Math.sin(rot) * 22);
+    ctx.lineTo(ax + Math.cos(rot) * 22, ay + Math.sin(rot) * 22);
+    ctx.stroke();
+
+    if (sight01 > 0.04) {
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(255, 244, 192, ${(sight01 * 0.68).toFixed(3)})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(ax, ay, 56 + sight01 * 28, -Math.PI * 0.72, -Math.PI * 0.16);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  if (choreography === "inlay_turquoise_zellige_star") {
+    const seat01 = smoothstep(clamp01((p - 0.28) / 0.50));
+    const px = cx + 56;
+    const py = groundY;
+    ctx.save();
+    ctx.fillStyle = "#D8D0BE";
+    ctx.strokeStyle = "#F5C76B";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.roundRect(px - 26, py - 118, 52, 118, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    const sx = lerp(cx + 18, px, seat01);
+    const sy = lerp(py - 84, py - 72, seat01);
+    if (seat01 > 0.04) {
+      ctx.globalCompositeOperation = "screen";
+      const g = ctx.createRadialGradient(sx, sy, 4, sx, sy, 36 + seat01 * 48);
+      g.addColorStop(0, `rgba(148, 246, 250, ${(0.34 * seat01).toFixed(3)})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 36 + seat01 * 48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalCompositeOperation = "source-over";
+    }
+
+    ctx.translate(sx, sy);
+    ctx.rotate(Math.sin(tSec * 1.4) * 0.04);
+    ctx.fillStyle = "#14919B";
+    ctx.strokeStyle = "#F5C76B";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.rect(-12, -12, 24, 24);
+    ctx.fill();
+    ctx.stroke();
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = "#1D4ED8";
+    ctx.beginPath();
+    ctx.rect(-12, -12, 24, 24);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
 
   if (choreography === "polish_courtyard_brass_astrolabe") {
     const raise01 = smoothstep(clamp01((p - 0.24) / 0.34));

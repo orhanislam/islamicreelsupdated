@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "zellige_octagram_petal_iris" ||
+    transition === "zamzam_arch_cascade_curtain" ||
+    transition === "candelabra_tri_arch_reveal"
+  ) {
+    base = 0.733; // 44 intermediate frames @ 60fps for Pass 24 zellige octagram iris, zamzam arch cascade & candelabra tri-arch reveal
+  } else if (
     transition === "astrolabe_compass_aperture_bloom" ||
     transition === "brazier_hearth_lantern_veil" ||
     transition === "pomegranate_arch_petal_part"
@@ -207,6 +213,9 @@ export function resolveTransitionDurationSec(
   ) {
     base = 0.700; // 42 intermediate frames @ 60fps for Pass 23 qandil star aperture, ibrik water arc & muqarnas tiered arch transitions
   } else if (
+    transition === "astrolabe_celestial_ring_aperture" ||
+    transition === "damascene_muqarnas_cascade_wipe" ||
+    transition === "crescent_minaret_dawn_curtain" ||
     transition === "mihrab_muqarnas_prism_curtain" ||
     transition === "crescent_astrolabe_horizon_iris" ||
     transition === "sanctuary_qandil_gold_veil"

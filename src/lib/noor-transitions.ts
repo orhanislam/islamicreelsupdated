@@ -59,6 +59,10 @@ export type NoorTransitionKind =
   | "oasis_mirror_ripple_curtain"
   | "qandil_filigree_rosette_bloom"
   | "muqarnas_twin_dome_curtain"
+  | "zellige_lantern_prism_bloom"
+  | "mihrab_tri_arch_gold_curtain"
+  | "astrolabe_star_wheel_iris"
+  | "caravanserai_arch_ribbon_dissolve"
   | "astrolabe_compass_star_bloom"
   | "hearth_brazier_arch_curtain";
 
@@ -73,10 +77,17 @@ export function resolveNoorTransitionDurationSec(
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (kind === "astrolabe_compass_star_bloom" || kind === "hearth_brazier_arch_curtain") {
-    base = 0.833; // 50 intermediate frames @ 60fps for Pass 24 astrolabe compass star bloom & hearth brazier arch curtain
+    base = 0.833; // 50 intermediate frames @ 60fps for astrolabe compass star bloom & hearth brazier arch curtain
+  } else if (kind === "zellige_lantern_prism_bloom" || kind === "mihrab_tri_arch_gold_curtain") {
+    base = 0.833; // 50 intermediate frames @ 60fps for Pass 24 zellige lantern prism bloom & mihrab tri-arch gold curtain
   } else if (kind === "qandil_filigree_rosette_bloom" || kind === "muqarnas_twin_dome_curtain") {
     base = 0.800; // 48 intermediate frames @ 60fps for Pass 23 qandil filigree rosette bloom & muqarnas twin dome curtain
-  } else if (kind === "starlight_muqarnas_halo_bloom" || kind === "oasis_mirror_ripple_curtain") {
+  } else if (
+    kind === "astrolabe_star_wheel_iris" ||
+    kind === "caravanserai_arch_ribbon_dissolve" ||
+    kind === "starlight_muqarnas_halo_bloom" ||
+    kind === "oasis_mirror_ripple_curtain"
+  ) {
     base = 0.767; // 46 intermediate frames @ 60fps for Pass 22 starlight muqarnas halo bloom & oasis mirror ripple curtain
   } else if (kind === "candelabra_amber_veil_bloom" || kind === "aqueduct_prism_ribbon_dissolve") {
     base = 0.733; // 44 intermediate frames @ 60fps for Pass 18/21 candelabra amber veil & aqueduct prism ribbon dissolves
@@ -222,6 +233,8 @@ export function pickTransitionKind(
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
       "astrolabe_compass_star_bloom",
+      "zellige_lantern_prism_bloom",
+      "astrolabe_star_wheel_iris",
       "qandil_filigree_rosette_bloom",
       "starlight_muqarnas_halo_bloom",
       "arabesque_star_iris_bloom",
@@ -240,6 +253,8 @@ export function pickTransitionKind(
   ) {
     const dawnCycle: readonly NoorTransitionKind[] = [
       "hearth_brazier_arch_curtain",
+      "mihrab_tri_arch_gold_curtain",
+      "caravanserai_arch_ribbon_dissolve",
       "muqarnas_twin_dome_curtain",
       "oasis_mirror_ripple_curtain",
       "aqueduct_prism_ribbon_dissolve",
@@ -2596,6 +2611,221 @@ export function renderShotTransition(params: {
       ctx.stroke();
       ctx.restore();
     }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "zellige_lantern_prism_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.62, H * 0.62);
+    const r = ease * maxR;
+    const rot = ease * Math.PI * 0.25;
+    const pulse = Math.sin(u * Math.PI);
+    const traceOctagonPrism = (rad: number, angleOff: number) => {
+      ctx.beginPath();
+      const sides = 8;
+      for (let i = 0; i < sides; i++) {
+        const a = (i / sides) * Math.PI * 2 + angleOff;
+        const px = cx + Math.cos(a) * rad;
+        const py = cy + Math.sin(a) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 2) {
+      ctx.save();
+      traceOctagonPrism(r, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && r > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F6C863", pulse * 0.46);
+      ctx.lineWidth = 18;
+      traceOctagonPrism(r, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FFF7D6", pulse * 0.64);
+      ctx.lineWidth = 5.5;
+      traceOctagonPrism(r * 0.95, -rot * 0.75 + Math.PI / 8);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "mihrab_tri_arch_gold_curtain") {
+    const centers = [W * 0.18, W * 0.5, W * 0.82];
+    const pulse = Math.sin(u * Math.PI);
+    const halfWs = centers.map((_, i) => {
+      const lag = i === 1 ? 0 : 0.10;
+      const localE = smootherstep01(clamp01((ease * 1.15 - lag) / 0.92));
+      return W * 0.24 * localE;
+    });
+    if (halfWs.some((hw) => hw > 1.5)) {
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < centers.length; i++) {
+        const hw = halfWs[i];
+        if (hw > 0.5) {
+          ctx.rect(centers[i] - hw, 0, hw * 2, H);
+        }
+      }
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfWs[1] > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.46);
+      ctx.lineWidth = 16;
+      ctx.beginPath();
+      for (let i = 0; i < centers.length; i++) {
+        const hw = halfWs[i];
+        if (hw > 1) {
+          ctx.moveTo(centers[i] - hw, 0);
+          ctx.lineTo(centers[i] - hw, H);
+          ctx.moveTo(centers[i] + hw, 0);
+          ctx.lineTo(centers[i] + hw, H);
+        }
+      }
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FFF8DC", pulse * 0.62);
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "astrolabe_star_wheel_iris") {
+    const pulse = smoothBell(u);
+    const openEase = smootherstep01(u);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.58, H * 0.60) * 1.38;
+    const outerR = openEase * maxR;
+    const innerR = outerR * 0.80;
+    const rot = openEase * Math.PI * 0.35;
+    const traceStarWheel = (rOut: number, rIn: number) => {
+      ctx.beginPath();
+      const verts = 24;
+      for (let i = 0; i < verts; i++) {
+        const ang = rot + (i * Math.PI * 2) / verts - Math.PI / 2;
+        const rad = i % 2 === 0 ? rOut : rIn;
+        const px = cx + Math.cos(ang) * rad;
+        const py = cy + Math.sin(ang) * rad * 1.08;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+
+    if (outerR > 1) {
+      ctx.save();
+      traceStarWheel(outerR, innerR);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const ringR = Math.max(36, outerR);
+      const rg = ctx.createRadialGradient(cx, cy, Math.max(0, ringR - 110), cx, cy, ringR + 110);
+      rg.addColorStop(0, "rgba(0,0,0,0)");
+      rg.addColorStop(0.5, hexAlpha("#FFF4CC", pulse * 0.46));
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "caravanserai_arch_ribbon_dissolve") {
+    const pulse = smoothBell(u);
+    const waveEase = smootherstep01(u);
+    const slant = W * 0.34;
+    const frontX = -slant - 12 + waveEase * (W + slant * 2 + 24);
+    const amp = 28 * pulse;
+
+    if (waveEase > 0.002) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (let y = 0; y <= H; y += 64) {
+        const ny = y / H;
+        const wx = frontX + (0.5 - ny) * slant + Math.cos(ny * Math.PI * 2.5 + waveEase * 2.8) * amp;
+        ctx.lineTo(wx, y);
+      }
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#FFEAB8", pulse * 0.48);
+      ctx.lineWidth = 20;
+      ctx.beginPath();
+      for (let y = 0; y <= H; y += 64) {
+        const ny = y / H;
+        const wx = frontX + (0.5 - ny) * slant + Math.cos(ny * Math.PI * 2.5 + waveEase * 2.8) * amp;
+        if (y === 0) ctx.moveTo(wx, y);
+        else ctx.lineTo(wx, y);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = hexAlpha("#C8F6FF", pulse * 0.52);
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      for (let y = 0; y <= H; y += 64) {
+        const ny = y / H;
+        const wx = frontX + (0.5 - ny) * slant + Math.cos(ny * Math.PI * 2.5 + waveEase * 2.8) * amp;
+        if (y === 0) ctx.moveTo(wx, y);
+        else ctx.lineTo(wx, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
     if (u > 0.96) {
       const fin = smootherstep01((u - 0.96) / 0.04);
       ctx.save();
