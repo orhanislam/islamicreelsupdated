@@ -349,6 +349,7 @@ async function run() {
     "symbolic_cordoba_crescent_qandil",
   ];
   assert.ok(ALL_REAL_ACTIONS.length >= 214, `Expected >= 214 total real actions, got ${ALL_REAL_ACTIONS.length}`);
+
   assert.equal(mapToSymbolicEquivalent("share_pistachio_halwa_brother"), "symbolic_cordoba_brass_sundial");
   assert.equal(mapToSymbolicEquivalent("hoist_cordoba_qandil_crane"), "symbolic_cordoba_crescent_qandil");
   for (const ra of pass45Real) {
@@ -369,6 +370,7 @@ async function run() {
   // 6. Verify inventory, 112-beat density & Remotion Pass 46 guards
   assert.ok(DAWAH_LIGHTING_MOODS.length >= 120, `Expected >= 120 Dawah moods, got ${DAWAH_LIGHTING_MOODS.length}`);
   assert.ok(ALL_CINEMA_TRANSITIONS.length >= 191, `Expected >= 191 cinema transitions, got ${ALL_CINEMA_TRANSITIONS.length}`);
+
   const longScript224s = Array.from(
     { length: 120 },
     (_, idx) => `Кордобският слънчев гномон, кедровият куфически свитък, кордобският кандил и сусамовата халва с шамфъстък носят барака номер ${idx + 1}.`,

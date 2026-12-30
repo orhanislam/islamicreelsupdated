@@ -218,6 +218,11 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "calibrate_fez_water_astrolabe",
   "hoist_qarawiyyin_bronze_fanous_winch",
   "illuminate_maghribi_mushaf_scriptorium",
+  "share_honey_halwa_clove_tea_hospitality",
+  "carve_cordoba_alabaster_sanctuary",
+  "adjust_baghdad_astrolabe_courtyard",
+  "raise_alabaster_mihrab_lantern",
+
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

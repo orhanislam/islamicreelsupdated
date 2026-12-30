@@ -1654,7 +1654,42 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
+          {/* Pass 44: Symbolic Cordoba Alabaster Archway — floor-grounded cedar easel & glowing horseshoe arch relief */}
+          {realAction === "symbolic_cordoba_alabaster_archway" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.80));
+            const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.8);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-172} r={58 + bloomP * 76} fill="#FEF3C7" opacity={(0.16 + bloomP * 0.22) * pulse} />
+                <line x1={-48} y1={0} x2={-10} y2={-236} stroke="#6B4226" strokeWidth={7} />
+                <line x1={48} y1={0} x2={10} y2={-236} stroke="#6B4226" strokeWidth={7} />
+                <rect x={-48} y={-228} width={96} height={116} rx={6} fill="#EFE5D1" stroke={rim} strokeWidth={2.8} />
+                <path d="M -28 -144 A 30 30 0 1 1 28 -144" fill="none" stroke="#B45309" strokeWidth={5} />
+                <path d="M -19 -148 A 20 20 0 1 1 19 -148" fill="none" stroke="#F5C76B" strokeWidth={3} opacity={0.55 + 0.45 * bloomP} />
+              </g>
+            );
+          })()}
+          {/* Pass 44: Symbolic Baghdad Astrolabe Meridian — stepped limestone plinth, lapis water mirror & rotating brass meridian */}
+          {realAction === "symbolic_baghdad_astrolabe_meridian" && (() => {
+            const alignP = easeInOut(clamp01(p / 0.84));
+            const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.5);
+            const rotDeg = (Math.sin(tSec * 1.35) * 24 + alignP * 64).toFixed(2);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-176} r={60 + alignP * 76} fill="#93C5FD" opacity={(0.15 + alignP * 0.22) * pulse} />
+                <rect x={-40} y={-98} width={80} height={98} rx={6} fill="#CBD5E1" stroke={rim} strokeWidth={2.6} />
+                <ellipse cx={0} cy={-98} rx={32} ry={6.5} fill="#0284C7" />
+                <circle cx={0} cy={-176} r={52} fill="none" stroke="#F5C76B" strokeWidth={4.2} />
+                <g transform={`translate(0, -176) rotate(${rotDeg})`}>
+                  <ellipse cx={0} cy={0} rx={48} ry={18} fill="none" stroke="#93C5FD" strokeWidth={3.0} transform="rotate(20)" />
+                  <line x1={-48} y1={0} x2={48} y2={0} stroke="#FEF08A" strokeWidth={2.4} />
+                </g>
+              </g>
+            );
+          })()}
           {realAction !== "symbolic_open_book_revelation" &&
+            realAction !== "symbolic_cordoba_alabaster_archway" &&
+            realAction !== "symbolic_baghdad_astrolabe_meridian" &&
             realAction !== "symbolic_thuluth_easel_sanctuary" &&
             realAction !== "symbolic_silver_sundial_meridian" &&
             realAction !== "symbolic_shamsa_lectern_illumination" &&
@@ -1789,6 +1824,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     realAction === "share_almond_sharbat_dates_brother" ||
     realAction === "share_saffron_honey_figs_brother" ||
     realAction === "share_fig_maamoul_brother" ||
+    realAction === "share_cordoba_halwa_brother" ||
     realAction === "share_saffron_dates_brother" ||
     realAction === "share_pistachio_halwa_brother" ||
     realAction === "share_honey_halwa_brother" ||
@@ -2450,6 +2486,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_almond_sharbat_dates_brother" ||
           realAction === "share_saffron_honey_figs_brother" ||
           realAction === "share_fig_maamoul_brother" ||
+          realAction === "share_cordoba_halwa_brother" ||
           realAction === "share_saffron_dates_brother" ||
           realAction === "share_pistachio_halwa_brother" ||
           realAction === "share_honey_halwa_brother" ||
@@ -2479,6 +2516,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_almond_sharbat_dates_brother" ||
             realAction === "share_saffron_honey_figs_brother" ||
             realAction === "share_fig_maamoul_brother" ||
+            realAction === "share_cordoba_halwa_brother" ||
             realAction === "share_saffron_dates_brother" ||
             realAction === "share_pistachio_halwa_brother" ||
             realAction === "share_honey_halwa_brother" ||
@@ -2501,6 +2539,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_almond_sharbat_dates_brother" ||
             realAction === "share_saffron_honey_figs_brother" ||
             realAction === "share_fig_maamoul_brother" ||
+            realAction === "share_cordoba_halwa_brother" ||
             realAction === "share_saffron_dates_brother" ||
             realAction === "share_pistachio_halwa_brother" ||
             realAction === "share_honey_halwa_brother" ||
@@ -3233,6 +3272,30 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
                 strokeWidth={2.2}
               />
               <circle cx={lx} cy={lampY - 2} r={9.5} fill="#FEF9C3" opacity={(0.36 + 0.62 * igniteU) * glowBreath} />
+            </g>
+          );
+        })()}
+
+        {/* Pass 44: Raise Alabaster Mihrab Lantern — curved brass hoist stand, braided cord & ascending carved alabaster lamp */}
+        {realAction === "raise_alabaster_mihrab_lantern_act" && (() => {
+          const hoistU = easeInOut(clamp01((p - 0.24) / 0.54));
+          const sx = curX + curFacing * 116;
+          const lx = sx - curFacing * 20;
+          const ly = lerp(groundY - 144, groundY - 224, hoistU);
+          const glowBreath = 0.84 + 0.16 * Math.sin(tSec * 2.9);
+          return (
+            <g>
+              <ellipse cx={lx} cy={groundY + 3} rx={72 + hoistU * 54} ry={14 + hoistU * 8} fill="#FEF3C7" opacity={0.14 + hoistU * 0.20 * glowBreath} />
+              <rect x={sx - 20} y={groundY - 18} width={40} height={18} fill="#94A3B8" stroke={rim} strokeWidth={2.2} />
+              <path
+                d={`M ${sx} ${groundY - 18} L ${sx} ${groundY - 278} Q ${sx} ${groundY - 296} ${lx} ${groundY - 286}`}
+                fill="none"
+                stroke="#B45309"
+                strokeWidth={4.8}
+              />
+              <line x1={lx} y1={groundY - 286} x2={lx} y2={ly - 18} stroke={rim} strokeWidth={2.2} />
+              <ellipse cx={lx} cy={ly} rx={16} ry={21} fill="#FEF3C7" stroke="#F59E0B" strokeWidth={2.4} />
+              <circle cx={lx} cy={ly} r={28 + hoistU * 24} fill="#F5C76B" opacity={(0.18 + 0.24 * hoistU) * glowBreath} />
             </g>
           );
         })()}

@@ -415,6 +415,36 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 47: Low-poly suspended Cordoba alabaster-and-bronze horseshoe sanctuary sconces with C∞ pendulum breath */}
+        {[-2.62, 2.62].map((cx3, ci) => {
+          const cSway = Math.sin(tSec * 0.98 + ci * 1.7) * 0.18;
+          const cGlow = 0.88 + 0.12 * Math.sin(tSec * 2.4 + ci * 1.5);
+          return (
+            <group key={`pass47-cordoba-alabaster-sconce-${ci}`} position={[cx3, 1.96, -6.8]} rotation={[0.12, cSway, 0]}>
+              <mesh>
+                <torusGeometry args={[0.18, 0.018, 6, 16]} />
+                <meshStandardMaterial
+                  color="#D97706"
+                  emissive="#B45309"
+                  emissiveIntensity={0.56 * cGlow}
+                  metalness={0.84}
+                  roughness={0.24}
+                />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.072, 0]} />
+                <meshStandardMaterial
+                  color="#FEF3C7"
+                  emissive="#F5C76B"
+                  emissiveIntensity={0.96 * cGlow}
+                  metalness={0.28}
+                  roughness={0.20}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* Pass 47: Symmetrical low-poly pierced-bronze Qarawiyyin octagonal sanctuary fanous lanterns with C∞ gentle sway */}
         {[-2.42, 2.42].map((qx4, qi4) => {
           const qSway = Math.sin(tSec * 1.12 + qi4 * 1.8) * 0.052;

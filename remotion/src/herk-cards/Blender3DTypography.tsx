@@ -415,6 +415,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             >
               {/* Pass 17: Sculpted golden diamond jewel ornament anchoring 3D title crown */}
               {/* Pass 42: C∞ jade-gold zenith crown micro-glint harmonizing top 3D title optical balance */}
+              {/* Pass 47: C∞ Cordoba alabaster-gold zenith crown micro-glint sharpening top 3D title legibility */}
               {/* Pass 44: C∞ Bukhara turquoise-amber zenith crown micro-glint harmonizing 3D title & active word-sync balance */}
               <div
                 style={{

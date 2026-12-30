@@ -157,7 +157,11 @@ export type ActorBeatKind =
   | "hoist_amber_qandil_act"
   | "tune_fez_astrolabe_act"
   | "hoist_qarawiyyin_fanous_act"
-  | "offer_almond_briouat_act";
+  | "offer_almond_briouat_act"
+  | "carve_cordoba_alabaster_act"
+  | "pour_clove_orange_tea_act"
+  | "adjust_baghdad_astrolabe_act";
+
 
 
 export type StageEventKind =
@@ -301,7 +305,11 @@ export type StageEventKind =
   | "damascus_qandil_lantern_bloom"
   | "fez_astrolabe_water_caustics"
   | "qarawiyyin_fanous_amber_beams"
-  | "almond_briouat_hospitality_motes";
+  | "almond_briouat_hospitality_motes"
+  | "cordoba_alabaster_golden_shafts"
+  | "clove_orange_amber_steam_ribbon"
+  | "baghdad_astrolabe_celestial_arcs";
+
 
 
 export interface WordActingBeat {
@@ -1020,6 +1028,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(нефрит.*мишкат|нефрит.*фенер|двор.*нефрит|нефрит)/iu,
     actorKind: "kindle_jade_mishkat_act",
     stageKind: "jade_mishkat_sanctuary_rays",
+    priority: 10,
+  },
+  {
+    re: /^(кордов.*алабаст|алабастр.*арк|дял.*алабаст|алабаст)/iu,
+    actorKind: "carve_cordoba_alabaster_act",
+    stageKind: "cordoba_alabaster_golden_shafts",
+    priority: 10,
+  },
+  {
+    re: /^(карамфил.*чай|портокал.*чай|самовар.*карамфил|карамфил)/iu,
+    actorKind: "pour_clove_orange_tea_act",
+    stageKind: "clove_orange_amber_steam_ribbon",
+    priority: 10,
+  },
+  {
+    re: /^(багдад.*астролаб|воден.*астролаб|багдад)/iu,
+    actorKind: "adjust_baghdad_astrolabe_act",
+    stageKind: "baghdad_astrolabe_celestial_arcs",
     priority: 10,
   },
   {

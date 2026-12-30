@@ -3270,6 +3270,10 @@ export function composeUniqueNurPazarEpisode(params: {
     "fez_zellige_octagram_iris",
     "qarawiyyin_arch_lattice_veil",
     "maghribi_gold_folio_unfurl",
+    "cordoba_alabaster_arch_iris",
+    "marquetry_cedar_star_veil",
+    "saffron_quill_folio_sweep",
+
     "dissolve",
   ];
 

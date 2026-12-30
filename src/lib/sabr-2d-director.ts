@@ -1719,6 +1719,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "tend_courtyard_date_sapling", prop: "carved_sandstone_palm_planter" },
     { action: "calibrate_qibla_armillary_sphere", prop: "turned_walnut_armillary_pedestal" },
     { action: "offer_warm_fig_sesame_tray", prop: "inlaid_brass_courtyard_hospitality_stand" },
+    { action: "carve_cordoba_alabaster_arch", prop: "cordoba_alabaster_carving_easel" },
+    { action: "pour_clove_orange_tea_samovar", prop: "inlaid_brass_clove_samovar_stand" },
+    { action: "adjust_baghdad_water_astrolabe", prop: "baghdad_limestone_water_astrolabe_plinth" },
+    { action: "bind_cordoba_gold_mushaf_spine", prop: "walnut_cordoba_bookbindery_bench" },
+    { action: "raise_alabaster_mihrab_lamp", prop: "alabaster_mihrab_hoist_stand" },
+    { action: "offer_warm_cordoba_honey_halwa", prop: "inlaid_walnut_halwa_tabouret" },
     { action: "align_brass_qibla_armillary", prop: "marble_qibla_armillary_pedestal" },
     { action: "steep_damascus_mint_samovar_kettle", prop: "copper_mint_samovar_hearth" },
     { action: "carve_iznik_octagram_tile", prop: "cedar_iznik_tile_workbench" },
@@ -3409,6 +3415,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "calibrate_qibla_armillary_sphere", prop: "turned_walnut_armillary_pedestal" };
   } else if (/(смокин.*сусам|глазир.*смокин|месингов.*поднос.*смокин|fig.*sesame.*tray|glazed.*figs)/iu.test(low)) {
     semanticCandidate = { action: "offer_warm_fig_sesame_tray", prop: "inlaid_brass_courtyard_hospitality_stand" };
+  } else if (/(кордов.*алабаст|алабастр.*арк|дял.*алабаст|cordoba.*alabaster|alabaster.*arch)/iu.test(low)) {
+    semanticCandidate = { action: "carve_cordoba_alabaster_arch", prop: "cordoba_alabaster_carving_easel" };
+  } else if (/(карамфил.*чай|портокал.*чай|самовар.*карамфил|clove.*orange.*tea|clove.*samovar)/iu.test(low)) {
+    semanticCandidate = { action: "pour_clove_orange_tea_samovar", prop: "inlaid_brass_clove_samovar_stand" };
+  } else if (/(багдад.*астролаб|воден.*астролаб|астролаб.*пиедестал|baghdad.*astrolabe|water.*astrolabe)/iu.test(low)) {
+    semanticCandidate = { action: "adjust_baghdad_water_astrolabe", prop: "baghdad_limestone_water_astrolabe_plinth" };
+  } else if (/(подвърз.*мусхаф|кожен.*кориц.*мусхаф|злат.*гръб.*мусхаф|bind.*mushaf|cordoba.*mushaf.*spine)/iu.test(low)) {
+    semanticCandidate = { action: "bind_cordoba_gold_mushaf_spine", prop: "walnut_cordoba_bookbindery_bench" };
+  } else if (/(алабастр.*фенер|михраб.*алабастр|издиг.*алабастр|alabaster.*mihrab|alabaster.*lamp)/iu.test(low)) {
+    semanticCandidate = { action: "raise_alabaster_mihrab_lamp", prop: "alabaster_mihrab_hoist_stand" };
+  } else if (/(кордов.*халв|табурет.*халв|cordoba.*honey.*halwa|walnut.*halwa.*tabouret)/iu.test(low)) {
+    semanticCandidate = { action: "offer_warm_cordoba_honey_halwa", prop: "inlaid_walnut_halwa_tabouret" };
   } else if (/(кибл.*армиляр|азимут.*кибл|настройва.*кибл.*сфер|qibla.*armillary)/iu.test(low)) {
     semanticCandidate = { action: "align_brass_qibla_armillary", prop: "marble_qibla_armillary_pedestal" };
   } else if (/(дамаск.*ментов.*самовар|меден.*самовар.*мент|запарва.*мент.*самовар|mint.*samovar)/iu.test(low)) {
@@ -4714,6 +4732,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "tend_courtyard_date_sapling",
   "calibrate_qibla_armillary_sphere",
   "offer_warm_fig_sesame_tray",
+  "carve_cordoba_alabaster_arch",
+  "pour_clove_orange_tea_samovar",
+  "adjust_baghdad_water_astrolabe",
+  "bind_cordoba_gold_mushaf_spine",
+  "raise_alabaster_mihrab_lamp",
+  "offer_warm_cordoba_honey_halwa",
   "align_brass_qibla_armillary",
   "steep_damascus_mint_samovar_kettle",
   "carve_iznik_octagram_tile",
@@ -5426,6 +5450,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "lapis_muqarnas_vault_iris",
     "samarkand_calligraphy_scroll_unfurl",
     "qayrawan_lantern_arch_curtain",
+    "cordoba_alabaster_arch_iris",
+    "marquetry_cedar_star_veil",
+    "saffron_quill_folio_sweep",
     "qibla_armillary_azimuth_iris",
     "emerald_fanous_sanctuary_veil",
     "iznik_octagram_tile_parting",
