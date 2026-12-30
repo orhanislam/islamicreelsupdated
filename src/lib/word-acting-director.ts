@@ -133,7 +133,10 @@ export type ActorBeatKind =
   | "fill_copper_ibriq_act"
   | "pour_hibiscus_carafe_act"
   | "turn_sand_clepsydra_act"
-  | "kindle_turquoise_fanous_act";
+  | "kindle_turquoise_fanous_act"
+  | "pour_rosewater_flagon_act"
+  | "calibrate_brass_orrery_act"
+  | "kindle_sapphire_qandil_act";
 
 
 export type StageEventKind =
@@ -253,7 +256,10 @@ export type StageEventKind =
   | "wudu_fountain_crystal_droplets"
   | "hibiscus_ruby_steam_veils"
   | "clepsydra_golden_sand_stream"
-  | "turquoise_fanous_starlight_rays";
+  | "turquoise_fanous_starlight_rays"
+  | "rosewater_petal_mist_veils"
+  | "orrery_celestial_meridian_arcs"
+  | "sapphire_qandil_cobalt_rays";
 
 
 export interface WordActingBeat {
@@ -936,6 +942,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(тюркоаз.*фанус|мозаеч.*фанус|тюркоазен.*фенер)/iu,
     actorKind: "kindle_turquoise_fanous_act",
     stageKind: "turquoise_fanous_starlight_rays",
+    priority: 10,
+  },
+  {
+    re: /^(розов.*вода.*флакон|кристал.*флакон.*роз|налива.*розов.*вод)/iu,
+    actorKind: "pour_rosewater_flagon_act",
+    stageKind: "rosewater_petal_mist_veils",
+    priority: 10,
+  },
+  {
+    re: /^(меридиан.*сфер|месингов.*орер|армиляр.*сфер|небесн.*сфер)/iu,
+    actorKind: "calibrate_brass_orrery_act",
+    stageKind: "orrery_celestial_meridian_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(сапфир.*кандил|кобалт.*михраб|сапфир.*фенер)/iu,
+    actorKind: "kindle_sapphire_qandil_act",
+    stageKind: "sapphire_qandil_cobalt_rays",
     priority: 10,
   },
   {

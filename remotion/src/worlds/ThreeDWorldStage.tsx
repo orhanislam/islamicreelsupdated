@@ -279,6 +279,35 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
+        {/* Pass 40: Low-poly suspended brass-and-sapphire sanctuary meridian rings with C∞ orbital breath */}
+        {[-2.08, 2.08].map((mx, mi) => {
+          const orbYaw = Math.sin(tSec * 0.95 + mi * 1.7) * 0.28;
+          const mGlow = 0.86 + 0.14 * Math.sin(tSec * 2.4 + mi * 1.5);
+          return (
+            <group key={`pass40-meridian-ring-${mi}`} position={[mx, 2.15, -5.5]} rotation={[0.18, orbYaw, 0]}>
+              <mesh>
+                <torusGeometry args={[0.24, 0.022, 6, 16]} />
+                <meshStandardMaterial
+                  color="#F5C76B"
+                  emissive="#D97706"
+                  emissiveIntensity={0.62 * mGlow}
+                  metalness={0.86}
+                  roughness={0.22}
+                />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.085, 0]} />
+                <meshStandardMaterial
+                  color="#93C5FD"
+                  emissive="#3B82F6"
+                  emissiveIntensity={0.96 * mGlow}
+                  metalness={0.38}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
 
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (

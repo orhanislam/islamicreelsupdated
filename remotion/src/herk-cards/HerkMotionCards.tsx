@@ -941,6 +941,22 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                   }}
                 />
               </div>
+              {/* Pass 40: C∞ sapphire-gold sanctuary micro-filigree lower reflection hairline framing kinetic_stat */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  bottom: 6,
+                  left: "50%",
+                  width: 112,
+                  height: 2,
+                  borderRadius: 999,
+                  background: `linear-gradient(90deg, transparent 0%, rgba(147, 197, 253, 0.68) 32%, ${palette.accent} 50%, rgba(147, 197, 253, 0.68) 68%, transparent 100%)`,
+                  transform: `translateX(-50%) scaleX(${(0.72 + 0.28 * statSheenEnv).toFixed(3)})`,
+                  opacity: (0.44 + 0.28 * statSheenEnv).toFixed(3),
+                  pointerEvents: "none",
+                }}
+              />
             </div>
           );
         })()}

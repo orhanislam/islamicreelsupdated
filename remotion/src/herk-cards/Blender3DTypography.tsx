@@ -874,47 +874,20 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             })()}
             {/* Pass 26: Subtle C∞ golden subtitle focus pedestal hairline grounding active 3D speech cue */}
             {/* Pass 34: C∞ emerald-gold focal micro-halo cadence crest crowning active 3D subtitle pedestal */}
-            <div
-              aria-hidden="true"
-              style={{
-                width: 112,
-                height: 1.5,
-                margin: "6px auto 4px",
-                borderRadius: 999,
-                background:
-                  "linear-gradient(90deg, rgba(52,211,153,0) 0%, rgba(167,243,208,0.58) 50%, rgba(52,211,153,0) 100%)",
-                opacity: (0.38 + 0.20 * Math.sin(tSec * 1.9 + 0.5)).toFixed(3),
-                transform: `scaleX(${(0.80 + 0.20 * Math.sin(tSec * 1.5)).toFixed(3)})`,
-                pointerEvents: "none",
-              }}
-            />
             {/* Pass 35: C∞ Damascus turquoise-gold cadence shimmer bar unifying active 3D Cyrillic subtitle rhythm */}
-            <div
-              aria-hidden="true"
-              style={{
-                width: 84,
-                height: 1.5,
-                margin: "0 auto 4px",
-                borderRadius: 999,
-                background:
-                  "linear-gradient(90deg, rgba(45,212,191,0) 0%, rgba(153,246,228,0.62) 50%, rgba(45,212,191,0) 100%)",
-                opacity: (0.34 + 0.22 * Math.sin(tSec * 2.1 + 1.1)).toFixed(3),
-                transform: `scaleX(${(0.76 + 0.24 * Math.sin(tSec * 1.7 + 0.4)).toFixed(3)})`,
-                pointerEvents: "none",
-              }}
-            />
             {/* Pass 36: C∞ turquoise-gold sanctuary kinetic subtitle cadence anchor */}
+            {/* Pass 40: Unified single-pass sapphire-emerald-gold subtitle cadence hairline (eliminates stacked triple-bar vertical clutter) */}
             <div
               aria-hidden="true"
               style={{
-                width: 74,
-                height: 1.5,
-                margin: "2px auto 3px",
+                width: 118,
+                height: 1.8,
+                margin: "6px auto 3px",
                 borderRadius: 999,
                 background:
-                  "linear-gradient(90deg, rgba(45,212,191,0) 0%, rgba(94,234,212,0.52) 50%, rgba(45,212,191,0) 100%)",
-                opacity: (0.34 + 0.18 * Math.sin(tSec * 2.0 + 0.9)).toFixed(3),
-                transform: `scaleX(${(0.76 + 0.24 * Math.sin(tSec * 1.6 + 0.4)).toFixed(3)})`,
+                  "linear-gradient(90deg, rgba(59,130,246,0) 0%, rgba(147,197,253,0.58) 28%, rgba(254,240,138,0.82) 50%, rgba(94,234,212,0.58) 72%, rgba(52,211,153,0) 100%)",
+                opacity: (0.42 + 0.22 * Math.sin(tSec * 1.95 + 0.6)).toFixed(3),
+                transform: `scaleX(${(0.78 + 0.22 * Math.sin(tSec * 1.55 + 0.3)).toFixed(3)})`,
                 pointerEvents: "none",
               }}
             />

@@ -186,6 +186,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "turn_sanctuary_sand_clepsydra",
   "kindle_turquoise_mosaic_fanous",
   "dust_walnut_sanctuary_rahle",
+  "share_pistachio_qatayef_hospitality",
+  "calibrate_sanctuary_brass_orrery",
+  "kindle_sapphire_mihrab_qandil",
+  "inscribe_walnut_naskh_desk",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

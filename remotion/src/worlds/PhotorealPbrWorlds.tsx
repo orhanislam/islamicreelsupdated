@@ -703,8 +703,8 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
-            {/* Pass 35: Inlaid marble-and-silver sanctuary courtyard sundial plinth with gentle meridian gnomon glint */}
-            <group position={[1.48, 0, isStudy ? -2.25 : -3.25]}>
+            {/* Pass 35: Inlaid marble-and-silver sanctuary courtyard sundial plinth with gentle meridian gnomon glint (re-spaced cleanly along front-right aisle) */}
+            <group position={[1.38, 0, isStudy ? -1.55 : -2.25]}>
               <mesh position={[0, 0.44, 0]}>
                 <cylinderGeometry args={[0.15, 0.18, 0.88, 8]} />
                 <meshStandardMaterial map={marbleTex} roughness={0.28} metalness={0.14} />
@@ -803,7 +803,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
               const mLoop = (((tSec * 0.38 + mi * 0.5) % 1) + 1) % 1;
               const mSin = Math.sin(mLoop * Math.PI);
               return (
-                <group key={`pass31-mabkhara-${mi}`} position={[mx, 0, isStudy ? -2.35 : -3.55]}>
+                <group key={`pass31-mabkhara-${mi}`} position={[mx, 0, isStudy ? -2.45 : -3.65]}>
                   <mesh position={[0, 0.32, 0]}>
                     <cylinderGeometry args={[0.11, 0.14, 0.64, 6]} />
                     <meshStandardMaterial color="#6B3A1E" roughness={0.48} metalness={0.18} />
@@ -846,7 +846,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
               />
             </mesh>
             {[-1.82, 1.82].map((sx, si) => (
-              <group key={`pass34-scriptorium-plinth-${si}`} position={[sx, 0, isStudy ? -1.45 : -2.45]}>
+              <group key={`pass34-scriptorium-plinth-${si}`} position={[sx, 0, isStudy ? -1.35 : -2.35]}>
                 <mesh position={[0, 0.36, 0]}>
                   <cylinderGeometry args={[0.09, 0.12, 0.72, 6]} />
                   <meshStandardMaterial color="#5C3A21" roughness={0.44} metalness={0.16} />
@@ -864,8 +864,8 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
               </group>
             ))}
             {/* Pass 37: PBR carved cedar & brass sanctuary floor sconces with emerald-gold lantern cores */}
-            {[-1.28, 1.28].map((cxS, ci) => (
-              <group key={`pass37-cedar-sconce-${ci}`} position={[cxS, 0, isStudy ? -2.05 : -3.15]}>
+            {[-1.24, 1.24].map((cxS, ci) => (
+              <group key={`pass37-cedar-sconce-${ci}`} position={[cxS, 0, isStudy ? -2.05 : -3.05]}>
                 <mesh position={[0, 0.28, 0]}>
                   <cylinderGeometry args={[0.075, 0.105, 0.56, 6]} />
                   <meshStandardMaterial color="#6B3A1E" roughness={0.46} metalness={0.14} />
@@ -879,6 +879,28 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     metalness={0.45}
                     roughness={0.18}
                   />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 40: Symmetrical PBR fluted limestone & sapphire-glass mihrab qandil pedestals anchoring rear sanctuary depth */}
+            {[-1.66, 1.66].map((qx, qi) => (
+              <group key={`pass40-sapphire-qandil-pedestal-${qi}`} position={[qx, 0, isStudy ? -2.95 : -4.35]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.085, 0.115, 0.56, 8]} />
+                  <meshStandardMaterial map={marbleTex} roughness={0.34} metalness={0.12} />
+                </mesh>
+                <mesh position={[0, 0.68, 0]}>
+                  <cylinderGeometry args={[0.095, 0.075, 0.28, 8]} />
+                  <meshStandardMaterial
+                    color="#93C5FD"
+                    emissive="#3B82F6"
+                    emissiveIntensity={(0.90 + 0.22 * Math.sin(tSec * 2.35 + qi * 1.5)) * warmFlicker}
+                    roughness={0.18}
+                  />
+                </mesh>
+                <mesh position={[0, 0.88, 0]}>
+                  <coneGeometry args={[0.11, 0.14, 8]} />
+                  <meshStandardMaterial color="#D9A441" metalness={0.86} roughness={0.22} />
                 </mesh>
               </group>
             ))}

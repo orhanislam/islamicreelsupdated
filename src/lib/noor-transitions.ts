@@ -90,10 +90,12 @@ export type NoorTransitionKind =
   | "turquoise_fanous_star_prism"
   | "clepsydra_sand_gold_iris"
   | "emerald_qandil_halo_bloom"
-  | "cedar_mihrab_arch_curtain";
+  | "cedar_mihrab_arch_curtain"
+  | "sapphire_qandil_star_prism"
+  | "orrery_meridian_gold_iris";
 
 /**
- * Resolves silky 28-58 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-62 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -103,6 +105,11 @@ export function resolveNoorTransitionDurationSec(
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (
+    kind === "sapphire_qandil_star_prism" ||
+    kind === "orrery_meridian_gold_iris"
+  ) {
+    base = 1.033; // 62 intermediate frames @ 60fps for Pass 40 sapphire qandil star prism & orrery meridian gold iris
+  } else if (
     kind === "turquoise_fanous_star_prism" ||
     kind === "clepsydra_sand_gold_iris" ||
     kind === "damascus_turquoise_rosette_bloom" ||
@@ -298,6 +305,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "sabr_moonlight_prayer_dua"
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
+      "sapphire_qandil_star_prism",
       "turquoise_fanous_star_prism",
       "emerald_qandil_halo_bloom",
       "damascus_turquoise_rosette_bloom",
@@ -333,6 +341,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_serene_lake_reflection"
   ) {
     const dawnCycle: readonly NoorTransitionKind[] = [
+      "orrery_meridian_gold_iris",
       "clepsydra_sand_gold_iris",
       "samovar_amber_arch_curtain",
       "mint_tea_amber_prism",
@@ -4249,6 +4258,107 @@ export function renderShotTransition(params: {
       ctx.lineWidth = 5.5;
       ctx.beginPath();
       ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "sapphire_qandil_star_prism") {
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const maxR = Math.hypot(W * 0.58, H * 0.60);
+    const r = ease * maxR;
+    const rot = ease * Math.PI * 0.25;
+    const pulse = Math.sin(u * Math.PI);
+    const traceSapphireStar = (rad: number, angleOff: number) => {
+      ctx.beginPath();
+      const pts = 8;
+      for (let i = 0; i < pts * 2; i++) {
+        const a = (i / (pts * 2)) * Math.PI * 2 + angleOff;
+        const rr = i % 2 === 0 ? rad : rad * 0.78;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 2) {
+      ctx.save();
+      traceSapphireStar(r, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && r > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#3B82F6", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceSapphireStar(r, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FEF08A", pulse * 0.66);
+      ctx.lineWidth = 5.5;
+      traceSapphireStar(r * 0.90, rot);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "orrery_meridian_gold_iris") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const maxR = Math.hypot(W * 0.56, H * 0.58);
+    const r = ease * maxR;
+    const rot = ease * Math.PI * 0.38;
+    const pulse = Math.sin(u * Math.PI);
+    const traceOrreryIris = (rad: number) => {
+      ctx.beginPath();
+      const segs = 40;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2 + rot;
+        const lobe = 1 + 0.08 * Math.cos(a * 4) * pulse;
+        const px = cx + Math.cos(a) * rad * lobe;
+        const py = cy + Math.sin(a) * rad * lobe;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 2) {
+      ctx.save();
+      traceOrreryIris(r);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && r > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F59E0B", pulse * 0.46);
+      ctx.lineWidth = 18;
+      traceOrreryIris(r);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#93C5FD", pulse * 0.56);
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, r * 0.86, r * 0.38, rot, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
