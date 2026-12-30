@@ -356,6 +356,27 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                   roughness={0.18}
                 />
               </mesh>
+              {/* Pass 22: Sculpted golden brass Mihrab keystone rosette emblem & inlaid threshold runner */}
+              <mesh position={[0, 2.94, 0.05]} rotation={[0, 0, Math.PI / 8 + Math.sin(tSec * 0.6) * 0.04]}>
+                <ringGeometry args={[0.12, 0.20, 8]} />
+                <meshStandardMaterial
+                  color="#FFF4CC"
+                  emissive="#F6C863"
+                  emissiveIntensity={0.62 * warmFlicker}
+                  metalness={0.86}
+                  roughness={0.2}
+                  side={THREE.DoubleSide}
+                />
+              </mesh>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, 0.56]}>
+                <planeGeometry args={[2.45, 0.14]} />
+                <meshBasicMaterial
+                  color="#FFE8A8"
+                  transparent
+                  opacity={0.18 * warmFlicker}
+                  depthWrite={false}
+                />
+              </mesh>
               {/* Pass 17: Flanking sculpted brass sanctuary floor lanterns framing the Mihrab niche */}
               {[-1.36, 1.36].map((fx, fi) => (
                 <group key={`mihrab-floor-lamp-${fi}`} position={[fx, 0, 0.24]}>

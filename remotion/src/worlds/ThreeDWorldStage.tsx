@@ -292,6 +292,31 @@ const SceneContents: React.FC<{
                   />
                 </mesh>
               ))}
+              {/* Pass 22: Low-poly celestial brass astrolabe halo ring & sanctuary threshold floor reflection disc */}
+              <mesh
+                position={[0, 4.35, -0.22]}
+                rotation={[0, 0, tSec * 0.16]}
+              >
+                <torusGeometry args={[1.42, 0.032, 8, 24]} />
+                <meshStandardMaterial
+                  color="#FFF4CC"
+                  emissive={accentColor}
+                  emissiveIntensity={0.48 + 0.12 * Math.sin(tSec * 2.1)}
+                  metalness={0.86}
+                  roughness={0.2}
+                  transparent
+                  opacity={0.78}
+                />
+              </mesh>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.022, 0.65]}>
+                <circleGeometry args={[1.82, 24]} />
+                <meshBasicMaterial
+                  color="#FFEBB8"
+                  transparent
+                  opacity={0.12 + 0.035 * Math.sin(tSec * 2.0)}
+                  depthWrite={false}
+                />
+              </mesh>
             </group>
 
             {/* Flanking 3D Colonnade Pillars receding into depth + Pass 11/Pass 12 glowing brass pillar sconces */}

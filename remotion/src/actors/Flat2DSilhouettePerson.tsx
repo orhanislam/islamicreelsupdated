@@ -601,7 +601,49 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               })()}
             </g>
           )}
-          {realAction !== "symbolic_open_book_revelation" && realAction !== "symbolic_chains_shatter" && (
+          {realAction === "symbolic_zellige_star_bloom" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.72));
+            const rotDeg = tSec * 12;
+            return (
+              <g transform={`translate(${cx}, ${groundY - 190})`}>
+                <circle cx={0} cy={0} r={96 + bloomP * 74} fill={rim} opacity={0.14 + bloomP * 0.16} />
+                <g transform={`rotate(${rotDeg.toFixed(2)}) scale(${(0.45 + 0.65 * bloomP).toFixed(3)})`}>
+                  <rect x={-56} y={-56} width={112} height={112} rx={10} fill="rgba(16, 86, 98, 0.78)" stroke={rim} strokeWidth={4} />
+                  <rect x={-56} y={-56} width={112} height={112} rx={10} transform="rotate(45)" fill="rgba(22, 62, 118, 0.78)" stroke="#FFF5D4" strokeWidth={3.5} />
+                  <circle cx={0} cy={0} r={24} fill="#FFF7D6" opacity={0.82} />
+                </g>
+              </g>
+            );
+          })()}
+          {realAction === "symbolic_silver_ewer_purification" && (() => {
+            const pourP = easeInOut(clamp01(p / 0.68));
+            const tiltDeg = 12 + pourP * 28;
+            return (
+              <g transform={`translate(${cx}, ${groundY - 18})`}>
+                <ellipse cx={0} cy={-26} rx={118 * (0.4 + 0.6 * pourP)} ry={24} fill="none" stroke="#BAE6FD" strokeWidth={3.5} opacity={0.72} />
+                <ellipse cx={0} cy={-26} rx={86} ry={16} fill="rgba(14, 165, 233, 0.42)" stroke={rim} strokeWidth={3} />
+                <g transform={`translate(-66, -152) rotate(${tiltDeg.toFixed(2)})`}>
+                  <ellipse cx={0} cy={14} rx={24} ry={34} fill="#E2E8F0" stroke={rim} strokeWidth={3} />
+                  <rect x={-8} y={-34} width={16} height={24} rx={5} fill="#F8FAFC" stroke={rim} strokeWidth={2.5} />
+                  <path d="M 14 -16 Q 48 -38 56 -12" fill="none" stroke="#F8FAFC" strokeWidth={6} strokeLinecap="round" />
+                </g>
+                {pourP > 0.08 && (
+                  <path
+                    d={`M -16 -156 Q 10 -106 4 -26`}
+                    fill="none"
+                    stroke="#E0F2FE"
+                    strokeWidth={5.5}
+                    strokeLinecap="round"
+                    opacity={pourP * 0.88}
+                  />
+                )}
+              </g>
+            );
+          })()}
+          {realAction !== "symbolic_open_book_revelation" &&
+            realAction !== "symbolic_chains_shatter" &&
+            realAction !== "symbolic_zellige_star_bloom" &&
+            realAction !== "symbolic_silver_ewer_purification" && (
             <g>
               {[0, 1, 2, 3].map((i) => {
                 const f = ((tSec * 0.55 + i / 4) % 1 + 1) % 1;
@@ -727,6 +769,31 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     curY = lerp(groundY, groundY - 165, climbP);
     const summitBlend = easeInOut(clamp01((p - 0.76) / 0.22));
     rig = blendRig(makeWalkRig(phase * 1.15, { climb: true }), RIG_VICTORY, summitBlend);
+  } else if (realAction === "calibrate_brass_astrolabe_sky") {
+    curX = cx - 28;
+    const raiseU = easeInOut(clamp01(p / 0.56));
+    const sweep = Math.sin(tSec * 1.9) * 0.06 * raiseU;
+    const astroRig: SvgPoseRig = {
+      ...RIG_IDLE,
+      torsoLean: -0.08 * raiseU,
+      headTilt: -0.30 * raiseU + sweep * 0.4,
+      lShoulder: lerp(0.18, 0.88, raiseU) + sweep * 0.5,
+      lElbow: lerp(0.35, 0.78, raiseU),
+      rShoulder: lerp(0.24, 1.38, raiseU) + sweep,
+      rElbow: lerp(0.35, 0.42, raiseU),
+      robeFlare: 0.14 + raiseU * 0.08,
+    };
+    rig = blendRig(RIG_IDLE, astroRig, raiseU);
+  } else if (realAction === "share_charity_bread_brother") {
+    showSecond = true;
+    const approach = clamp01(p / 0.44);
+    const settleBlend = easeInOut(clamp01((p - 0.35) / 0.14));
+    const handoff = easeOut(clamp01((p - 0.42) / 0.38));
+    curX = lerp(260, 428, easeInOut(approach));
+    secondX = 632;
+    const giveRig = blendRig(RIG_IDLE, RIG_GIVE, handoff);
+    rig = blendRig(makeWalkRig(phase, { carry: true }), giveRig, settleBlend);
+    secondRig = blendRig(RIG_IDLE, RIG_RECEIVE, handoff);
   } else if (realAction === "read_open_quran") {
     curX = cx - 55;
     const pageTurnRaw = Math.sin(clamp01((p - 0.50) / 0.34) * Math.PI);
@@ -1079,8 +1146,36 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           />
         )}
 
-        {/* Give Sadaqah / Pass 18 Offer Iftar Dates: luminous golden parcel or brass tray transferring smoothly from giver to receiver */}
-        {(realAction === "give_sadaqah" || realAction === "offer_iftar_dates_brother") && skSecond && (() => {
+        {/* Pass 22: Engraved brass mariner astrolabe with golden celestial sighting arcs */}
+        {realAction === "calibrate_brass_astrolabe_sky" && (() => {
+          const sightU = easeInOut(clamp01((p - 0.14) / 0.52));
+          const ax = skMain.rHand.x + curFacing * 18;
+          const ay = skMain.rHand.y - 6;
+          return (
+            <g>
+              <circle cx={ax} cy={ay} r={32 + sightU * 26} fill={rim} opacity={0.18 + sightU * 0.18} />
+              <circle cx={ax} cy={ay} r={20} fill="none" stroke={rim} strokeWidth={3.5} />
+              <circle cx={ax} cy={ay} r={11} fill="none" stroke="#FFF8D6" strokeWidth={2} />
+              <line x1={ax - 16} y1={ay + 10} x2={ax + 16} y2={ay - 10} stroke="#FFF8D6" strokeWidth={2.4} strokeLinecap="round" />
+              {sightU > 0.05 && (
+                <line
+                  x1={ax}
+                  y1={ay}
+                  x2={ax + curFacing * (120 + sightU * 95)}
+                  y2={ay - (140 + sightU * 110)}
+                  stroke={rim}
+                  strokeWidth={3.2}
+                  strokeDasharray="10 8"
+                  strokeLinecap="round"
+                  opacity={sightU * 0.72}
+                />
+              )}
+            </g>
+          );
+        })()}
+
+        {/* Give Sadaqah / Pass 18 Offer Iftar Dates / Pass 22 Share Charity Bread: luminous golden parcel or basket transferring smoothly from giver to receiver */}
+        {(realAction === "give_sadaqah" || realAction === "offer_iftar_dates_brother" || realAction === "share_charity_bread_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
           const arcLift = arcBell * arcBell;

@@ -1942,8 +1942,10 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : /(аманет|довере.*сандък|пази.*довери)/iu.test(cl.text)
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
-                  : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(резбова.*кедър|кедр.*машраби|резб.*решетк)/iu.test(cl.text)
+                    : matched.sceneId === "scene_night_masjid_tahajjud"
+                    ? /(зелидж|тюркоаз.*мозайк|плочк.*звезд)/iu.test(cl.text)
+                      ? "inlay_turquoise_zellige_star"
+                      : /(резбова.*кедър|кедр.*машраби|резб.*решетк)/iu.test(cl.text)
                       ? "carve_cedar_lattice_arch"
                       : /(налив.*маслин.*кандил|медн.*кана.*масл|масл.*светилник)/iu.test(cl.text)
                         ? "fill_sanctuary_oil_cruet"
@@ -1979,7 +1981,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(ифтар.*фурм|поднос.*фурм|гостоприем.*фурм)/iu.test(cl.text)
+                      ? /(морск.*астролаб|звезд.*астролаб|мери.*звезд)/iu.test(cl.text)
+                        ? "sight_celestial_brass_astrolabe"
+                        : /(ечемич.*хляб|кошниц.*хляб|топъл.*хляб.*садака)/iu.test(cl.text)
+                          ? "share_warm_charity_bread"
+                          : /(сребър.*ибрик|розов.*вода.*гост|налив.*розов)/iu.test(cl.text)
+                            ? "pour_silver_rosewater_hospitality"
+                            : /(ифтар.*фурм|поднос.*фурм|гостоприем.*фурм)/iu.test(cl.text)
                         ? "offer_iftar_dates_hospitality"
                         : /(кибл.*слънч.*часов|камен.*слънч.*часов|меридиан.*кибл)/iu.test(cl.text)
                           ? "align_qibla_stone_sundial"

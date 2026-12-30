@@ -79,7 +79,10 @@ export type ActorBeatKind =
   | "unfurl_kufic_scroll_act"
   | "polish_candelabra_act"
   | "offer_dates_tray_act"
-  | "align_sundial_act";
+  | "align_sundial_act"
+  | "sight_astrolabe_act"
+  | "share_bread_basket_act"
+  | "inlay_zellige_tile_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -144,7 +147,10 @@ export type StageEventKind =
   | "kufic_parchment_gold_ribbon"
   | "candelabra_amber_flares"
   | "iftar_hospitality_lantern_glow"
-  | "qibla_meridian_light_compass";
+  | "qibla_meridian_light_compass"
+  | "astrolabe_celestial_reticle_rings"
+  | "charity_hearth_warmth_wisps"
+  | "zellige_turquoise_prism_glints";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -622,6 +628,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(слънч.*часов|меридиан|кибл.*часов|ориентир.*кибл)/iu,
     actorKind: "align_sundial_act",
     stageKind: "qibla_meridian_light_compass",
+    priority: 10,
+  },
+  {
+    re: /^(астролаб|звезд.*пръстен|небес.*свод)/iu,
+    actorKind: "sight_astrolabe_act",
+    stageKind: "astrolabe_celestial_reticle_rings",
+    priority: 10,
+  },
+  {
+    re: /^(ечемич.*хляб|хляб.*садака|кошниц.*хляб|пекарн)/iu,
+    actorKind: "share_bread_basket_act",
+    stageKind: "charity_hearth_warmth_wisps",
+    priority: 10,
+  },
+  {
+    re: /^(зелидж|тюркоаз.*плочк|мозайк.*звезд)/iu,
+    actorKind: "inlay_zellige_tile_act",
+    stageKind: "zellige_turquoise_prism_glints",
     priority: 10,
   },
   {

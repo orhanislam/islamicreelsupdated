@@ -529,20 +529,51 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                   depths={EXTRUDE_DEPTHS_SUB}
                   sheenPhase={(tSec * 0.45) % 1.4}
                 />
-                {/* Pass 11: Synchronized golden calligraphic flourish bar beneath Arabic Quran intro */}
+                {/* Pass 11 / Pass 22: Synchronized golden calligraphic flourish bar with flanking diamond ornaments beneath Arabic Quran intro */}
                 <div
                   aria-hidden="true"
                   style={{
-                    width: `${interpolate(qEnter, [0, 1], [0, 260], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px`,
-                    height: 3.5,
-                    borderRadius: 999,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 10,
                     margin: "12px auto 0",
-                    background:
-                      "linear-gradient(90deg, rgba(245,199,107,0) 0%, rgba(255,234,148,0.92) 28%, rgba(255,250,224,1) 50%, rgba(255,234,148,0.92) 72%, rgba(245,199,107,0) 100%)",
-                    boxShadow: `0 0 14px ${palette.accentGlow}`,
                     opacity: qAlpha * 0.92,
                   }}
-                />
+                >
+                  <span
+                    style={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: 1.5,
+                      background: "#FFFBE6",
+                      border: `1.5px solid ${palette.accent}`,
+                      boxShadow: `0 0 10px ${palette.accentGlow}`,
+                      transform: `rotate(45deg) scale(${(0.84 + 0.16 * Math.sin(tSec * 2.1)).toFixed(3)})`,
+                    }}
+                  />
+                  <div
+                    style={{
+                      width: `${interpolate(qEnter, [0, 1], [0, 240], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px`,
+                      height: 3.5,
+                      borderRadius: 999,
+                      background:
+                        "linear-gradient(90deg, rgba(245,199,107,0) 0%, rgba(255,234,148,0.92) 28%, rgba(255,250,224,1) 50%, rgba(255,234,148,0.92) 72%, rgba(245,199,107,0) 100%)",
+                      boxShadow: `0 0 14px ${palette.accentGlow}`,
+                    }}
+                  />
+                  <span
+                    style={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: 1.5,
+                      background: "#FFFBE6",
+                      border: `1.5px solid ${palette.accent}`,
+                      boxShadow: `0 0 10px ${palette.accentGlow}`,
+                      transform: `rotate(45deg) scale(${(0.84 + 0.16 * Math.sin(tSec * 2.1 + 0.9)).toFixed(3)})`,
+                    }}
+                  />
+                </div>
               </div>
             </div>
           );

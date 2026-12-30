@@ -88,7 +88,9 @@ export type DawahLightingMoodId =
   | "samarkand_amber_mashrabiya_asr"
   | "andalus_fountain_fajr_sapphire"
   | "andalusian_aqueduct_amber"
-  | "candelabra_sanctuary_gold";
+  | "candelabra_sanctuary_gold"
+  | "cordoba_zellige_twilight_teal"
+  | "damascus_rosewater_dawn_amber";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -201,6 +203,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "andalus_fountain_fajr_sapphire",
   "andalusian_aqueduct_amber",
   "candelabra_sanctuary_gold",
+  "cordoba_zellige_twilight_teal",
+  "damascus_rosewater_dawn_amber",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -1587,6 +1591,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.18,
     warmthShift: 0.52,
   },
+  cordoba_zellige_twilight_teal: {
+    id: "cordoba_zellige_twilight_teal",
+    labelBg: "Кордобски Зелидж (Тюркоаз & Ковано Злато)",
+    skyTopTint: "#0A1C2C",
+    skyBottomTint: "#1E6674",
+    accentGlow: "#FFEAA8",
+    shadowTint: "#05101A",
+    fogColor: "rgba(116, 204, 214, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: -0.22,
+    warmthShift: -0.12,
+  },
+  damascus_rosewater_dawn_amber: {
+    id: "damascus_rosewater_dawn_amber",
+    labelBg: "Дамаскинска Зора (Розов Кехлибар & Сребро)",
+    skyTopTint: "#1A1934",
+    skyBottomTint: "#D4886A",
+    accentGlow: "#FFF1D0",
+    shadowTint: "#0B0D1D",
+    fogColor: "rgba(238, 184, 152, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: 0.28,
+    warmthShift: 0.44,
+  },
   walnut_roastery_warmth: {
     id: "walnut_roastery_warmth",
     labelBg: "Орехов Бар & Топъл Кехлибар",
@@ -1826,7 +1856,10 @@ export type CinemaTransitionId =
   | "kufic_scroll_gold_unfurl_curtain"
   | "andalusian_courtyard_arch_bloom"
   | "qibla_meridian_radial_sweep"
-  | "velvet_sanctuary_drape_part";
+  | "velvet_sanctuary_drape_part"
+  | "astrolabe_celestial_ring_aperture"
+  | "damascene_muqarnas_cascade_wipe"
+  | "crescent_minaret_dawn_curtain";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -1945,6 +1978,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "andalusian_courtyard_arch_bloom",
   "qibla_meridian_radial_sweep",
   "velvet_sanctuary_drape_part",
+  "astrolabe_celestial_ring_aperture",
+  "damascene_muqarnas_cascade_wipe",
+  "crescent_minaret_dawn_curtain",
 ] as const;
 
 export interface ShotVisualDNA {

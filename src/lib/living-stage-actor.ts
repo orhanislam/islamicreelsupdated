@@ -2635,6 +2635,103 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "astrolabe_celestial_reticle_rings") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const aA = bell * bell;
+    if (aA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 480 + 300;
+      const cy = floorY - 220;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let r = 0; r < 3; r++) {
+        const u = (((tSec * 0.58 + r * 0.333) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const rad = 52 + u * 134;
+        ctx.strokeStyle = `rgba(255, 244, 192, ${(sU * sU * aA * 0.64).toFixed(3)})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, -Math.PI * 0.85 + r * 0.2, -Math.PI * 0.15 + r * 0.2);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 6; i++) {
+        const u = (((tSec * 0.72 + i * 0.167) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const ang = i * 1.05 + tSec * 0.55;
+        const px = cx + Math.cos(ang) * (48 + u * 96);
+        const py = cy + Math.sin(ang) * (36 + u * 64);
+        ctx.fillStyle = `rgba(255, 250, 218, ${(sU * sU * aA * 0.84).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 2.2 + sU * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "charity_hearth_warmth_wisps") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const wA = bell * bell;
+    if (wA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 480 + 300;
+      const cy = floorY - 125;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const hg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 195);
+      hg.addColorStop(0, `rgba(255, 244, 196, ${(0.40 * wA).toFixed(3)})`);
+      hg.addColorStop(0.55, `rgba(235, 168, 72, ${(0.18 * wA).toFixed(3)})`);
+      hg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 195, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 5; i++) {
+        const u = (((tSec * 0.70 + i * 0.2) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const wx = cx + (i - 2) * 32 + Math.sin(tSec * 1.9 + i) * 14;
+        const wy = cy + 36 - u * 188;
+        ctx.strokeStyle = `rgba(255, 248, 214, ${(sU * sU * wA * 0.68).toFixed(3)})`;
+        ctx.lineWidth = 3.0;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(wx, wy + 18);
+        ctx.quadraticCurveTo(wx + 12, wy, wx - 4, wy - 18);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "zellige_turquoise_prism_glints") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const zA = bell * bell;
+    if (zA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 480 + 300;
+      const cy = floorY - 155;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const zg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 185);
+      zg.addColorStop(0, `rgba(148, 244, 248, ${(0.38 * zA).toFixed(3)})`);
+      zg.addColorStop(0.55, `rgba(245, 199, 107, ${(0.18 * zA).toFixed(3)})`);
+      zg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = zg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 185, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 6; i++) {
+        const u = (((tSec * 0.76 + i * 0.167) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const gx = cx + Math.cos(i * 1.1 + tSec * 0.8) * (44 + u * 86);
+        const gy = cy + Math.sin(i * 1.1 + tSec * 0.8) * (32 + u * 62);
+        const sz = 4.5 + sU * 5.0;
+        ctx.save();
+        ctx.translate(gx, gy);
+        ctx.rotate(Math.PI / 4 + tSec * 0.6);
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(162, 248, 250, ${(sU * sU * zA * 0.80).toFixed(3)})`
+          : `rgba(255, 244, 188, ${(sU * sU * zA * 0.80).toFixed(3)})`;
+        ctx.fillRect(-sz * 0.5, -sz * 0.5, sz, sz);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
   }
 }
 

@@ -450,6 +450,10 @@ export function pickTanzilWorldForScene(params: {
       offer_iftar_dates_brother: "tanzil_home_doorway",
       symbolic_qibla_sundial_meridian: "tanzil_night_masjid",
       symbolic_garden_water_aqueduct: "tanzil_palm_courtyard",
+      calibrate_brass_astrolabe_sky: "tanzil_night_masjid",
+      share_charity_bread_brother: "tanzil_home_doorway",
+      symbolic_zellige_star_bloom: "tanzil_night_masjid",
+      symbolic_silver_ewer_purification: "tanzil_palm_courtyard",
     };
     matched = actionToWorld[realAction] || null;
   }

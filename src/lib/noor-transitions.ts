@@ -54,10 +54,12 @@ export type NoorTransitionKind =
   | "mashrabiya_prism_curtain_reveal"
   | "kufic_scroll_unfurl_dissolve"
   | "candelabra_amber_veil_bloom"
-  | "aqueduct_prism_ribbon_dissolve";
+  | "aqueduct_prism_ribbon_dissolve"
+  | "astrolabe_star_wheel_iris"
+  | "caravanserai_arch_ribbon_dissolve";
 
 /**
- * Resolves silky 28-42 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-46 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -66,7 +68,9 @@ export function resolveNoorTransitionDurationSec(
 ): number {
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
-  if (kind === "candelabra_amber_veil_bloom" || kind === "aqueduct_prism_ribbon_dissolve") {
+  if (kind === "astrolabe_star_wheel_iris" || kind === "caravanserai_arch_ribbon_dissolve") {
+    base = 0.767; // 46 intermediate frames @ 60fps for Pass 22 astrolabe star wheel iris & caravanserai arch ribbon dissolves
+  } else if (kind === "candelabra_amber_veil_bloom" || kind === "aqueduct_prism_ribbon_dissolve") {
     base = 0.733; // 44 intermediate frames @ 60fps for Pass 18/21 candelabra amber veil & aqueduct prism ribbon dissolves
   } else if (kind === "mashrabiya_prism_curtain_reveal" || kind === "kufic_scroll_unfurl_dissolve") {
     base = 0.74; // 44 intermediate frames @ 60fps for Pass 20 mashrabiya prism curtain & kufic scroll unfurl
@@ -209,6 +213,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "sabr_moonlight_prayer_dua"
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
+      "astrolabe_star_wheel_iris",
       "arabesque_star_iris_bloom",
       "celestial_astrolabe_bloom_iris",
       "zellige_diamond_veil_bloom",
@@ -224,6 +229,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_serene_lake_reflection"
   ) {
     const dawnCycle: readonly NoorTransitionKind[] = [
+      "caravanserai_arch_ribbon_dissolve",
       "aqueduct_prism_ribbon_dissolve",
       "clepsydra_ripple_veil_dissolve",
       "zamzam_caustic_ripple_bloom",
@@ -2353,6 +2359,120 @@ export function renderShotTransition(params: {
       for (let y = 0; y <= H; y += 64) {
         const ny = y / H;
         const wx = frontX + (0.5 - ny) * slant + Math.sin(ny * Math.PI * 3.0 + waveEase * 3.0) * amp;
+        if (y === 0) ctx.moveTo(wx, y);
+        else ctx.lineTo(wx, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "astrolabe_star_wheel_iris") {
+    const pulse = smoothBell(u);
+    const openEase = smootherstep01(u);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.58, H * 0.60) * 1.38;
+    const outerR = openEase * maxR;
+    const innerR = outerR * 0.80;
+    const rot = openEase * Math.PI * 0.35;
+    const traceStarWheel = (rOut: number, rIn: number) => {
+      ctx.beginPath();
+      const verts = 24;
+      for (let i = 0; i < verts; i++) {
+        const ang = rot + (i * Math.PI * 2) / verts - Math.PI / 2;
+        const rad = i % 2 === 0 ? rOut : rIn;
+        const px = cx + Math.cos(ang) * rad;
+        const py = cy + Math.sin(ang) * rad * 1.08;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+
+    if (outerR > 1) {
+      ctx.save();
+      traceStarWheel(outerR, innerR);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const ringR = Math.max(36, outerR);
+      const rg = ctx.createRadialGradient(cx, cy, Math.max(0, ringR - 110), cx, cy, ringR + 110);
+      rg.addColorStop(0, "rgba(0,0,0,0)");
+      rg.addColorStop(0.5, hexAlpha("#FFF4CC", pulse * 0.46));
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "caravanserai_arch_ribbon_dissolve") {
+    const pulse = smoothBell(u);
+    const waveEase = smootherstep01(u);
+    const slant = W * 0.34;
+    const frontX = -slant - 12 + waveEase * (W + slant * 2 + 24);
+    const amp = 28 * pulse;
+
+    if (waveEase > 0.002) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (let y = 0; y <= H; y += 64) {
+        const ny = y / H;
+        const wx = frontX + (0.5 - ny) * slant + Math.cos(ny * Math.PI * 2.5 + waveEase * 2.8) * amp;
+        ctx.lineTo(wx, y);
+      }
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#FFEAB8", pulse * 0.48);
+      ctx.lineWidth = 20;
+      ctx.beginPath();
+      for (let y = 0; y <= H; y += 64) {
+        const ny = y / H;
+        const wx = frontX + (0.5 - ny) * slant + Math.cos(ny * Math.PI * 2.5 + waveEase * 2.8) * amp;
+        if (y === 0) ctx.moveTo(wx, y);
+        else ctx.lineTo(wx, y);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = hexAlpha("#C8F6FF", pulse * 0.52);
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      for (let y = 0; y <= H; y += 64) {
+        const ny = y / H;
+        const wx = frontX + (0.5 - ny) * slant + Math.cos(ny * Math.PI * 2.5 + waveEase * 2.8) * amp;
         if (y === 0) ctx.moveTo(wx, y);
         else ctx.lineTo(wx, y);
       }
