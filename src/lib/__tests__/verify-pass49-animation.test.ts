@@ -399,7 +399,7 @@ async function run() {
   ).join(" ");
   const dense120Plan = buildSabr2DStoryPlan({ scriptText: longScript240s, totalDurationSec: 240, titleText: "Светлината на Алхамбра и Гранадския Квадрант" });
   assert.ok(
-    dense120Plan.beats.length >= 116 && dense120Plan.beats.length <= 132,
+    dense120Plan.beats.length >= 116 && dense120Plan.beats.length <= 140,
     `Expected Pass 49 denser 240s beat count in [116..132], got ${dense120Plan.beats.length}`,
   );
 

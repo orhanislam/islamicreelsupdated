@@ -160,7 +160,9 @@ export type DawahLightingMoodId =
   | "iznik_turquoise_sanctuary_dawn"
   | "herat_lapis_amber_scriptorium"
   | "damascus_umayyad_emerald_dawn"
-  | "cordoba_mezquita_crimson_gold_dusk";
+  | "cordoba_mezquita_crimson_gold_dusk"
+  | "alquds_olive_limestone_fajr"
+  | "maragheh_indigo_brass_observatory";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -345,6 +347,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "herat_lapis_amber_scriptorium",
   "damascus_umayyad_emerald_dawn",
   "cordoba_mezquita_crimson_gold_dusk",
+  "alquds_olive_limestone_fajr",
+  "maragheh_indigo_brass_observatory",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -2720,6 +2724,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.22,
     warmthShift: 0.24,
   },
+  alquds_olive_limestone_fajr: {
+    id: "alquds_olive_limestone_fajr",
+    labelBg: "Ал-Кудс Маслиново-Златна Зора",
+    skyTopTint: "#111A14",
+    skyBottomTint: "#3F6212",
+    accentGlow: "#FEF08A",
+    shadowTint: "#080E0A",
+    fogColor: "rgba(132, 204, 22, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: -0.20,
+    warmthShift: 0.22,
+  },
+  maragheh_indigo_brass_observatory: {
+    id: "maragheh_indigo_brass_observatory",
+    labelBg: "Мараге Индигово-Месингова Обсерватория",
+    skyTopTint: "#0A0E24",
+    skyBottomTint: "#312E81",
+    accentGlow: "#F5C76B",
+    shadowTint: "#050714",
+    fogColor: "rgba(129, 140, 248, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.24,
+    warmthShift: 0.18,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -3015,7 +3045,10 @@ export type CinemaTransitionId =
   | "herat_lapis_shamsa_cascade"
   | "damascus_emerald_sundial_iris"
   | "cordoba_voussoir_arch_veil"
-  | "umayyad_gilded_mosaic_unfurl";
+  | "umayyad_gilded_mosaic_unfurl"
+  | "maragheh_quadrant_azimuth_iris"
+  | "alquds_golden_arch_lantern_veil"
+  | "mosul_inlaid_octagram_unfurl";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -3242,6 +3275,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "damascus_emerald_sundial_iris",
   "cordoba_voussoir_arch_veil",
   "umayyad_gilded_mosaic_unfurl",
+  "maragheh_quadrant_azimuth_iris",
+  "alquds_golden_arch_lantern_veil",
+  "mosul_inlaid_octagram_unfurl",
 ] as const;
 
 export interface ShotVisualDNA {

@@ -183,7 +183,10 @@ export type ActorBeatKind =
   | "hoist_iznik_qandil_act"
   | "align_damascus_sundial_act"
   | "hoist_cordoba_chandelier_act"
-  | "offer_damascus_sofra_act";
+  | "offer_damascus_sofra_act"
+  | "align_maragheh_quadrant_act"
+  | "hoist_alquds_qandil_act"
+  | "offer_alquds_sofra_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -356,7 +359,10 @@ export type StageEventKind =
   | "damascus_maamoul_saffron_motes"
   | "damascus_equatorial_sundial_beams"
   | "cordoba_mezquita_chandelier_rays"
-  | "damascus_cardamom_steam_ribbons";
+  | "damascus_cardamom_steam_ribbons"
+  | "maragheh_quadrant_starlight_arcs"
+  | "alquds_olive_qandil_rays"
+  | "mosul_rosewater_mist_ribbons";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -1413,6 +1419,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(мараге.*квадрант|стенен.*квадрант|обсерватор.*квадрант)/iu,
+    actorKind: "align_maragheh_quadrant_act",
+    stageKind: "maragheh_quadrant_starlight_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(ал-?кудс.*кандил|йерусалим.*кандил)/iu,
+    actorKind: "hoist_alquds_qandil_act",
+    stageKind: "alquds_olive_qandil_rays",
+    priority: 11,
+  },
+  {
+    re: /^(ал-?кудс.*каак|йерусалим.*каак|мосул.*ибрик|заатар.*софр)/iu,
+    actorKind: "offer_alquds_sofra_act",
+    stageKind: "mosul_rosewater_mist_ribbons",
+    priority: 10,
+  },
+  {
     re: /^(кайруан.*минбар|тиков.*минбар|резб.*минбар)/iu,
     actorKind: "carve_qayrawan_minbar_act",
     stageKind: "qayrawan_minbar_cedar_light_motes",
@@ -1724,6 +1748,9 @@ function computeTargetsForBeat(
     case "tune_granada_globe_act":
     case "sight_samarkand_sextant_act":
     case "align_damascus_sundial_act":
+    case "align_maragheh_quadrant_act":
+    case "hoist_alquds_qandil_act":
+    case "offer_alquds_sofra_act":
     case "sight_qayrawan_ring_act":
     case "align_qibla_dial":
     case "place_mushaf_rahle":

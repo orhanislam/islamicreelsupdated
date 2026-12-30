@@ -794,6 +794,9 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "damascus_emerald_sundial_iris" ||
     t === "cordoba_voussoir_arch_veil" ||
     t === "umayyad_gilded_mosaic_unfurl" ||
+    t === "maragheh_quadrant_azimuth_iris" ||
+    t === "alquds_golden_arch_lantern_veil" ||
+    t === "mosul_inlaid_octagram_unfurl" ||
     t === "qayrawan_teak_rosette_iris" ||
     t === "samarkand_meridian_arc_veil" ||
     t === "bukhara_lapis_gilded_cascade" ||
@@ -9898,6 +9901,149 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
       ctx.strokeStyle = `rgba(16, 185, 129, ${(rimA * 0.48).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, 0);
+      ctx.lineTo(cx - halfW, H);
+      ctx.moveTo(cx + halfW, 0);
+      ctx.lineTo(cx + halfW, H);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(cx - halfW, 0);
+          ctx.lineTo(cx - halfW, H);
+          ctx.moveTo(cx + halfW, 0);
+          ctx.lineTo(cx + halfW, H);
+        },
+        rimA,
+        1.05,
+      );
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "maragheh_quadrant_azimuth_iris") {
+    drawPrev();
+    const e = easeInOutQuart(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.64;
+    const rad = maxR * e;
+    const traceQuadrantRose = (r: number) => {
+      const pts = 16;
+      ctx.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2 - Math.PI * 0.5 + e * 0.22;
+        const rr = i % 2 === 0 ? r : r * 0.82;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 1) {
+      ctx.save();
+      traceQuadrantRose(rad);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.88;
+    if (rimA > 0.01 && rad > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(129, 140, 248, ${(rimA * 0.50).toFixed(3)})`;
+      ctx.lineWidth = 15;
+      traceQuadrantRose(rad);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceQuadrantRose(rad), rimA, 1.08);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "alquds_golden_arch_lantern_veil") {
+    drawPrev();
+    const e = easeInOutQuart(t);
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const hw = W * 0.66 * e;
+    const hh = H * 0.66 * e;
+    const traceAlqudsArch = (w: number, h: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - h * 1.08);
+      ctx.bezierCurveTo(cx + w * 0.96, cy - h * 0.52, cx + w * 1.04, cy + h * 0.36, cx, cy + h);
+      ctx.bezierCurveTo(cx - w * 1.04, cy + h * 0.36, cx - w * 0.96, cy - h * 0.52, cx, cy - h * 1.08);
+      ctx.closePath();
+    };
+    if (hw > 1 && hh > 1) {
+      ctx.save();
+      traceAlqudsArch(hw, hh);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.88;
+    if (rimA > 0.01 && hw > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(132, 204, 22, ${(rimA * 0.44).toFixed(3)})`;
+      ctx.lineWidth = 15;
+      traceAlqudsArch(hw, hh);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceAlqudsArch(hw, hh), rimA, 1.08);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "mosul_inlaid_octagram_unfurl") {
+    drawPrev();
+    const e = easeInOutQuart(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.56 * e;
+    const archDip = H * 0.08 * smoothBell(t);
+    const traceMosulFolio = (hw: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - hw, 0);
+      ctx.quadraticCurveTo(cx, archDip, cx + hw, 0);
+      ctx.lineTo(cx + hw, H);
+      ctx.quadraticCurveTo(cx, H - archDip, cx - hw, H);
+      ctx.closePath();
+    };
+    if (halfW > 1) {
+      ctx.save();
+      traceMosulFolio(halfW);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.86;
+    if (rimA > 0.01 && halfW > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(226, 232, 240, ${(rimA * 0.48).toFixed(3)})`;
       ctx.lineWidth = 14;
       ctx.beginPath();
       ctx.moveTo(cx - halfW, 0);

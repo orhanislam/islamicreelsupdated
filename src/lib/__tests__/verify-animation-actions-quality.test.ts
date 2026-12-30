@@ -242,6 +242,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "illuminate_iznik_cobalt_quran_folio", "hoist_medina_brass_crescent_qandil", "offer_warm_medina_ajwa_sesame_sofra",
   "carve_cordoba_ivory_pyxis_lid", "pour_istanbul_saffron_sherbet_ibrik", "calibrate_nishapur_brass_torquetum",
   "illuminate_herat_lapis_shamsa_folio", "hoist_istanbul_iznik_glass_qandil", "offer_damascus_fig_walnut_maamoul_sofra",
+  "align_maragheh_mural_quadrant_arc", "pour_mosul_inlaid_rosewater_ewer", "carve_alquds_olivewood_arch_panel",
+  "illuminate_kufa_parchment_mushaf", "hoist_alquds_olive_oil_qandil", "offer_alquds_sesame_kaak_sofra",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [

@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "maragheh_quadrant_azimuth_iris" ||
+    transition === "alquds_golden_arch_lantern_veil" ||
+    transition === "mosul_inlaid_octagram_unfurl"
+  ) {
+    base = 1.267; // 76 intermediate frames @ 60fps for Pass 58 Maragheh quadrant azimuth iris, Al-Quds golden arch lantern veil & Mosul inlaid octagram unfurl
+  } else if (
     transition === "damascus_emerald_sundial_iris" ||
     transition === "cordoba_voussoir_arch_veil" ||
     transition === "umayyad_gilded_mosaic_unfurl"

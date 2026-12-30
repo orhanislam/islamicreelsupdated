@@ -691,6 +691,30 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 58: Symmetrical low-poly Al-Quds pierced-brass & olive-glass sanctuary qandil lanterns with C∞ pendulum sway */}
+        {[-2.42, 2.42].map((ax58, ai58) => {
+          const qSway = Math.sin(tSec * 0.92 + ai58 * 2.1) * 0.040;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.10 + ai58 * 1.5);
+          return (
+            <group key={`pass58-alquds-qandil-${ai58}`} position={[ax58, 2.34, -6.25]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.042, 0.095, 0.11, 6]} />
+                <meshStandardMaterial color="#D9A441" metalness={0.88} roughness={0.20} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.125, 0]} />
+                <meshStandardMaterial
+                  color="#BEF264"
+                  emissive="#65A30D"
+                  emissiveIntensity={0.94 * qGlow}
+                  metalness={0.26}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>
