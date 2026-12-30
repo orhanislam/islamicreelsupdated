@@ -1148,6 +1148,8 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                   <torusGeometry args={[0.132, 0.016, 6, 12]} />
                   <meshStandardMaterial color="#F5C76B" metalness={0.90} roughness={0.18} />
                 </mesh>
+              </group>
+            ))}
             {/* Pass 50: Symmetrical PBR carved Samarkand marble & brass meridian sextant pedestals grounding sanctuary colonnade */}
             {[-2.42, 2.42].map((sx0, si0) => (
               <group key={`pass50-samarkand-sextant-${si0}`} position={[sx0, 0, isStudy ? -3.32 : -4.78]}>
@@ -1182,6 +1184,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     emissive="#F59E0B"
                     emissiveIntensity={(0.36 + 0.12 * Math.sin(tSec * 2.1 + si)) * warmFlicker}
                     metalness={0.90}
+                    roughness={0.18}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 54: Symmetrical PBR carved Nishapur turquoise-marble & brass torquetum pedestals grounding sanctuary colonnade */}
+            {[-2.24, 2.24].map((nx54, ni54) => (
+              <group key={`pass54-nishapur-torquetum-${ni54}`} position={[nx54, 0, isStudy ? -3.58 : -4.96]}>
+                <mesh position={[0, 0.29, 0]}>
+                  <cylinderGeometry args={[0.082, 0.110, 0.58, 8]} />
+                  <meshStandardMaterial color="#0D9488" roughness={0.36} metalness={0.18} />
+                </mesh>
+                <mesh position={[0, 0.68, 0]} rotation={[0.32, Math.sin(tSec * 0.70 + ni54) * 0.44, 0]}>
+                  <torusGeometry args={[0.132, 0.017, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#D9A441"
+                    emissive="#2DD4BF"
+                    emissiveIntensity={(0.36 + 0.13 * Math.sin(tSec * 2.05 + ni54)) * warmFlicker}
+                    metalness={0.88}
                     roughness={0.18}
                   />
                 </mesh>

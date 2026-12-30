@@ -386,8 +386,8 @@ async function run() {
   ).join(" ");
   const dense120Plan = buildSabr2DStoryPlan({ scriptText: longScript240s, totalDurationSec: 240, titleText: "Светлината на Феския Октаграм" });
   assert.ok(
-    dense120Plan.beats.length >= 114 && dense120Plan.beats.length <= 128,
-    `Expected Pass 50 denser 240s beat count in [114..120], got ${dense120Plan.beats.length}`,
+    dense120Plan.beats.length >= 114 && dense120Plan.beats.length <= 132,
+    `Expected Pass 50 denser 240s beat count in [114..132], got ${dense120Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

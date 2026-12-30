@@ -564,6 +564,13 @@ const SceneContents: React.FC<{
                   emissive="#F59E0B"
                   emissiveIntensity={0.98 * sGlow}
                   metalness={0.22}
+                  roughness={0.20}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* Pass 50: Symmetrical low-poly Qayrawan pierced-bronze sanctuary chandelier pendants with C∞ gentle pendulum sway */}
         {[-2.82, 2.82].map((qx0, qi0) => {
           const qSway = Math.sin(tSec * 1.04 + qi0 * 1.8 + 0.6) * 0.046;
@@ -581,8 +588,30 @@ const SceneContents: React.FC<{
                   emissive="#F59E0B"
                   emissiveIntensity={0.94 * qGlow}
                   metalness={0.24}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
 
-
+        {/* Pass 54: Symmetrical low-poly Iznik turquoise-cobalt & gold sanctuary qandil pendants with C∞ gentle pendulum sway */}
+        {[-2.14, 2.14].map((ix54, ii54) => {
+          const iSway = Math.sin(tSec * 0.96 + ii54 * 1.9 + 0.4) * 0.042;
+          const iGlow = 0.86 + 0.14 * Math.sin(tSec * 2.18 + ii54 * 1.7);
+          return (
+            <group key={`pass54-iznik-qandil-${ii54}`} position={[ix54, 2.06, -5.85]} rotation={[0, 0, iSway]}>
+              <mesh position={[0, 0.13, 0]}>
+                <cylinderGeometry args={[0.058, 0.092, 0.12, 6]} />
+                <meshStandardMaterial color="#1D4ED8" metalness={0.62} roughness={0.24} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.098, 0]} />
+                <meshStandardMaterial
+                  color="#5EEAD4"
+                  emissive="#2DD4BF"
+                  emissiveIntensity={0.92 * iGlow}
+                  metalness={0.28}
                   roughness={0.18}
                 />
               </mesh>

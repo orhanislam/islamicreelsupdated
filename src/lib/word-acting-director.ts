@@ -95,7 +95,6 @@ export type ActorBeatKind =
   | "lower_chandelier_act"
   | "measure_grain_sa_act"
   | "plumb_arch_mason_act"
-  | "align_astrolabe_act"
   | "kindle_brazier_act"
   | "water_sapling_act"
   | "kindle_ceramic_lamp_act"
@@ -124,7 +123,6 @@ export type ActorBeatKind =
   | "sweep_sahn_rain_act"
   | "pour_chamomile_ewer_act"
   | "gild_scriptorium_act"
-  | "align_sundial_act"
   | "pour_spearmint_tea_act"
   | "gild_kufic_folio_act"
   | "draw_oasis_well_act"
@@ -136,7 +134,6 @@ export type ActorBeatKind =
   | "kindle_turquoise_fanous_act"
   | "illuminate_shamsa_act"
   | "suspend_mishkat_act"
-  | "align_astrolabe_act"
   | "pour_rosewater_flagon_act"
   | "calibrate_brass_orrery_act"
   | "kindle_sapphire_qandil_act"
@@ -175,7 +172,10 @@ export type ActorBeatKind =
   | "offer_samarkand_sofra_act"
   | "carve_qayrawan_minbar_act"
   | "pour_damascus_cardamom_act"
-  | "calibrate_samarkand_sextant_act";
+  | "calibrate_samarkand_sextant_act"
+  | "calibrate_nishapur_torquetum_act"
+  | "hoist_iznik_qandil_act"
+  | "offer_damascus_maamoul_act";
 
 
 
@@ -338,7 +338,10 @@ export type StageEventKind =
   | "samarkand_apricot_tea_steam_motes"
   | "qayrawan_minbar_cedar_light_motes"
   | "damascus_cardamom_rose_steam_veil"
-  | "samarkand_sextant_meridian_beam";
+  | "samarkand_sextant_meridian_beam"
+  | "nishapur_torquetum_meridian_arcs"
+  | "iznik_qandil_turquoise_caustics"
+  | "damascus_maamoul_saffron_motes";
 
 
 
@@ -1397,6 +1400,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(нишапур.*торкветум|небесен.*торкветум|екваториал.*пръстен)/iu,
+    actorKind: "calibrate_nishapur_torquetum_act",
+    stageKind: "nishapur_torquetum_meridian_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(изник.*кандил|кобалт.*изник|истанбул.*кандил)/iu,
+    actorKind: "hoist_iznik_qandil_act",
+    stageKind: "iznik_qandil_turquoise_caustics",
+    priority: 10,
+  },
+  {
+    re: /^(дамаск.*маамул|смокин.*маамул|седеф.*софра)/iu,
+    actorKind: "offer_damascus_maamoul_act",
+    stageKind: "damascus_maamoul_saffron_motes",
+    priority: 10,
+  },
+  {
     re: /^(небе|облац|звезд|вселен|горе|възвиш)/iu,
     actorKind: "gaze_sky",
     stageKind: "celestial_crescent_halo",
@@ -1641,6 +1662,9 @@ function computeTargetsForBeat(
     case "carry_heavy_burden":
     case "carve_qayrawan_minbar_act":
     case "calibrate_samarkand_sextant_act":
+    case "calibrate_nishapur_torquetum_act":
+    case "hoist_iznik_qandil_act":
+    case "offer_damascus_maamoul_act":
     case "weave_amber_tasbih_act":
     case "gild_lapis_tile_act":
     case "inlay_pearl_rahle_act":

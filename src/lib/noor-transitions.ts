@@ -118,10 +118,12 @@ export type NoorTransitionKind =
   | "sultan_hassan_amber_qandil_bloom"
   | "samarkand_lapis_muqarnas_curtain"
   | "qayrawan_chandelier_amber_bloom"
-  | "samarkand_observatory_arch_curtain";
+  | "samarkand_observatory_arch_curtain"
+  | "iznik_cobalt_qandil_bloom"
+  | "damascus_pearl_muqarnas_curtain";
 
 /**
- * Resolves silky 28-76 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-78 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -131,6 +133,11 @@ export function resolveNoorTransitionDurationSec(
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (
+    kind === "iznik_cobalt_qandil_bloom" ||
+    kind === "damascus_pearl_muqarnas_curtain"
+  ) {
+    base = 1.3; // 78 intermediate frames @ 60fps for Pass 54 Iznik cobalt qandil bloom & Damascus pearl muqarnas curtain
+  } else if (
     kind === "sultan_hassan_amber_qandil_bloom" ||
     kind === "samarkand_lapis_muqarnas_curtain"
   ) {
@@ -381,6 +388,8 @@ export function pickTransitionKind(
     activeBeat.sceneId === "sabr_moonlight_prayer_dua"
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
+      "iznik_cobalt_qandil_bloom",
+      "damascus_pearl_muqarnas_curtain",
       "sultan_hassan_amber_qandil_bloom",
       "qayrawan_chandelier_amber_bloom",
       "samarkand_lapis_muqarnas_curtain",
@@ -5690,6 +5699,98 @@ export function renderShotTransition(params: {
       ctx.strokeStyle = hexAlpha("#FDE68A", pulse * 0.64);
       ctx.lineWidth = 5.5;
       traceSamarkandArch(halfW * 0.88, halfH * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "iznik_cobalt_qandil_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const maxR = Math.hypot(W, H) * 0.65;
+    const rad = maxR * ease;
+    const rot = ease * 0.50;
+    const pulse = Math.sin(u * Math.PI);
+    const traceIznikStar = (r: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? r : r * 0.72;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceIznikStar(rad, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#2DD4BF", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceIznikStar(rad, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FEF08A", pulse * 0.66);
+      ctx.lineWidth = 5.5;
+      traceIznikStar(rad * 0.87, -rot * 0.42);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "damascus_pearl_muqarnas_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.65 * ease;
+    const halfH = H * 0.65 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceDamascusArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.05);
+      ctx.bezierCurveTo(cx + hw * 0.94, cy - hh * 0.56, cx + hw * 1.03, cy + hh * 0.34, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.03, cy + hh * 0.34, cx - hw * 0.94, cy - hh * 0.56, cx, cy - hh * 1.05);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceDamascusArch(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#E2E8F0", pulse * 0.46);
+      ctx.lineWidth = 18;
+      traceDamascusArch(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FDE68A", pulse * 0.64);
+      ctx.lineWidth = 5.5;
+      traceDamascusArch(halfW * 0.88, halfH * 0.88);
       ctx.stroke();
       ctx.restore();
     }

@@ -1943,7 +1943,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(обсерватор.*секстант|самарканд.*мрамор.*секстант|мрамор.*секстант)/iu.test(cl.text)
+                    ? /(нишапур.*торкветум|небесен.*торкветум|екваториал.*пръстен)/iu.test(cl.text)
+                      ? "calibrate_nishapur_torquetum_observatory"
+                      : /(изник.*кандил|кобалт.*изник|истанбул.*кандил)/iu.test(cl.text)
+                        ? "hoist_istanbul_iznik_qandil_sanctuary"
+                        : /(херат.*шамса|абанос.*писар|лазур.*шамса)/iu.test(cl.text)
+                          ? "illuminate_herat_shamsa_scriptorium"
+                          : /(обсерватор.*секстант|самарканд.*мрамор.*секстант|мрамор.*секстант)/iu.test(cl.text)
                       ? "calibrate_samarkand_sextant_observatory"
                       : /(кайруан.*полилей|бронз.*полилей|ажур.*полилей)/iu.test(cl.text)
                         ? "hoist_qayrawan_chandelier_sanctuary"
@@ -2167,7 +2173,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(шамфъстък.*баклав|меден.*баклав|топла.*баклав|кардамон.*роз.*чай|дамаск.*самовар)/iu.test(cl.text)
+                      ? /(дамаск.*маамул|смокин.*маамул|седеф.*софра|шафран.*шербет|истанбул.*шербет)/iu.test(cl.text)
+                        ? "share_damascus_maamoul_sherbet_hospitality"
+                        : /(шамфъстък.*баклав|меден.*баклав|топла.*баклав|кардамон.*роз.*чай|дамаск.*самовар)/iu.test(cl.text)
                         ? "share_pistachio_baklava_cardamom_hospitality"
                         : /(кайсиев.*софр|самарканд.*софр|сушен.*кайс.*шамфъстък)/iu.test(cl.text)
                           ? "share_samarkand_apricot_sofra_hospitality"

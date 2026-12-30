@@ -1787,8 +1787,42 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
                   <line x1={0} y1={0} x2={0} y2={-54} stroke="#FEF9C3" strokeWidth={2.6} />
                   <circle cx={0} cy={-54} r={5} fill="#2DD4BF" />
                 </g>
-
-
+              </g>
+            );
+          })()}
+          {/* Pass 54: Symbolic Nishapur Brass Torquetum — turquoise-inlaid marble plinth & rotating inclined equatorial brass rings */}
+          {realAction === "symbolic_nishapur_brass_torquetum" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.78));
+            const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.8);
+            const tiltDeg = -20 + bloomP * 32;
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-174} r={56 + bloomP * 74} fill="#2DD4BF" opacity={(0.15 + bloomP * 0.22) * pulse} />
+                <rect x={-44} y={-22} width={88} height={22} rx={4} fill="#D9D2C5" stroke={rim} strokeWidth={2.4} />
+                <rect x={-22} y={-146} width={44} height={124} rx={4} fill="#D9D2C5" stroke={rim} strokeWidth={2.4} />
+                <rect x={-18} y={-124} width={36} height={14} rx={2} fill="#0D9488" />
+                <g transform={`translate(0, -172) rotate(${tiltDeg.toFixed(2)})`}>
+                  <ellipse cx={0} cy={0} rx={46} ry={21} fill="none" stroke="#D9A441" strokeWidth={3.6} />
+                  <ellipse cx={0} cy={0} rx={21} ry={46} fill="none" stroke="#D9A441" strokeWidth={3.2} transform="rotate(16)" />
+                  <line x1={-48} y1={0} x2={48} y2={0} stroke="#FEF9C3" strokeWidth={2.4} />
+                  <circle cx={0} cy={0} r={5.5} fill="#2DD4BF" />
+                </g>
+              </g>
+            );
+          })()}
+          {/* Pass 54: Symbolic Iznik Enamelled Qandil — carved marble arch & radiant cobalt-turquoise glass sanctuary qandil */}
+          {realAction === "symbolic_iznik_enamelled_qandil" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.78));
+            const pulse = 0.85 + 0.15 * Math.sin(tSec * 2.9);
+            const qY = -168 - bloomP * 24;
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={qY} r={58 + bloomP * 76} fill="#2DD4BF" opacity={(0.16 + bloomP * 0.24) * pulse} />
+                <path d="M -86 0 L -86 -188 Q 0 -262 86 -188 L 86 0" fill="none" stroke="#E2DDD2" strokeWidth={8} />
+                <line x1={0} y1={-224} x2={0} y2={qY - 26} stroke="#F5C76B" strokeWidth={2.8} />
+                <ellipse cx={0} cy={qY} rx={22} ry={28} fill="#1D4ED8" stroke={rim} strokeWidth={2.4} />
+                <rect x={-18} y={qY - 5} width={36} height={10} rx={2} fill="#2DD4BF" />
+                <circle cx={0} cy={qY + 3} r={9} fill="#FEF9C3" opacity={(0.48 + 0.50 * bloomP) * pulse} />
               </g>
             );
           })()}
@@ -2016,9 +2050,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     realAction === "share_maqrud_sofra_brother" ||
     realAction === "share_maqrud_pastry_brother" ||
     realAction === "share_samarkand_apricot_brother" ||
-    realAction === "share_baklava_sofra_brother"
-
-
+    realAction === "share_baklava_sofra_brother" ||
+    realAction === "share_damascus_maamoul_brother"
   ) {
     showSecond = true;
     const approach = clamp01(p / 0.45);
@@ -2685,11 +2718,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_maqrud_sofra_brother" ||
           realAction === "share_maqrud_pastry_brother" ||
           realAction === "share_samarkand_apricot_brother" ||
-          realAction === "share_baklava_sofra_brother") && skSecond && (() => {
- && (() => {
-
- && (() => {
-
+          realAction === "share_baklava_sofra_brother" ||
+          realAction === "share_damascus_maamoul_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
           const arcLift = arcBell * arcBell;
@@ -2724,8 +2754,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_maqrud_sofra_brother" ||
             realAction === "share_maqrud_pastry_brother" ||
             realAction === "share_samarkand_apricot_brother" ||
-            realAction === "share_baklava_sofra_brother";
-
+            realAction === "share_baklava_sofra_brother" ||
+            realAction === "share_damascus_maamoul_brother";
 
           const isCopperLentil =
             realAction === "share_hospitality_lentil_brother" ||
@@ -2754,7 +2784,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_maqrud_sofra_brother" ||
             realAction === "share_maqrud_pastry_brother" ||
             realAction === "share_samarkand_apricot_brother" ||
-            realAction === "share_baklava_sofra_brother";
+            realAction === "share_baklava_sofra_brother" ||
+            realAction === "share_damascus_maamoul_brother";
 
 
           const isHoneyGoblet =
@@ -3808,8 +3839,32 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               <ellipse cx={qx} cy={qy - 2} rx={16} ry={5} fill="#B47B22" stroke={rim} strokeWidth={2.0} />
               <ellipse cx={qx} cy={qy + 10} rx={24} ry={6.5} fill="#B47B22" stroke={rim} strokeWidth={2.2} />
               <circle cx={qx} cy={qy + 4} r={5.5} fill="#FEF9C3" opacity={(0.50 + 0.48 * hoistU) * glowBreath} />
+            </g>
+          );
+        })()}
 
-
+        {/* Pass 54: Hoist Iznik Enamelled Glass Qandil — floor-grounded marble winch column, brass arm & cobalt-turquoise sanctuary qandil */}
+        {realAction === "hoist_iznik_qandil_sanctuary_act" && (() => {
+          const hoistU = easeInOut(clamp01((p - 0.24) / 0.54));
+          const postX = cx + curFacing * 108;
+          const hookY = groundY - 224;
+          const qx = postX - curFacing * 28;
+          const qy = lerp(groundY - 138, hookY + 36, hoistU);
+          const glowBreath = 0.85 + 0.15 * Math.sin(tSec * 2.8);
+          return (
+            <g>
+              <ellipse cx={qx} cy={groundY + 3} rx={76 + hoistU * 56} ry={15 + hoistU * 7} fill="#2DD4BF" opacity={0.14 + hoistU * 0.20 * glowBreath} />
+              <rect x={postX - 18} y={groundY - 16} width={36} height={16} rx={3} fill="#E2DDD2" stroke={rim} strokeWidth={2.2} />
+              <rect x={postX - 9} y={hookY} width={18} height={groundY - 16 - hookY} rx={3} fill="#E2DDD2" stroke={rim} strokeWidth={2.2} />
+              <path
+                d={`M ${postX} ${hookY + 6} Q ${postX - curFacing * 15} ${hookY - 12} ${qx} ${hookY + 4} L ${qx} ${qy - 14}`}
+                fill="none"
+                stroke="#FDE68A"
+                strokeWidth={3}
+              />
+              <ellipse cx={qx} cy={qy} rx={15} ry={19} fill="#1D4ED8" stroke={rim} strokeWidth={2.2} />
+              <rect x={qx - 12} y={qy - 3} width={24} height={6} rx={2} fill="#2DD4BF" />
+              <circle cx={qx} cy={qy + 3} r={5.5} fill="#FEF9C3" opacity={(0.50 + 0.48 * hoistU) * glowBreath} />
             </g>
           );
         })()}

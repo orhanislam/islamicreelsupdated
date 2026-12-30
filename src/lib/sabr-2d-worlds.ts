@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "cordoba_ivory_octagram_iris" ||
+    transition === "nishapur_turquoise_torquetum_veil" ||
+    transition === "herat_lapis_shamsa_cascade"
+  ) {
+    base = 1.2; // 72 intermediate frames @ 60fps for Pass 54 Cordoba ivory octagram iris, Nishapur turquoise torquetum veil & Herat lapis shamsa cascade
+  } else if (
     transition === "samarkand_turquoise_sextant_iris" ||
     transition === "cairo_mamluk_amber_arch_veil" ||
     transition === "bukhara_gilded_shamsa_unfurl"
