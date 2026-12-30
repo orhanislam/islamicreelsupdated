@@ -173,6 +173,14 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
         }}
       />
 
+      {/* Pass 34: Subtle C∞ sanctuary mid-horizon amber-emerald balance veil harmonizing 3D fanous depth & 2D silhouette */}
+      <AbsoluteFill
+        style={{
+          background: `radial-gradient(ellipse 70% 18% at 50% 56%, rgba(246, 214, 128, ${(0.036 + 0.012 * Math.sin(tSec * 1.14 + 0.4)).toFixed(3)}) 0%, transparent 72%)`,
+          pointerEvents: "none",
+        }}
+      />
+
       {/* Pass 30: Subtle C∞ lower-arch golden ground-mist horizon feather unifying 3D floor & 2D actor shadow */}
       <AbsoluteFill
         style={{

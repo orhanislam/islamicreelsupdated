@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "fanous_starlight_lattice_iris" ||
+    transition === "waqf_parchment_emerald_unfurl" ||
+    transition === "myrtle_courtyard_dew_veil"
+  ) {
+    base = 0.867; // 52 intermediate frames @ 60fps for Pass 34 fanous starlight lattice iris, waqf parchment emerald unfurl & myrtle courtyard dew veil
+  } else if (
     transition === "amber_qandil_halo_curtain" ||
     transition === "qibla_meridian_gold_parting" ||
     transition === "sahn_rain_ripple_iris"

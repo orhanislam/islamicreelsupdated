@@ -111,6 +111,8 @@ export type DawahLightingMoodId =
   | "fez_mabkhara_amber_twilight"
   | "kairouan_pearl_lantern_dusk"
   | "alhambra_blossom_marble_fajr"
+  | "cordoba_fanous_starlight_isha"
+  | "granada_myrtle_fountain_duha"
   | "istanbul_imaret_hearth_amber"
   | "medina_sahn_rain_pearl";
 
@@ -248,6 +250,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "fez_mabkhara_amber_twilight",
   "kairouan_pearl_lantern_dusk",
   "alhambra_blossom_marble_fajr",
+  "cordoba_fanous_starlight_isha",
+  "granada_myrtle_fountain_duha",
   "istanbul_imaret_hearth_amber",
   "medina_sahn_rain_pearl",
 
@@ -1950,6 +1954,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
 
     warmthShift: 0.18,
   },
+  cordoba_fanous_starlight_isha: {
+    id: "cordoba_fanous_starlight_isha",
+    labelBg: "Кордоба — Звезден Фанус на Иша",
+    skyTopTint: "#0B1126",
+    skyBottomTint: "#5B3E2B",
+    accentGlow: "#FFE6A3",
+    shadowTint: "#050814",
+    fogColor: "rgba(245, 199, 107, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: -0.24,
+    warmthShift: 0.48,
+  },
+  granada_myrtle_fountain_duha: {
+    id: "granada_myrtle_fountain_duha",
+    labelBg: "Гранада — Миртов Двор & Шадраван на Духа",
+    skyTopTint: "#0A2422",
+    skyBottomTint: "#3E7A6B",
+    accentGlow: "#E8FFF5",
+    shadowTint: "#051412",
+    fogColor: "rgba(134, 239, 198, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.26,
+    warmthShift: 0.20,
+  },
   walnut_roastery_warmth: {
     id: "walnut_roastery_warmth",
     labelBg: "Орехов Бар & Топъл Кехлибар",
@@ -2223,6 +2253,9 @@ export type CinemaTransitionId =
   | "mother_of_pearl_star_iris"
   | "orange_blossom_ripple_veil"
   | "mizan_arch_balance_curtain"
+  | "fanous_starlight_lattice_iris"
+  | "waqf_parchment_emerald_unfurl"
+  | "myrtle_courtyard_dew_veil"
   | "amber_qandil_halo_curtain"
   | "qibla_meridian_gold_parting"
   | "sahn_rain_ripple_iris";
@@ -2378,6 +2411,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "mother_of_pearl_star_iris",
   "orange_blossom_ripple_veil",
   "mizan_arch_balance_curtain",
+  "fanous_starlight_lattice_iris",
+  "waqf_parchment_emerald_unfurl",
+  "myrtle_courtyard_dew_veil",
   "amber_qandil_halo_curtain",
   "qibla_meridian_gold_parting",
   "sahn_rain_ripple_iris",
