@@ -207,6 +207,9 @@ export function resolveTransitionDurationSec(
   ) {
     base = 1.167; // 70 intermediate frames @ 60fps for Pass 52 Samarkand turquoise sextant iris, Cairo Mamluk amber arch veil & Bukhara gilded shamsa unfurl
   } else if (
+    transition === "qayrawan_teak_rosette_iris" ||
+    transition === "samarkand_meridian_arc_veil" ||
+    transition === "bukhara_lapis_gilded_cascade" ||
     transition === "alhambra_cobalt_star_iris" ||
     transition === "granada_cobalt_arch_veil" ||
     transition === "andalusi_gilded_folio_unfurl"
@@ -216,6 +219,7 @@ export function resolveTransitionDurationSec(
     transition === "fez_octagram_lattice_iris" ||
     transition === "qayrawan_meridian_arc_veil" ||
     transition === "maghribi_gilded_folio_sweep" ||
+
     transition === "alhambra_muqarnas_star_iris" ||
     transition === "isfahan_turquoise_arch_veil" ||
     transition === "andalusi_gold_folio_cascade"

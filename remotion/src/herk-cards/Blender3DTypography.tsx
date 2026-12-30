@@ -888,6 +888,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             {/* Pass 47: C∞ Fez Qarawiyyin zellige turquoise-gold subtitle cadence harmonic unified in single-pass DOM element */}
             {/* Pass 49: C∞ Alhambra amber-gold & Isfahan turquoise subtitle cadence harmonic unified in single-pass DOM element */}
             {/* Pass 50: C∞ Granada Alhambra cobalt-gold & Isfahan turquoise subtitle cadence harmonic unified in single-pass DOM element */}
+            {/* Pass 50: C∞ Qayrawan amber-gold & Samarkand lapis subtitle cadence harmonic unified in single-pass DOM element */}
             {/* Pass 52: C∞ Samarkand lapis-gold & Cairo Mamluk amber subtitle cadence harmonic unified in single-pass DOM element */}
             {/* Pass 53: C∞ Damascus Umayyad emerald-gold & Cordoba Mezquita amber subtitle cadence harmonic unified in single-pass DOM element */}
             <div
@@ -902,6 +903,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                 boxShadow: `0 0 13px rgba(245, 199, 107, ${(0.35 + 0.16 * Math.sin(tSec * 2.0 + 0.7)).toFixed(3)})`,
                 opacity: (0.50 + 0.24 * Math.sin(tSec * 1.9 + 0.6)).toFixed(3),
                 transform: `scaleX(${(0.82 + 0.18 * Math.sin(tSec * 1.6 + 0.5)).toFixed(3)})`,
+
                 pointerEvents: "none",
               }}
             />

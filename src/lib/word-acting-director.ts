@@ -173,6 +173,9 @@ export type ActorBeatKind =
   | "sight_samarkand_sextant_act"
   | "hoist_sultan_hassan_qandil_act"
   | "offer_samarkand_sofra_act"
+  | "carve_qayrawan_minbar_act"
+  | "pour_damascus_cardamom_act"
+  | "calibrate_samarkand_sextant_act"
   | "align_damascus_sundial_act"
   | "hoist_cordoba_chandelier_act"
   | "offer_damascus_sofra_act";
@@ -336,6 +339,9 @@ export type StageEventKind =
   | "samarkand_sextant_meridian_rays"
   | "sultan_hassan_qandil_amber_shafts"
   | "samarkand_apricot_tea_steam_motes"
+  | "qayrawan_minbar_cedar_light_motes"
+  | "damascus_cardamom_rose_steam_veil"
+  | "samarkand_sextant_meridian_beam"
   | "damascus_equatorial_sundial_beams"
   | "cordoba_mezquita_chandelier_rays"
   | "damascus_cardamom_steam_ribbons";
@@ -1379,19 +1385,37 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(кайруан.*минбар|тиков.*минбар|резб.*минбар)/iu,
+    actorKind: "carve_qayrawan_minbar_act",
+    stageKind: "qayrawan_minbar_cedar_light_motes",
+    priority: 10,
+  },
+  {
+    re: /^(дамаск.*самовар|кардамон.*роз.*чай|сребър.*самовар)/iu,
+    actorKind: "pour_damascus_cardamom_act",
+    stageKind: "damascus_cardamom_rose_steam_veil",
+    priority: 10,
+  },
+  {
+    re: /^(мрамор.*секстант|стенен.*секстант|обсерватор.*секстант)/iu,
+    actorKind: "calibrate_samarkand_sextant_act",
+    stageKind: "samarkand_sextant_meridian_beam",
+    priority: 10,
+  },
+  {
     re: /^(дамаск.*слънчев.*часовник|омаяд.*слънчев|екваториал.*часовник)/iu,
     actorKind: "align_damascus_sundial_act",
     stageKind: "damascus_equatorial_sundial_beams",
     priority: 10,
   },
   {
-    re: /^(мескит.*полилей|кордоб.*бронз.*полилей|бронз.*полилей)/iu,
+    re: /^(мескит.*полилей|кордоб.*бронз.*полилей)/iu,
     actorKind: "hoist_cordoba_chandelier_act",
     stageKind: "cordoba_mezquita_chandelier_rays",
     priority: 10,
   },
   {
-    re: /^(дамаск.*баклав|шамфъстък.*баклав|дамаск.*софр)/iu,
+    re: /^(дамаск.*баклав|дамаск.*софр)/iu,
     actorKind: "offer_damascus_sofra_act",
     stageKind: "damascus_cardamom_steam_ribbons",
     priority: 10,
@@ -1577,6 +1601,7 @@ function computeTargetsForBeat(
     case "serve_sunnah_dates":
     case "pour_rosewater_mercy_act":
     case "pour_isfahan_quince_tea_act":
+    case "pour_damascus_cardamom_act":
     case "pour_mint_tea_act":
     case "pour_blossom_carafe_act":
     case "offer_barley_broth_act":
@@ -1632,12 +1657,16 @@ function computeTargetsForBeat(
     case "align_granada_quadrant_act":
     case "tune_granada_globe_act":
     case "sight_samarkand_sextant_act":
-    case "align_damascus_sundial_act":
     case "align_qibla_dial":
     case "place_mushaf_rahle":
     case "kindle_oud_mabkhara_act":
     case "inscribe_kufic_wisdom_act":
     case "inlay_alhambra_muqarnas_act":
+    case "shatter_chains":
+    case "carry_heavy_burden":
+    case "carve_qayrawan_minbar_act":
+    case "calibrate_samarkand_sextant_act":
+    case "align_damascus_sundial_act":
     case "weave_amber_tasbih_act":
     case "gild_lapis_tile_act":
     case "inlay_pearl_rahle_act":

@@ -379,6 +379,7 @@ async function run() {
   assert.ok(
     dense112Plan.beats.length >= 106 && dense112Plan.beats.length <= 132,
     `Expected Pass 46 denser 224s beat count in [106..120], got ${dense112Plan.beats.length}`,
+
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

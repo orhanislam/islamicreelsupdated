@@ -162,6 +162,10 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
             `radial-gradient(ellipse 68% 20% at 50% 38%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "96, 165, 250" : "45, 212, 191"}, ${(0.032 + 0.010 * Math.sin(tSec * 1.04 + 0.5)).toFixed(3)}) 0%, rgba(253, 224, 132, ${(0.018 + 0.006 * Math.cos(tSec * 0.92 + 0.4)).toFixed(3)}) 48%, transparent 76%)`,
             /* Pass 52: World-aware C∞ Samarkand lapis-turquoise & Cairo Mamluk amber sanctuary vault rim sharpening figure-ground depth */
             `radial-gradient(ellipse 69% 19% at 50% 34%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "59, 130, 246" : "251, 191, 36"}, ${(0.030 + 0.010 * Math.sin(tSec * 1.02 + 0.6)).toFixed(3)}) 0%, rgba(45, 212, 191, ${(0.016 + 0.005 * Math.cos(tSec * 0.90 + 0.3)).toFixed(3)}) 48%, transparent 76%)`,
+            /* Pass 50: World-aware C∞ Qayrawan honey-gold & Samarkand lapis sanctuary vault balance elevating 3D/2D figure-ground contrast */
+            `radial-gradient(ellipse 70% 21% at 50% 44%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "96, 165, 250" : "217, 155, 43"}, ${(0.032 + 0.011 * Math.sin(tSec * 1.02 + 0.7)).toFixed(3)}) 0%, rgba(254, 243, 199, ${(0.016 + 0.005 * Math.cos(tSec * 0.90)).toFixed(3)}) 48%, transparent 76%)`,
+
+
             /* Pass 53: World-aware C∞ Damascus Umayyad emerald & Cordoba Mezquita amber sanctuary vault rim sharpening 3D/2D contrast */
             `radial-gradient(ellipse 68% 19% at 50% 40%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "16, 185, 129" : "245, 158, 11"}, ${(0.030 + 0.010 * Math.sin(tSec * 1.01 + 0.5)).toFixed(3)}) 0%, rgba(254, 240, 138, ${(0.015 + 0.005 * Math.cos(tSec * 0.89 + 0.4)).toFixed(3)}) 48%, transparent 76%)`,
           ].join(", "),

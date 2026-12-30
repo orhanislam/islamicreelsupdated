@@ -151,6 +151,8 @@ export type DawahLightingMoodId =
   | "isfahan_turquoise_gold_vault"
   | "samarkand_lapis_gold_observatory"
   | "cairo_mamluk_amber_sanctuary"
+  | "qayrawan_honey_teak_sanctuary"
+  | "samarkand_lapis_meridian_twilight"
   | "damascus_umayyad_emerald_dawn"
   | "cordoba_mezquita_crimson_gold_dusk";
 
@@ -329,6 +331,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "isfahan_turquoise_gold_vault",
   "samarkand_lapis_gold_observatory",
   "cairo_mamluk_amber_sanctuary",
+  "qayrawan_honey_teak_sanctuary",
+  "samarkand_lapis_meridian_twilight",
   "damascus_umayyad_emerald_dawn",
   "cordoba_mezquita_crimson_gold_dusk",
 ] as const;
@@ -2576,6 +2580,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.20,
     warmthShift: 0.22,
   },
+  qayrawan_honey_teak_sanctuary: {
+    id: "qayrawan_honey_teak_sanctuary",
+    labelBg: "Кайруан Меден Тиков Минбар",
+    skyTopTint: "#1C120B",
+    skyBottomTint: "#8C4E22",
+    accentGlow: "#FDE68A",
+    shadowTint: "#110B07",
+    fogColor: "rgba(217, 155, 43, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.27,
+    warmthShift: 0.36,
+  },
+  samarkand_lapis_meridian_twilight: {
+    id: "samarkand_lapis_meridian_twilight",
+    labelBg: "Самарканд Лазурен Меридианен Здрач",
+    skyTopTint: "#08172E",
+    skyBottomTint: "#1B4B7A",
+    accentGlow: "#FEF08A",
+    shadowTint: "#050E1C",
+    fogColor: "rgba(96, 165, 250, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.20,
+    sunAngleRad: 0.22,
+    warmthShift: 0.18,
+  },
   damascus_umayyad_emerald_dawn: {
     id: "damascus_umayyad_emerald_dawn",
     labelBg: "Дамаска Омаядска Изумрудена Зора",
@@ -2883,6 +2913,9 @@ export type CinemaTransitionId =
   | "samarkand_turquoise_sextant_iris"
   | "cairo_mamluk_amber_arch_veil"
   | "bukhara_gilded_shamsa_unfurl"
+  | "qayrawan_teak_rosette_iris"
+  | "samarkand_meridian_arc_veil"
+  | "bukhara_lapis_gilded_cascade"
   | "damascus_emerald_sundial_iris"
   | "cordoba_voussoir_arch_veil"
   | "umayyad_gilded_mosaic_unfurl";
@@ -3099,6 +3132,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "samarkand_turquoise_sextant_iris",
   "cairo_mamluk_amber_arch_veil",
   "bukhara_gilded_shamsa_unfurl",
+  "qayrawan_teak_rosette_iris",
+  "samarkand_meridian_arc_veil",
+  "bukhara_lapis_gilded_cascade",
   "damascus_emerald_sundial_iris",
   "cordoba_voussoir_arch_veil",
   "umayyad_gilded_mosaic_unfurl",

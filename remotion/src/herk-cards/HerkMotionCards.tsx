@@ -1064,21 +1064,26 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               {/* Pass 47: C∞ Fez Qarawiyyin turquoise-gold zellige filigree diamond accent */}
               {/* Pass 49: C∞ Alhambra amber-gold & Isfahan turquoise muqarnas crest diamond accent */}
               {/* Pass 50: C∞ Granada Alhambra cobalt-gold muqarnas filigree diamond accent */}
+              {/* Pass 50: C∞ Qayrawan honey-gold & Samarkand lapis rosette crest diamond accent */}
               {/* Pass 52: C∞ Samarkand lapis-turquoise & Cairo Mamluk gold shamsa filigree diamond accent */}
               {/* Pass 53: C∞ Damascus Umayyad emerald & Cordoba Mezquita gold shamsa filigree diamond accent */}
+
               <div
                 aria-hidden="true"
                 style={{
                   position: "absolute",
                   bottom: 3.5,
                   left: "50%",
-                  width: 7.0,
-                  height: 7.0,
+                  width: 6.8,
+                  height: 6.8,
                   borderRadius: 1.5,
-                  background: "linear-gradient(135deg, #10B981 0%, #FEF08A 52%, #D97706 100%)",
+
+
+                  background: "linear-gradient(135deg, #3B82F6 0%, #FEF08A 52%, #F59E0B 100%)",
                   boxShadow: `0 0 11px rgba(245, 199, 107, ${(0.60 * statSheenEnv).toFixed(3)})`,
                   transform: `translateX(-50%) rotate(45deg) scale(${(0.70 + 0.30 * statSheenEnv).toFixed(3)})`,
                   opacity: (0.50 + 0.30 * statSheenEnv).toFixed(3),
+
                   pointerEvents: "none",
                 }}
               />
