@@ -399,6 +399,22 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                   depthWrite={false}
                 />
               </mesh>
+              {/* Pass 27: Hanging pierced brass sanctuary qandil pendant centered beneath the Mihrab crown */}
+              <group position={[0, 2.38, 0.18]} rotation={[0, 0, Math.sin(tSec * 0.9) * 0.035]}>
+                <mesh position={[0, 0.24, 0]}>
+                  <cylinderGeometry args={[0.012, 0.012, 0.48, 6]} />
+                  <meshStandardMaterial color="#D4AF37" metalness={0.86} roughness={0.22} />
+                </mesh>
+                <mesh position={[0, -0.04, 0]}>
+                  <cylinderGeometry args={[0.09, 0.065, 0.22, 8]} />
+                  <meshStandardMaterial
+                    color="#FFF6D4"
+                    emissive="#F6C863"
+                    emissiveIntensity={1.22 * warmFlicker}
+                    roughness={0.18}
+                  />
+                </mesh>
+              </group>
               {/* Pass 17: Flanking sculpted brass sanctuary floor lanterns framing the Mihrab niche */}
               {[-1.36, 1.36].map((fx, fi) => (
                 <group key={`mihrab-floor-lamp-${fi}`} position={[fx, 0, 0.24]}>

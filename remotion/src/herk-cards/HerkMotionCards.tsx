@@ -500,6 +500,23 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                       pointerEvents: "none",
                     }}
                   />
+                  {/* Pass 27: C2-eased golden top-edge filigree hairline framing each lit steps_ladder row */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      left: 18,
+                      right: 18,
+                      height: 2,
+                      borderRadius: 999,
+                      background: `linear-gradient(90deg, transparent 0%, ${palette.accent} 50%, transparent 100%)`,
+                      transform: `scaleX(${(0.2 + 0.8 * litSmooth).toFixed(3)})`,
+                      transformOrigin: "center center",
+                      opacity: litSmooth * 0.78,
+                      pointerEvents: "none",
+                    }}
+                  />
                   {/* Pass 11: Deterministic C∞ specular golden shimmer across active steps_ladder card (0% wrap flash) */}
                   {/* Pass 12: Deterministic C∞ golden completion shimmer sweep across lit steps_ladder row (Pass 15 deduplicated single-pass sheen) */}
                   {litSmooth > 0.04 && (() => {

@@ -712,7 +712,10 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "crescent_minaret_dawn_curtain" ||
     t === "astrolabe_compass_aperture_bloom" ||
     t === "brazier_hearth_lantern_veil" ||
-    t === "pomegranate_arch_petal_part"
+    t === "pomegranate_arch_petal_part" ||
+    t === "qandil_filigree_halo_iris" ||
+    t === "kufic_scroll_ribbon_unfurl" ||
+    t === "sabil_arch_crystal_veil"
   );
 }
 
@@ -5660,6 +5663,120 @@ export function compositeExtendedCinemaTransition(params: {
     if (rimA > 0.01) {
       strokeOpticalGoldRim(() => tracePetalArch(Math.max(6, hw), Math.max(6, hh)), rimA, 1.04);
       strokeOpticalGoldRim(() => tracePetalArch(Math.max(4, hw * 0.88), Math.max(4, hh * 0.88)), rimA * 0.48, 0.76);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "qandil_filigree_halo_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.62, H * 0.62);
+    const r = e * maxR;
+    const rot = e * Math.PI * 0.25;
+    const traceFiligree = (rad: number, angleOff: number) => {
+      ctx.beginPath();
+      const petals = 16;
+      for (let i = 0; i < petals * 2; i++) {
+        const a = (i / (petals * 2)) * Math.PI * 2 + angleOff;
+        const rr = i % 2 === 0 ? rad : rad * 0.84;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 2) {
+      ctx.save();
+      traceFiligree(r, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.76;
+    if (rimA > 0.01 && r > 6) {
+      strokeOpticalGoldRim(() => traceFiligree(r, rot), rimA, 1.04);
+      strokeOpticalGoldRim(() => traceFiligree(r * 0.90, -rot * 0.5), rimA * 0.46, 0.74);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "kufic_scroll_ribbon_unfurl") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.52 * e;
+    if (halfW > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cx - halfW, 0, halfW * 2, H);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.78;
+    if (rimA > 0.01 && halfW > 4) {
+      strokeOpticalGoldRim(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(cx - halfW, 0);
+          ctx.lineTo(cx - halfW, H);
+          ctx.moveTo(cx + halfW, 0);
+          ctx.lineTo(cx + halfW, H);
+        },
+        rimA,
+        1.08,
+      );
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "sabil_arch_crystal_veil") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.52;
+    const hw = W * 0.65 * e;
+    const hh = H * 0.65 * e;
+    const traceSabilArch = (rw: number, rh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - rh);
+      ctx.bezierCurveTo(cx + rw * 0.92, cy - rh * 0.56, cx + rw * 1.04, cy + rh * 0.28, cx + rw * 0.86, cy + rh);
+      ctx.lineTo(cx - rw * 0.86, cy + rh);
+      ctx.bezierCurveTo(cx - rw * 1.04, cy + rh * 0.28, cx - rw * 0.92, cy - rh * 0.56, cx, cy - rh);
+      ctx.closePath();
+    };
+    if (hw > 1 && hh > 1) {
+      ctx.save();
+      traceSabilArch(hw, hh);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.76;
+    if (rimA > 0.01 && hw > 6) {
+      strokeOpticalGoldRim(() => traceSabilArch(hw, hh), rimA, 1.04);
+      strokeOpticalGoldRim(() => traceSabilArch(hw * 0.89, hh * 0.89), rimA * 0.46, 0.76);
     }
     if (t > 0.96) {
       ctx.save();

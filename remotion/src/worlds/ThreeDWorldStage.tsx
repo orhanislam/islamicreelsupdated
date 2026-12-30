@@ -385,6 +385,16 @@ const SceneContents: React.FC<{
                   depthWrite={false}
                 />
               </mesh>
+              {/* Pass 27: Low-poly carved golden octagonal sanctuary threshold compass inlay */}
+              <mesh rotation={[-Math.PI / 2, 0, Math.PI / 8 + tSec * 0.04]} position={[0, 0.026, 0.65]}>
+                <ringGeometry args={[0.92, 1.06, 8]} />
+                <meshBasicMaterial
+                  color="#FFF6D6"
+                  transparent
+                  opacity={0.22 + 0.06 * Math.sin(tSec * 2.2 + 0.5)}
+                  depthWrite={false}
+                />
+              </mesh>
             </group>
 
             {/* Flanking 3D Colonnade Pillars receding into depth + Pass 11/Pass 12 glowing brass pillar sconces */}

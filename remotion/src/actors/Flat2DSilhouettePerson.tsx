@@ -640,10 +640,115 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
+          {realAction === "symbolic_astrolabe_meridian_rose" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.72));
+            const rotDeg = (tSec * 14) % 360;
+            return (
+              <g transform={`translate(${cx}, ${groundY - 210})`}>
+                <circle cx={0} cy={0} r={118 * (0.52 + 0.48 * bloomP)} fill="none" stroke={rim} strokeWidth={4} opacity={0.86} />
+                <circle cx={0} cy={0} r={82 * (0.52 + 0.48 * bloomP)} fill="none" stroke="#FFF7D6" strokeWidth={2.4} opacity={0.76} />
+                <g transform={`rotate(${rotDeg.toFixed(2)})`}>
+                  {Array.from({ length: 12 }, (_, idx) => {
+                    const ang = (idx / 12) * Math.PI * 2;
+                    const r1 = 30 * (0.52 + 0.48 * bloomP);
+                    const r2 = 114 * (0.52 + 0.48 * bloomP);
+                    return (
+                      <line
+                        key={`astro-spoke-${idx}`}
+                        x1={Math.cos(ang) * r1}
+                        y1={Math.sin(ang) * r1}
+                        x2={Math.cos(ang) * r2}
+                        y2={Math.sin(ang) * r2}
+                        stroke={idx % 2 === 0 ? "#FEF3C7" : rim}
+                        strokeWidth={idx % 2 === 0 ? 3.2 : 2.0}
+                      />
+                    );
+                  })}
+                </g>
+              </g>
+            );
+          })()}
+          {realAction === "symbolic_pomegranate_courtyard_bloom" && (() => {
+            const growP = easeInOut(clamp01(p / 0.74));
+            return (
+              <g transform={`translate(${cx}, ${groundY - 24})`}>
+                <rect x={-114} y={-24} width={228} height={44} rx={10} fill="#475569" stroke={rim} strokeWidth={3} />
+                <ellipse cx={0} cy={-24} rx={98} ry={13} fill="#38BDF8" opacity={0.75} />
+                <path
+                  d={`M -56 -24 Q -12 ${(-90 * (0.4 + 0.6 * growP)).toFixed(1)} 48 ${(-142 * (0.4 + 0.6 * growP)).toFixed(1)}`}
+                  fill="none"
+                  stroke="#78350F"
+                  strokeWidth={6}
+                  strokeLinecap="round"
+                />
+                {[0, 1, 2].map((bi) => (
+                  <circle
+                    key={`pom-bloom-${bi}`}
+                    cx={-22 + bi * 34}
+                    cy={-68 - bi * 32 * (0.4 + 0.6 * growP)}
+                    r={6 + 6 * growP}
+                    fill="#EF4444"
+                    stroke="#FEF3C7"
+                    strokeWidth={1.8}
+                  />
+                ))}
+              </g>
+            );
+          })()}
+          {realAction === "symbolic_kufic_vellum_scroll" && (() => {
+            const unfurlP = easeInOut(clamp01(p / 0.72));
+            const halfW = lerp(34, 146, unfurlP);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 196})`}>
+                <rect x={-halfW} y={-78} width={halfW * 2} height={156} rx={10} fill="#FEF3C7" stroke={rim} strokeWidth={3.2} />
+                <rect x={-halfW - 10} y={-92} width={20} height={184} rx={8} fill="#78350F" stroke={rim} strokeWidth={2.5} />
+                <rect x={halfW - 10} y={-92} width={20} height={184} rx={8} fill="#78350F" stroke={rim} strokeWidth={2.5} />
+                {unfurlP > 0.14 && [-32, 0, 32].map((ry) => (
+                  <line
+                    key={`kufic-row-${ry}`}
+                    x1={-(halfW - 26) * unfurlP}
+                    y1={ry}
+                    x2={(halfW - 26) * unfurlP}
+                    y2={ry}
+                    stroke="#B45309"
+                    strokeWidth={4}
+                    strokeLinecap="round"
+                  />
+                ))}
+              </g>
+            );
+          })()}
+          {realAction === "symbolic_sabil_marble_arch_spring" && (() => {
+            const flowP = easeInOut(clamp01(p / 0.72));
+            return (
+              <g transform={`translate(${cx}, ${groundY - 24})`}>
+                <path d="M -112 -18 L -112 -164 Q 0 -256 112 -164 L 112 -18 Z" fill="#334155" stroke={rim} strokeWidth={3.2} />
+                <path d="M -72 -22 L -72 -148 Q 0 -216 72 -148 L 72 -22 Z" fill="#0F172A" stroke={rim} strokeWidth={2.4} />
+                <rect x={-122} y={-24} width={244} height={44} rx={10} fill="#475569" stroke={rim} strokeWidth={3} />
+                <ellipse cx={0} cy={-24} rx={104} ry={14} fill="#14B8A6" opacity={0.82} />
+                <circle cx={0} cy={-130} r={11} fill={rim} />
+                {flowP > 0.05 && (
+                  <line
+                    x1={0}
+                    y1={-124}
+                    x2={Math.sin(tSec * 4.5) * 2.5}
+                    y2={-124 + flowP * 100}
+                    stroke="#CCFBF1"
+                    strokeWidth={6 + 3 * flowP}
+                    strokeLinecap="round"
+                  />
+                )}
+              </g>
+            );
+          })()}
           {realAction !== "symbolic_open_book_revelation" &&
             realAction !== "symbolic_chains_shatter" &&
             realAction !== "symbolic_zellige_star_bloom" &&
-            realAction !== "symbolic_silver_ewer_purification" && (
+            realAction !== "symbolic_silver_ewer_purification" &&
+            realAction !== "symbolic_astrolabe_meridian_rose" &&
+            realAction !== "symbolic_pomegranate_courtyard_bloom" &&
+            realAction !== "symbolic_kufic_vellum_scroll" &&
+            realAction !== "symbolic_sabil_marble_arch_spring" && (
             <g>
               {[0, 1, 2, 3].map((i) => {
                 const f = ((tSec * 0.55 + i / 4) % 1 + 1) % 1;
@@ -714,7 +819,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     realAction === "share_charity_bowl_brother" ||
     realAction === "share_hospitality_lentil_brother" ||
     realAction === "share_dates_milk_brother" ||
-    realAction === "share_hospitality_honey_milk_brother"
+    realAction === "share_hospitality_honey_milk_brother" ||
+    realAction === "share_hospitality_tea_brother"
   ) {
     showSecond = true;
     const approach = clamp01(p / 0.45);
@@ -794,6 +900,23 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
       robeFlare: 0.18 + low * 0.08,
     };
     rig = blendRig(RIG_IDLE, brazierRig, stoopU);
+  } else if (realAction === "tend_courtyard_olive_qandil") {
+    curX = cx - 54;
+    curFacing = 1;
+    const reachU = easeInOut(clamp01((p - 0.10) / 0.46));
+    const sway = Math.sin(tSec * 2.4) * 0.045 * reachU;
+    const qandilRig: SvgPoseRig = {
+      ...RIG_IDLE,
+      pelvisDrop: 1,
+      torsoLean: -0.06 * reachU,
+      headTilt: -0.24 * reachU,
+      lShoulder: 0.42 * reachU,
+      lElbow: 0.58,
+      rShoulder: 1.88 + sway,
+      rElbow: 0.28 - sway * 0.4,
+      robeFlare: 0.16 + reachU * 0.06,
+    };
+    rig = blendRig(RIG_IDLE, qandilRig, reachU);
   } else if (realAction === "reconcile_two_brothers") {
     showSecond = true;
     // Start facing each other from distance (avoid abrupt 1-frame 180° flip!) -> hesitant pause -> warm walk together -> embrace/handshake!
@@ -1257,7 +1380,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_hospitality_lentil_brother" ||
           realAction === "share_dates_milk_brother" ||
           realAction === "share_charity_bread_brother" ||
-          realAction === "share_hospitality_honey_milk_brother") && skSecond && (() => {
+          realAction === "share_hospitality_honey_milk_brother" ||
+          realAction === "share_hospitality_tea_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
           const arcLift = arcBell * arcBell;
@@ -1267,10 +1391,13 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           const isBowl =
             realAction === "share_charity_bowl_brother" ||
             realAction === "share_hospitality_lentil_brother" ||
-            realAction === "share_hospitality_honey_milk_brother";
+            realAction === "share_hospitality_honey_milk_brother" ||
+            realAction === "share_hospitality_tea_brother";
           const isCopperLentil = realAction === "share_hospitality_lentil_brother";
           const isDatesMilk = realAction === "share_dates_milk_brother";
-          const isHoneyMilk = realAction === "share_hospitality_honey_milk_brother";
+          const isHoneyMilk =
+            realAction === "share_hospitality_honey_milk_brother" ||
+            realAction === "share_hospitality_tea_brother";
           return (
             <g>
               {/* Pass 18: Warm floor hospitality light bridge unifying both silhouettes (Pass 22/23/24 extended) */}
@@ -1493,6 +1620,24 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
                   })}
                 </g>
               )}
+            </g>
+          );
+        })()}
+
+        {/* Pass 27: Tend Courtyard Olive Qandil — hanging brass chain & glowing olive-oil sanctuary lamp */}
+        {realAction === "tend_courtyard_olive_qandil" && (() => {
+          const glowU = easeInOut(clamp01((p - 0.24) / 0.44));
+          const sway = Math.sin(tSec * 2.0) * 6;
+          const qx = curX + curFacing * 114 + sway;
+          const qy = groundY - 256;
+          const flameBreath = 0.88 + 0.12 * Math.sin(tSec * 4.2);
+          return (
+            <g>
+              <line x1={curX + curFacing * 114} y1={qy - 150} x2={qx} y2={qy - 24} stroke={rim} strokeWidth={2.8} />
+              <circle cx={qx} cy={qy} r={48 + glowU * 42} fill={rim} opacity={0.18 + glowU * 0.22 * flameBreath} />
+              <path d={`M ${qx - 22} ${qy - 8} Q ${qx} ${qy - 32} ${qx + 22} ${qy - 8} Z`} fill="#D97706" stroke={rim} strokeWidth={2.4} />
+              <path d={`M ${qx - 16} ${qy - 8} L ${qx + 16} ${qy - 8} Q ${qx + 10} ${qy + 22} ${qx} ${qy + 28} Q ${qx - 10} ${qy + 22} ${qx - 16} ${qy - 8} Z`} fill="#FEF08A" stroke={rim} strokeWidth={2.2} />
+              <ellipse cx={qx} cy={qy + 4} rx={5 + 2 * glowU} ry={(10 + 7 * glowU) * flameBreath} fill="#FFFBEB" />
             </g>
           );
         })()}

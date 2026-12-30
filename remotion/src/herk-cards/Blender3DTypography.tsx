@@ -620,7 +620,19 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                       borderRadius: 999,
                       background:
                         "linear-gradient(90deg, rgba(245,199,107,0) 0%, rgba(255,234,148,0.92) 28%, rgba(255,250,224,1) 50%, rgba(255,234,148,0.92) 72%, rgba(245,199,107,0) 100%)",
-                      boxShadow: `0 0 14px ${palette.accentGlow}`,
+                      boxShadow: `0 0 ${(14 + 6 * Math.sin(tSec * 2.1)).toFixed(1)}px ${palette.accentGlow}`,
+                    }}
+                  />
+                  {/* Pass 27: Synchronized golden calligraphic zenith jewel dot */}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 5,
+                      height: 5,
+                      borderRadius: 999,
+                      background: "#FFFDF2",
+                      boxShadow: `0 0 10px ${palette.accentGlow}`,
+                      opacity: (0.72 + 0.24 * Math.sin(tSec * 2.4)).toFixed(3),
                     }}
                   />
                   <span

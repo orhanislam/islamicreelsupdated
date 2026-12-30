@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "qandil_filigree_halo_iris" ||
+    transition === "kufic_scroll_ribbon_unfurl" ||
+    transition === "sabil_arch_crystal_veil"
+  ) {
+    base = 0.767; // 46 intermediate frames @ 60fps for Pass 27 qandil filigree halo iris, kufic scroll ribbon unfurl & sabil arch crystal veil
+  } else if (
     transition === "zellige_octagram_petal_iris" ||
     transition === "zamzam_arch_cascade_curtain" ||
     transition === "candelabra_tri_arch_reveal"

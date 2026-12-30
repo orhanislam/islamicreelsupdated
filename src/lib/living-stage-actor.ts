@@ -3069,6 +3069,82 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "qandil_olive_amber_aurora") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 250;
+      const ag = ctx.createRadialGradient(cx, cy, 10, cx, cy, 175);
+      ag.addColorStop(0, `rgba(255, 236, 152, ${(0.36 * env).toFixed(3)})`);
+      ag.addColorStop(1, "rgba(245, 180, 62, 0)");
+      ctx.fillStyle = ag;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 175, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < 3; i++) {
+        const ru = (((tSec * 0.46 + i * 0.333) % 1) + 1) % 1;
+        const rSin = Math.sin(ru * Math.PI);
+        ctx.strokeStyle = `rgba(255, 240, 176, ${(rSin * rSin * env * 0.62).toFixed(3)})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 24 + ru * 116, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "kufic_gold_ink_shimmer") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 140;
+      for (let k = 0; k < 8; k++) {
+        const ku = (((tSec * 0.44 + k * 0.125) % 1) + 1) % 1;
+        const kSin = Math.sin(ku * Math.PI);
+        const kx = cx + (k - 3.5) * 42 + Math.sin(tSec * 1.8 + k * 1.3) * 14 + wind01 * 18 * ku;
+        const ky = cy + 20 - ku * 195;
+        ctx.fillStyle = `rgba(255, 232, 138, ${(kSin * kSin * env * 0.78).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(kx, ky - 5);
+        ctx.lineTo(kx + 4, ky);
+        ctx.lineTo(kx, ky + 5);
+        ctx.lineTo(kx - 4, ky);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "sabil_crystal_water_arcs") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const oy = floorY - 14;
+      for (let i = 0; i < 3; i++) {
+        const ru = (((tSec * 0.58 + i * 0.333) % 1) + 1) % 1;
+        const rSin = Math.sin(ru * Math.PI);
+        ctx.strokeStyle = `rgba(153, 246, 228, ${(rSin * rSin * env * 0.68).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(cx, oy, 26 + ru * 142, 6 + ru * 22, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let d = 0; d < 6; d++) {
+        const du = (((tSec * 0.62 + d * 0.166) % 1) + 1) % 1;
+        const dSin = Math.sin(du * Math.PI);
+        const dx = cx + (d - 2.5) * 32;
+        const dy = oy - 16 - dSin * 88;
+        ctx.fillStyle = `rgba(204, 251, 241, ${(dSin * dSin * env * 0.78).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 2.2 + dSin * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 }
 
