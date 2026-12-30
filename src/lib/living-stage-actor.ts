@@ -3668,6 +3668,79 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "chamomile_golden_steam_ribbons") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const oy = floorY - 38;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 4; i++) {
+        const su = (((tSec * 0.44 + i * 0.25) % 1) + 1) % 1;
+        const sSin = Math.sin(su * Math.PI);
+        const sx = cx + (i - 1.5) * 34 + Math.sin(tSec * 1.9 + i * 1.5) * 14 + wind01 * 12 * su;
+        const sy = oy - 24 - su * 210;
+        ctx.strokeStyle = `rgba(255, 246, 204, ${(sSin * sSin * env * 0.68).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 18);
+        ctx.quadraticCurveTo(sx + 12, sy, sx - 6, sy - 18);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "scriptorium_gold_leaf_motes") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const oy = floorY - 56;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let k = 0; k < 8; k++) {
+        const ku = (((tSec * 0.36 + k * 0.125) % 1) + 1) % 1;
+        const kSin = Math.sin(ku * Math.PI);
+        const kx = cx + (k - 3.5) * 36 + Math.sin(tSec * 1.6 + k * 1.3) * 16;
+        const ky = oy - 20 - ku * 220;
+        ctx.fillStyle = `rgba(255, 236, 148, ${(kSin * kSin * env * 0.80).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(kx, ky - 4.2 * kSin - 1.2);
+        ctx.lineTo(kx + 4.2 * kSin + 1.2, ky);
+        ctx.lineTo(kx, ky + 4.2 * kSin + 1.2);
+        ctx.lineTo(kx - 4.2 * kSin - 1.2, ky);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "sundial_meridian_sunbeam_arc") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const oy = floorY - 26;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let r = 0; r < 3; r++) {
+        const ru = (((tSec * 0.42 + r * 0.333) % 1) + 1) % 1;
+        const rSin = Math.sin(ru * Math.PI);
+        ctx.strokeStyle = `rgba(255, 238, 162, ${(rSin * rSin * env * 0.62).toFixed(3)})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(cx, oy, 38 + ru * 165, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+      }
+      const ang = -Math.PI * 0.72 + Math.sin(tSec * 0.9) * 0.24;
+      ctx.strokeStyle = `rgba(255, 248, 210, ${(env * 0.56).toFixed(3)})`;
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.moveTo(cx, oy);
+      ctx.lineTo(cx + Math.cos(ang) * 210, oy + Math.sin(ang) * 210);
+      ctx.stroke();
+      ctx.restore();
+    }
   } else if (ev.kind === "fanous_starlight_filigree_rays") {
     const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
     const env = bell * bell;
@@ -3797,6 +3870,75 @@ function renderSingleStageEventFg(
         ctx.ellipse(cx, oy, 26 + ru * 134, 5 + ru * 20, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
+      ctx.restore();
+    }
+  } else if (ev.kind === "thuluth_gilded_ink_motes") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 420 + 330;
+      const cy = floorY - 165;
+      ctx.globalCompositeOperation = "screen";
+      for (let k = 0; k < 6; k++) {
+        const mu = (((tSec * 0.56 + k * 0.166) % 1) + 1) % 1;
+        const mSin = Math.sin(mu * Math.PI);
+        const mx = cx + (k - 2.5) * 32 + Math.sin(tSec * 1.9 + k * 1.3) * 14;
+        const my = cy - mu * 136;
+        ctx.fillStyle = k % 2 === 0
+          ? `rgba(255, 236, 168, ${(mSin * mSin * env * 0.80).toFixed(3)})`
+          : `rgba(110, 231, 183, ${(mSin * mSin * env * 0.78).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.8 + mSin * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "turquoise_mosaic_star_rays") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 420 + 330;
+      const cy = floorY - 185;
+      ctx.globalCompositeOperation = "screen";
+      const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, 136 * env + 42);
+      g.addColorStop(0, `rgba(94, 234, 212, ${(0.36 * env).toFixed(3)})`);
+      g.addColorStop(0.55, `rgba(245, 199, 107, ${(0.20 * env).toFixed(3)})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 136 * env + 42, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(94, 234, 212, ${(0.52 * env).toFixed(3)})`;
+      ctx.lineWidth = 2.4;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + tSec * 0.24;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 20, cy + Math.sin(a) * 20);
+        ctx.lineTo(cx + Math.cos(a) * (64 + 66 * env), cy + Math.sin(a) * (64 + 66 * env));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "silver_sundial_meridian_beam") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 420 + 330;
+      const cy = floorY - 140;
+      ctx.globalCompositeOperation = "screen";
+      const beamG = ctx.createLinearGradient(cx, cy, cx + Math.sin(tSec * 0.8) * 32, cy - 220);
+      beamG.addColorStop(0, `rgba(255, 248, 214, ${(0.42 * env).toFixed(3)})`);
+      beamG.addColorStop(1, "rgba(255, 248, 214, 0)");
+      ctx.strokeStyle = beamG;
+      ctx.lineWidth = 10 * env + 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.sin(tSec * 0.8) * 32, cy - 220);
+      ctx.stroke();
       ctx.restore();
     }
   } else if (ev.kind === "hibiscus_ruby_steam_veils") {

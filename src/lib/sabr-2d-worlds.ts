@@ -197,10 +197,16 @@ export function resolveTransitionDurationSec(
   if (
     transition === "clepsydra_golden_sand_iris" ||
     transition === "turquoise_fanous_octagram_veil" ||
-    transition === "hibiscus_arch_crimson_curtain"
+    transition === "hibiscus_arch_crimson_curtain" ||
+    transition === "turquoise_mosaic_rosette_iris" ||
+    transition === "thuluth_gilded_folio_unfurl" ||
+    transition === "sundial_meridian_sweep_veil"
   ) {
-    base = 0.900; // 54 intermediate frames @ 60fps for Pass 36 clepsydra golden sand iris, turquoise fanous octagram veil & hibiscus arch crimson curtain
+    base = 0.900; // 54 intermediate frames @ 60fps for Pass 35-38 optical transitions
   } else if (
+    transition === "damascus_fanous_lattice_iris" ||
+    transition === "sundial_meridian_gold_wipe" ||
+    transition === "scriptorium_gold_leaf_curtain" ||
     transition === "fanous_starlight_lattice_iris" ||
     transition === "waqf_parchment_emerald_unfurl" ||
     transition === "myrtle_courtyard_dew_veil" ||
@@ -208,7 +214,7 @@ export function resolveTransitionDurationSec(
     transition === "oasis_well_starlight_iris" ||
     transition === "brazier_ember_arch_parting"
   ) {
-    base = 0.867; // 52 intermediate frames @ 60fps for Pass 34 fanous starlight lattice iris, waqf parchment emerald unfurl & myrtle courtyard dew veil
+    base = 0.867; // 52 intermediate frames @ 60fps for Pass 34/35 optical transitions
   } else if (
     transition === "amber_qandil_halo_curtain" ||
     transition === "qibla_meridian_gold_parting" ||

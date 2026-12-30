@@ -79,8 +79,12 @@ export type NoorTransitionKind =
   | "blossom_courtyard_arch_curtain"
   | "fanous_filigree_octagram_bloom"
   | "myrtle_arch_fountain_curtain"
+  | "damascus_turquoise_rosette_bloom"
+  | "samovar_amber_arch_curtain"
   | "barley_hearth_warm_prism"
   | "qibla_star_compass_bloom"
+  | "damascus_fanous_rosette_bloom"
+  | "sundial_meridian_arch_curtain"
   | "mint_tea_amber_prism"
   | "kufic_scriptorium_gold_iris"
   | "turquoise_fanous_star_prism"
@@ -97,17 +101,21 @@ export function resolveNoorTransitionDurationSec(
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (
+    kind === "damascus_turquoise_rosette_bloom" ||
+    kind === "samovar_amber_arch_curtain" ||
     kind === "turquoise_fanous_star_prism" ||
     kind === "clepsydra_sand_gold_iris"
   ) {
-    base = 1.000; // 60 intermediate frames @ 60fps for Pass 36 turquoise fanous star prism & clepsydra sand gold iris
-  } else if (
+    base = 1.000; // 60 intermediate frames @ 60fps for Pass 35-38 60-frame optical transitions
+  } else   if (
+    kind === "damascus_fanous_rosette_bloom" ||
+    kind === "sundial_meridian_arch_curtain" ||
     kind === "fanous_filigree_octagram_bloom" ||
     kind === "myrtle_arch_fountain_curtain" ||
     kind === "mint_tea_amber_prism" ||
     kind === "kufic_scriptorium_gold_iris"
   ) {
-    base = 0.967; // 58 intermediate frames @ 60fps for Pass 34 fanous filigree octagram bloom & myrtle arch fountain curtain
+    base = 0.967; // 58 intermediate frames @ 60fps for Pass 34/35 damascus fanous rosette, sundial meridian arch, fanous filigree octagram & myrtle arch fountain transitions
   } else if (kind === "olive_bough_sunbeam_prism" || kind === "mabkhara_filigree_halo_bloom") {
     base = 0.933; // 56 intermediate frames @ 60fps for Pass 33 olive bough sunbeam prism & mabkhara filigree halo bloom
   } else if (kind === "barley_hearth_warm_prism" || kind === "qibla_star_compass_bloom") {
@@ -286,8 +294,12 @@ export function pickTransitionKind(
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
       "turquoise_fanous_star_prism",
+      "damascus_turquoise_rosette_bloom",
+      "damascus_fanous_rosette_bloom",
+      "sundial_meridian_arch_curtain",
       "kufic_scriptorium_gold_iris",
       "fanous_filigree_octagram_bloom",
+      "myrtle_arch_fountain_curtain",
       "mabkhara_filigree_halo_bloom",
       "dallah_amber_rosette_bloom",
       "qibla_star_compass_bloom",
@@ -316,6 +328,7 @@ export function pickTransitionKind(
   ) {
     const dawnCycle: readonly NoorTransitionKind[] = [
       "clepsydra_sand_gold_iris",
+      "samovar_amber_arch_curtain",
       "mint_tea_amber_prism",
       "myrtle_arch_fountain_curtain",
       "cypress_arch_dawn_prism",
@@ -3679,6 +3692,98 @@ export function renderShotTransition(params: {
     return;
   }
 
+  if (kind === "damascus_fanous_rosette_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.62, H * 0.62);
+    const r = ease * maxR;
+    const rot = ease * Math.PI * 0.22;
+    const pulse = Math.sin(u * Math.PI);
+    const traceRosette = (rad: number, angleOff: number) => {
+      ctx.beginPath();
+      const lobes = 12;
+      for (let i = 0; i < lobes * 2; i++) {
+        const a = (i / (lobes * 2)) * Math.PI * 2 + angleOff;
+        const rr = i % 2 === 0 ? rad : rad * 0.80;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 2) {
+      ctx.save();
+      traceRosette(r, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && r > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.48);
+      ctx.lineWidth = 17;
+      traceRosette(r, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FFF8DE", pulse * 0.64);
+      ctx.lineWidth = 4.8;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.84, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "sundial_meridian_arch_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.52;
+    const maxR = Math.hypot(W * 0.64, H * 0.64);
+    const r = ease * maxR;
+    const pulse = Math.sin(u * Math.PI);
+    const traceArch = (rad: number) => {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rad * 0.84, rad * 1.08, 0, 0, Math.PI * 2);
+      ctx.closePath();
+    };
+    if (r > 2) {
+      ctx.save();
+      traceArch(r);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && r > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.46);
+      ctx.lineWidth = 16;
+      traceArch(r);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FFF8DE", pulse * 0.62);
+      ctx.lineWidth = 4.6;
+      traceArch(r * 0.92);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
   if (kind === "fanous_filigree_octagram_bloom") {
     const cx = W * 0.5;
     const cy = H * 0.48;
@@ -3852,6 +3957,98 @@ export function renderShotTransition(params: {
       ctx.lineWidth = 5.5;
       ctx.beginPath();
       ctx.arc(cx, cy, r * 0.85, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "damascus_turquoise_rosette_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.67;
+    const r = maxR * ease;
+    const rot = ease * 0.36;
+    const pulse = Math.sin(u * Math.PI);
+    const traceDamascusRosette = (rad: number, angleOff: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2 + angleOff;
+        const rr = i % 2 === 0 ? rad : rad * 0.72;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 2) {
+      ctx.save();
+      traceDamascusRosette(r, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && r > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#2DD4BF", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceDamascusRosette(r, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FFF8DE", pulse * 0.68);
+      ctx.lineWidth = 5.5;
+      traceDamascusRosette(r * 0.86, -rot * 0.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "samovar_amber_arch_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.66 * ease;
+    const halfH = H * 0.66 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceSamovarOgeeArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh);
+      ctx.bezierCurveTo(cx + hw * 0.90, cy - hh * 0.58, cx + hw * 1.06, cy + hh * 0.30, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.06, cy + hh * 0.30, cx - hw * 0.90, cy - hh * 0.58, cx, cy - hh);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceSamovarOgeeArch(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F59E0B", pulse * 0.46);
+      ctx.lineWidth = 18;
+      traceSamovarOgeeArch(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FFF4CC", pulse * 0.66);
+      ctx.lineWidth = 5.5;
+      traceSamovarOgeeArch(halfW * 0.90, halfH * 0.90);
       ctx.stroke();
       ctx.restore();
     }

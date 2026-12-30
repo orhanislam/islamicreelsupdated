@@ -225,6 +225,38 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 34: Low-poly carved Damascus archway brass suspension finials & warm sanctuary meridian halo ring */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.338, -4.4]}>
+          <ringGeometry args={[1.05, 1.18, 12]} />
+          <meshBasicMaterial
+            color={accentColor}
+            transparent
+            opacity={0.14 + 0.08 * Math.sin(tSec * 1.45)}
+            depthWrite={false}
+          />
+        </mesh>
+        {[-2.85, 2.85].map((fx, fi) => {
+          const fBreath = 0.90 + 0.10 * Math.sin(tSec * 2.4 + fi * 1.5);
+          return (
+            <group key={`pass34-damascus-finial-${fi}`} position={[fx, -2.4, -5.8]}>
+              <mesh position={[0, 0.72, 0]}>
+                <cylinderGeometry args={[0.09, 0.14, 1.44, 6]} />
+                <meshStandardMaterial color={stoneColor} roughness={0.44} metalness={0.30} />
+              </mesh>
+              <mesh position={[0, 1.54, 0]}>
+                <octahedronGeometry args={[0.13, 0]} />
+                <meshStandardMaterial
+                  color="#FFF6D6"
+                  emissive={accentColor}
+                  emissiveIntensity={1.10 * fBreath}
+                  metalness={0.78}
+                  roughness={0.22}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>
@@ -484,6 +516,32 @@ const SceneContents: React.FC<{
                     <mesh position={[0, 0.66, 0]}>
                       <coneGeometry args={[0.125, 0.14, 6]} />
                       <meshStandardMaterial color={accentColor} metalness={0.82} roughness={0.24} />
+                    </mesh>
+                  </group>
+                );
+              })}
+              {/* Pass 35: Twin low-poly hanging Damascus turquoise-mosaic archway qandil lanterns with C∞ pendulum sway */}
+              {[-1.18, 1.18].map((qx, qi) => {
+                const qSway = Math.sin(tSec * 1.65 + qi * 1.3) * 0.07;
+                const qGlow = 0.88 + 0.16 * Math.sin(tSec * 2.55 + qi * 1.5);
+                return (
+                  <group key={`arch-turquoise-qandil-${qi}`} position={[qx, 3.85, 0.35]} rotation={[0, 0, qSway]}>
+                    <mesh position={[0, -0.28, 0]}>
+                      <cylinderGeometry args={[0.014, 0.014, 0.56, 6]} />
+                      <meshStandardMaterial color={accentColor} metalness={0.86} roughness={0.22} />
+                    </mesh>
+                    <mesh position={[0, -0.64, 0]}>
+                      <octahedronGeometry args={[0.135, 0]} />
+                      <meshStandardMaterial
+                        color="#99F6E4"
+                        emissive="#2DD4BF"
+                        emissiveIntensity={1.12 * qGlow}
+                        roughness={0.18}
+                      />
+                    </mesh>
+                    <mesh position={[0, -0.49, 0]}>
+                      <coneGeometry args={[0.11, 0.12, 6]} />
+                      <meshStandardMaterial color={accentColor} metalness={0.84} roughness={0.22} />
                     </mesh>
                   </group>
                 );

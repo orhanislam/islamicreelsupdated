@@ -734,9 +734,15 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "fanous_starlight_lattice_iris" ||
     t === "waqf_parchment_emerald_unfurl" ||
     t === "myrtle_courtyard_dew_veil" ||
+    t === "turquoise_mosaic_rosette_iris" ||
+    t === "thuluth_gilded_folio_unfurl" ||
+    t === "sundial_meridian_sweep_veil" ||
     t === "amber_qandil_halo_curtain" ||
     t === "qibla_meridian_gold_parting" ||
     t === "sahn_rain_ripple_iris" ||
+    t === "damascus_fanous_lattice_iris" ||
+    t === "sundial_meridian_gold_wipe" ||
+    t === "scriptorium_gold_leaf_curtain" ||
     t === "kufic_gold_leaf_shimmer_veil" ||
     t === "oasis_well_starlight_iris" ||
     t === "brazier_ember_arch_parting" ||
@@ -6537,6 +6543,110 @@ export function compositeExtendedCinemaTransition(params: {
     return;
   }
 
+  if (transition === "damascus_fanous_lattice_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.65;
+    const r = maxR * e;
+    const traceFanous = (rad: number) => {
+      ctx.beginPath();
+      const pts = 24;
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2 - Math.PI / 2 + e * 0.36;
+        const rr = i % 2 === 0 ? rad * 1.07 : rad * 0.84;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 1.5) {
+      ctx.save();
+      traceFanous(r);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.80;
+    if (rimA > 0.01 && r > 6) {
+      strokeOpticalGoldRim(() => traceFanous(r), rimA, 1.08);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "sundial_meridian_gold_wipe") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.52;
+    const maxR = Math.hypot(W, H) * 0.68;
+    const r = maxR * e;
+    const traceMeridian = (rad: number) => {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rad * 0.86, rad * 1.12, -0.22 * (1 - e), 0, Math.PI * 2);
+      ctx.closePath();
+    };
+    if (r > 1.5) {
+      ctx.save();
+      traceMeridian(r);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.78;
+    if (rimA > 0.01 && r > 6) {
+      strokeOpticalGoldRim(() => traceMeridian(r), rimA, 1.06);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "scriptorium_gold_leaf_curtain") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const halfW = W * 0.56 * e;
+    const traceFolio = (hw: number) => {
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5 - hw, 0);
+      ctx.quadraticCurveTo(W * 0.5 - hw * 1.12, H * 0.5, W * 0.5 - hw, H);
+      ctx.lineTo(W * 0.5 + hw, H);
+      ctx.quadraticCurveTo(W * 0.5 + hw * 1.12, H * 0.5, W * 0.5 + hw, 0);
+      ctx.closePath();
+    };
+    if (halfW > 1.5) {
+      ctx.save();
+      traceFolio(halfW);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.78;
+    if (rimA > 0.01 && halfW > 5) {
+      strokeOpticalGoldRim(() => traceFolio(halfW), rimA, 1.05);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
   if (transition === "fanous_starlight_lattice_iris") {
     drawPrev();
     const e = easeInOutCubic(t);
@@ -6761,6 +6871,118 @@ export function compositeExtendedCinemaTransition(params: {
         rimA,
         1.06,
       );
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "turquoise_mosaic_rosette_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const maxR = Math.hypot(W, H) * 0.68;
+    const rad = maxR * e;
+    const rot = e * 0.36;
+    const traceRosette = (r: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? r : r * 0.72;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 1) {
+      ctx.save();
+      traceRosette(rad, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.80;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => traceRosette(Math.max(6, rad), rot), rimA, 1.08);
+      strokeOpticalGoldRim(() => traceRosette(Math.max(6, rad * 0.84), -rot * 0.5), rimA * 0.52, 0.76);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "thuluth_gilded_folio_unfurl") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.52 * e;
+    if (halfW > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cx - halfW, 0, halfW * 2, H);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.82;
+    if (rimA > 0.01 && halfW > 2) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.moveTo(cx - halfW, 0);
+        ctx.lineTo(cx - halfW, H);
+        ctx.moveTo(cx + halfW, 0);
+        ctx.lineTo(cx + halfW, H);
+      }, rimA, 1.12);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "sundial_meridian_sweep_veil") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const maxR = Math.hypot(W, H) * 0.68;
+    const rad = maxR * e;
+    const traceSundialArch = (r: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r * 1.05);
+      ctx.bezierCurveTo(cx + r * 0.88, cy - r * 0.55, cx + r * 0.98, cy + r * 0.42, cx, cy + r * 1.02);
+      ctx.bezierCurveTo(cx - r * 0.98, cy + r * 0.42, cx - r * 0.88, cy - r * 0.55, cx, cy - r * 1.05);
+      ctx.closePath();
+    };
+    if (rad > 1) {
+      ctx.save();
+      traceSundialArch(rad);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.78;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => traceSundialArch(Math.max(6, rad)), rimA, 1.06);
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - Math.max(6, rad * 0.92));
+        ctx.lineTo(cx, cy + Math.max(6, rad * 0.92));
+      }, rimA * 0.46, 0.74);
     }
     if (t > 0.96) {
       ctx.save();

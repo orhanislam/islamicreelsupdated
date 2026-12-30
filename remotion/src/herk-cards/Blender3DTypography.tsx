@@ -893,6 +893,21 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                 pointerEvents: "none",
               }}
             />
+            {/* Pass 35: C∞ Damascus turquoise-gold cadence shimmer bar unifying active 3D Cyrillic subtitle rhythm */}
+            <div
+              aria-hidden="true"
+              style={{
+                width: 84,
+                height: 1.5,
+                margin: "0 auto 4px",
+                borderRadius: 999,
+                background:
+                  "linear-gradient(90deg, rgba(45,212,191,0) 0%, rgba(153,246,228,0.62) 50%, rgba(45,212,191,0) 100%)",
+                opacity: (0.34 + 0.22 * Math.sin(tSec * 2.1 + 1.1)).toFixed(3),
+                transform: `scaleX(${(0.76 + 0.24 * Math.sin(tSec * 1.7 + 0.4)).toFixed(3)})`,
+                pointerEvents: "none",
+              }}
+            />
             {/* Pass 36: C∞ turquoise-gold sanctuary kinetic subtitle cadence anchor */}
             <div
               aria-hidden="true"
@@ -910,6 +925,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             />
             {/* Pass 30: C∞ flanking golden diamond cadence accents unifying active 3D subtitle pedestal */}
             {/* Pass 31: Synchronized dual-end golden filigree micro-beads flanking the active 3D Cyrillic subtitle focus pedestal */}
+            {/* Pass 34: Synchronized C∞ golden calligraphic outer flank sparks framing active 3D Cyrillic subtitle focus */}
             <div
               aria-hidden="true"
               style={{
@@ -921,6 +937,15 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                 pointerEvents: "none",
               }}
             >
+              <span
+                style={{
+                  width: 3.5,
+                  height: 3.5,
+                  borderRadius: 999,
+                  background: palette.accent,
+                  opacity: (0.44 + 0.24 * Math.sin(tSec * 2.4 + 0.4)).toFixed(3),
+                }}
+              />
               <span
                 style={{
                   width: 5,
@@ -952,6 +977,15 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                   boxShadow: `0 0 8px ${palette.accentGlow}`,
                   transform: `rotate(45deg) scale(${(0.80 + 0.20 * Math.sin(tSec * 2.2 + 0.8)).toFixed(3)})`,
                   opacity: (0.52 + 0.22 * Math.sin(tSec * 2.2 + 0.8)).toFixed(3),
+                }}
+              />
+              <span
+                style={{
+                  width: 3.5,
+                  height: 3.5,
+                  borderRadius: 999,
+                  background: palette.accent,
+                  opacity: (0.44 + 0.24 * Math.sin(tSec * 2.4 + 1.2)).toFixed(3),
                 }}
               />
             </div>

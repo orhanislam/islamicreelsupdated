@@ -703,6 +703,27 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {/* Pass 35: Inlaid marble-and-silver sanctuary courtyard sundial plinth with gentle meridian gnomon glint */}
+            <group position={[1.48, 0, isStudy ? -2.25 : -3.25]}>
+              <mesh position={[0, 0.44, 0]}>
+                <cylinderGeometry args={[0.15, 0.18, 0.88, 8]} />
+                <meshStandardMaterial map={marbleTex} roughness={0.28} metalness={0.14} />
+              </mesh>
+              <mesh position={[0, 0.90, 0]}>
+                <cylinderGeometry args={[0.20, 0.20, 0.04, 12]} />
+                <meshStandardMaterial color="#E2E8F0" metalness={0.86} roughness={0.20} />
+              </mesh>
+              <mesh position={[0, 0.98, 0]} rotation={[0, Math.sin(tSec * 0.7) * 0.18, 0]}>
+                <coneGeometry args={[0.06, 0.16, 4]} />
+                <meshStandardMaterial
+                  color="#F5C76B"
+                  emissive="#F5C156"
+                  emissiveIntensity={0.48 + 0.18 * Math.sin(tSec * 2.2)}
+                  metalness={0.88}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
             {/* Pass 36: Twin PBR octagonal turquoise-glass & brass sanctuary floor fanous lanterns with C∞ starlight breath */}
             {[-1.82, 1.82].map((fx, fi) => (
               <group key={`pbr-turquoise-fanous-${fi}`} position={[fx, 0, isStudy ? -2.10 : -3.15]}>
@@ -814,6 +835,34 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </group>
               );
             })}
+            {/* Pass 34: Sculpted walnut-brass scriptorium plinth lanterns & travertine sanctuary meridian floor ring */}
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, isStudy ? -1.4 : -2.2]}>
+              <ringGeometry args={[0.68, 0.78, 12]} />
+              <meshBasicMaterial
+                color="#FDE68A"
+                transparent
+                opacity={(0.12 + 0.05 * Math.sin(tSec * 1.55)) * warmFlicker}
+                depthWrite={false}
+              />
+            </mesh>
+            {[-1.82, 1.82].map((sx, si) => (
+              <group key={`pass34-scriptorium-plinth-${si}`} position={[sx, 0, isStudy ? -1.45 : -2.45]}>
+                <mesh position={[0, 0.36, 0]}>
+                  <cylinderGeometry args={[0.09, 0.12, 0.72, 6]} />
+                  <meshStandardMaterial color="#5C3A21" roughness={0.44} metalness={0.16} />
+                </mesh>
+                <mesh position={[0, 0.80, 0]}>
+                  <octahedronGeometry args={[0.10, 0]} />
+                  <meshStandardMaterial
+                    color="#FFF6D6"
+                    emissive="#F5C76B"
+                    emissiveIntensity={(0.85 + 0.18 * Math.sin(tSec * 2.3 + si * 1.4)) * warmFlicker}
+                    metalness={0.82}
+                    roughness={0.20}
+                  />
+                </mesh>
+              </group>
+            ))}
           </group>
         )}
 

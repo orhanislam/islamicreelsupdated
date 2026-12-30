@@ -116,9 +116,15 @@ export type ActorBeatKind =
   | "kindle_fanous_act"
   | "unroll_waqf_scroll_act"
   | "nurture_myrtle_act"
+  | "inscribe_thuluth_act"
+  | "hang_turquoise_qandil_act"
+  | "polish_sundial_act"
   | "offer_barley_broth_act"
   | "open_qibla_box_act"
   | "sweep_sahn_rain_act"
+  | "pour_chamomile_ewer_act"
+  | "gild_scriptorium_act"
+  | "align_sundial_act"
   | "pour_spearmint_tea_act"
   | "gild_kufic_folio_act"
   | "draw_oasis_well_act"
@@ -227,9 +233,15 @@ export type StageEventKind =
   | "fanous_starlight_filigree_rays"
   | "waqf_scroll_emerald_gold_motes"
   | "myrtle_courtyard_dew_shimmer"
+  | "thuluth_gilded_ink_motes"
+  | "turquoise_mosaic_star_rays"
+  | "silver_sundial_meridian_beam"
   | "barley_broth_hearth_wisps"
   | "qibla_compass_golden_meridian"
   | "sahn_marble_rain_shimmer"
+  | "chamomile_golden_steam_ribbons"
+  | "scriptorium_gold_leaf_motes"
+  | "sundial_meridian_sunbeam_arc"
   | "mint_tea_steam_arabesques"
   | "kufic_gold_leaf_motes"
   | "oasis_well_starlight_ripples"
@@ -969,6 +981,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(лайк.*чай|ибрик.*лайк|билков.*ибрик|лайк)/iu,
+    actorKind: "pour_chamomile_ewer_act",
+    stageKind: "chamomile_golden_steam_ribbons",
+    priority: 10,
+  },
+  {
+    re: /^(позлат|злат.*лист|скриптор|калиграф.*позлат)/iu,
+    actorKind: "gild_scriptorium_act",
+    stageKind: "scriptorium_gold_leaf_motes",
+    priority: 10,
+  },
+  {
+    re: /^(слънчев.*часовник|гномон|травертин.*меридиан)/iu,
+    actorKind: "align_sundial_act",
+    stageKind: "sundial_meridian_sunbeam_arc",
+    priority: 10,
+  },
+  {
     re: /^(фанус|бронзов.*фанус|звезден.*фанус)/iu,
     actorKind: "kindle_fanous_act",
     stageKind: "fanous_starlight_filigree_rays",
@@ -984,6 +1014,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(мирт|райхан|миртов.*двор)/iu,
     actorKind: "nurture_myrtle_act",
     stageKind: "myrtle_courtyard_dew_shimmer",
+    priority: 10,
+  },
+  {
+    re: /^(сулюс|левха|калиграф|перо.*злат)/iu,
+    actorKind: "inscribe_thuluth_act",
+    stageKind: "thuluth_gilded_ink_motes",
+    priority: 10,
+  },
+  {
+    re: /^(тюркоаз|мозаеч.*кандил|тюркоаз.*фенер)/iu,
+    actorKind: "hang_turquoise_qandil_act",
+    stageKind: "turquoise_mosaic_star_rays",
+    priority: 10,
+  },
+  {
+    re: /^(слънчев.*часовник|гномон|меридиан)/iu,
+    actorKind: "polish_sundial_act",
+    stageKind: "silver_sundial_meridian_beam",
     priority: 10,
   },
   {

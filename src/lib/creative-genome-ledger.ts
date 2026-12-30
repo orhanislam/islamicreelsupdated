@@ -113,8 +113,12 @@ export type DawahLightingMoodId =
   | "alhambra_blossom_marble_fajr"
   | "cordoba_fanous_starlight_isha"
   | "granada_myrtle_fountain_duha"
+  | "damascus_turquoise_qandil_maghrib"
+  | "bursa_samovar_courtyard_fajr"
   | "istanbul_imaret_hearth_amber"
   | "medina_sahn_rain_pearl"
+  | "cordoba_scriptorium_gold_duha"
+  | "damascus_fanous_amber_tahajjud"
   | "fez_scriptorium_gold_leaf_dawn"
   | "oasis_well_starlight_indigo"
   | "cordoba_turquoise_fanous_isha"
@@ -256,8 +260,12 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "alhambra_blossom_marble_fajr",
   "cordoba_fanous_starlight_isha",
   "granada_myrtle_fountain_duha",
+  "damascus_turquoise_qandil_maghrib",
+  "bursa_samovar_courtyard_fajr",
   "istanbul_imaret_hearth_amber",
   "medina_sahn_rain_pearl",
+  "cordoba_scriptorium_gold_duha",
+  "damascus_fanous_amber_tahajjud",
   "fez_scriptorium_gold_leaf_dawn",
   "oasis_well_starlight_indigo",
   "cordoba_turquoise_fanous_isha",
@@ -1961,6 +1969,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
 
     warmthShift: 0.18,
   },
+  cordoba_scriptorium_gold_duha: {
+    id: "cordoba_scriptorium_gold_duha",
+    labelBg: "Кордоба — Скрипторий Златен Духа",
+    skyTopTint: "#1C140A",
+    skyBottomTint: "#9A6B2F",
+    accentGlow: "#FFE9A3",
+    shadowTint: "#0D0904",
+    fogColor: "rgba(255, 224, 146, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: 0.34,
+    warmthShift: 0.62,
+  },
+  damascus_fanous_amber_tahajjud: {
+    id: "damascus_fanous_amber_tahajjud",
+    labelBg: "Дамаск — Ажурен Фанус и Кехлибарен Тахаджуд",
+    skyTopTint: "#091021",
+    skyBottomTint: "#3E3224",
+    accentGlow: "#FDE68A",
+    shadowTint: "#040812",
+    fogColor: "rgba(245, 199, 107, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: -0.26,
+    warmthShift: 0.44,
+  },
   cordoba_fanous_starlight_isha: {
     id: "cordoba_fanous_starlight_isha",
     labelBg: "Кордоба — Звезден Фанус на Иша",
@@ -1986,6 +2020,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     overlayAlpha: 0.22,
     sunAngleRad: 0.26,
     warmthShift: 0.20,
+  },
+  damascus_turquoise_qandil_maghrib: {
+    id: "damascus_turquoise_qandil_maghrib",
+    labelBg: "Дамаск — Тюркоазен Кандил на Магриб",
+    skyTopTint: "#0A1929",
+    skyBottomTint: "#1E5B63",
+    accentGlow: "#99F6E4",
+    shadowTint: "#040D18",
+    fogColor: "rgba(94, 234, 212, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: -0.22,
+    warmthShift: 0.32,
+  },
+  bursa_samovar_courtyard_fajr: {
+    id: "bursa_samovar_courtyard_fajr",
+    labelBg: "Бурса — Меден Самовар & Двор на Фаджр",
+    skyTopTint: "#0F1B2D",
+    skyBottomTint: "#6B4429",
+    accentGlow: "#FDE68A",
+    shadowTint: "#070C16",
+    fogColor: "rgba(253, 224, 132, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: 0.28,
+    warmthShift: 0.44,
   },
   fez_scriptorium_gold_leaf_dawn: {
     id: "fez_scriptorium_gold_leaf_dawn",
@@ -2315,9 +2375,15 @@ export type CinemaTransitionId =
   | "fanous_starlight_lattice_iris"
   | "waqf_parchment_emerald_unfurl"
   | "myrtle_courtyard_dew_veil"
+  | "turquoise_mosaic_rosette_iris"
+  | "thuluth_gilded_folio_unfurl"
+  | "sundial_meridian_sweep_veil"
   | "amber_qandil_halo_curtain"
   | "qibla_meridian_gold_parting"
   | "sahn_rain_ripple_iris"
+  | "damascus_fanous_lattice_iris"
+  | "sundial_meridian_gold_wipe"
+  | "scriptorium_gold_leaf_curtain"
   | "kufic_gold_leaf_shimmer_veil"
   | "oasis_well_starlight_iris"
   | "brazier_ember_arch_parting"
@@ -2479,9 +2545,15 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "fanous_starlight_lattice_iris",
   "waqf_parchment_emerald_unfurl",
   "myrtle_courtyard_dew_veil",
+  "turquoise_mosaic_rosette_iris",
+  "thuluth_gilded_folio_unfurl",
+  "sundial_meridian_sweep_veil",
   "amber_qandil_halo_curtain",
   "qibla_meridian_gold_parting",
   "sahn_rain_ripple_iris",
+  "damascus_fanous_lattice_iris",
+  "sundial_meridian_gold_wipe",
+  "scriptorium_gold_leaf_curtain",
   "kufic_gold_leaf_shimmer_veil",
   "oasis_well_starlight_iris",
   "brazier_ember_arch_parting",
