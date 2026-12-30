@@ -225,6 +225,16 @@ const SceneContents: React.FC<{
                 <boxGeometry args={[3.5, 0.06, 0.14]} />
                 <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={0.42 + 0.10 * Math.sin(tSec * 1.8)} roughness={0.26} metalness={0.75} />
               </mesh>
+              {/* Pass 22: Soft C∞ golden archway threshold caustic bounce pool grounding the sanctuary portal */}
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0.55]}>
+                <circleGeometry args={[1.65, 24]} />
+                <meshBasicMaterial
+                  color="#FFF5D4"
+                  transparent
+                  opacity={0.11 + 0.04 * Math.sin(tSec * 2.1)}
+                  depthWrite={false}
+                />
+              </mesh>
               {/* 3D Arch Crown Torus */}
               <mesh position={[0, 4.3, 0]}>
                 <torusGeometry args={[1.9, 0.26, 12, 32, Math.PI]} />

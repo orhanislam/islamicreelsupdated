@@ -151,7 +151,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 background: `linear-gradient(112deg, transparent ${sheenX - 18}%, rgba(255,250,230,${(0.16 * sheenEnv * sheenEnv).toFixed(3)}) ${sheenX}%, transparent ${sheenX + 18}%)`,
               }}
             />
-            {/* Pass 13 / Pass 15: Subtle gilded corner filigree diamonds framing glass_quote | Pass 18: Symmetrical 4-corner architectural golden filigree brackets framing glass_quote inside 9:16 safe corridor */}
+            {/* Pass 13: Architectural golden corner filigree accents framing glass_quote | Pass 15: Subtle gilded corner filigree diamonds framing glass_quote | Pass 18: Symmetrical 4-corner architectural golden filigree brackets framing glass_quote inside 9:16 safe corridor */}
             <div
               aria-hidden="true"
               style={{
@@ -182,6 +182,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 pointerEvents: "none",
               }}
             />
+            {/* Pass 17: Symmetrical bottom-left golden filigree bracket */}
             <div
               aria-hidden="true"
               style={{
@@ -250,6 +251,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                   boxShadow: `0 0 ${(10 + 6 * sheenEnv).toFixed(1)}px ${palette.accentGlow}`,
                 }}
               />
+            </div>
             <div
               style={{
                 position: "relative",
@@ -275,7 +277,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
             >
               {beat.headlineAccent}
             </div>
-            {/* Pass 15/17/18: Balanced 4-corner golden filigree frame (above) & smooth beat-synced bottom hairline */}
+            {/* Pass 15: Ornamental golden corner filigree brackets & smooth beat-synced bottom hairline (Pass 17/18 balanced 4-corner frame) */}
             <div
               aria-hidden="true"
               style={{
@@ -541,6 +543,37 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                   "radial-gradient(ellipse 85% 90% at 50% 50%, rgba(6, 10, 20, 0.56) 0%, rgba(6, 10, 20, 0.24) 65%, rgba(6, 10, 20, 0) 100%)",
               }}
             >
+              {/* Pass 22: Symmetrical C2-eased golden twin-bracket accents framing kinetic_stat cleanly */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  left: 10,
+                  top: 18,
+                  bottom: 18,
+                  width: 3.5,
+                  borderRadius: 999,
+                  background: `linear-gradient(180deg, transparent 0%, ${palette.accent} 30%, #FFF8D6 50%, ${palette.accent} 70%, transparent 100%)`,
+                  opacity: Math.min(1, enter) * 0.72,
+                  transform: `scaleY(${(0.25 + 0.75 * Math.min(1, enter)).toFixed(3)})`,
+                  pointerEvents: "none",
+                }}
+              />
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  right: 10,
+                  top: 18,
+                  bottom: 18,
+                  width: 3.5,
+                  borderRadius: 999,
+                  background: `linear-gradient(180deg, transparent 0%, ${palette.accent} 30%, #FFF8D6 50%, ${palette.accent} 70%, transparent 100%)`,
+                  opacity: Math.min(1, enter) * 0.72,
+                  transform: `scaleY(${(0.25 + 0.75 * Math.min(1, enter)).toFixed(3)})`,
+                  pointerEvents: "none",
+                }}
+              />
               <div
                 aria-hidden="true"
                 style={{

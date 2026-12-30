@@ -2635,6 +2635,86 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "sanctuary_beacon_ember_rise") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const bx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const by = floorY - 170;
+      ctx.globalCompositeOperation = "screen";
+      const grad = ctx.createRadialGradient(bx, by - 30, 12, bx, by - 30, 200);
+      grad.addColorStop(0, `rgba(255, 228, 140, ${(0.38 * env).toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(245, 168, 56, ${(0.16 * env).toFixed(3)})`);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(bx, by - 30, 200, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 8; i++) {
+        const u = (((tSec * (0.46 + (i % 3) * 0.11) + i * 0.125) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const ex = bx + Math.sin(tSec * 1.9 + i * 1.7) * (50 + (i % 4) * 20) + wind01 * 22 * u;
+        const ey = by + 40 - u * 290;
+        ctx.fillStyle = `rgba(255, 242, 186, ${(sU * sU * env * 0.84).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 2.0 + sU * 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "oasis_channel_shimmer_stream") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const oy = floorY - 12;
+      for (let i = 0; i < 5; i++) {
+        const u = (((tSec * 0.54 + i * 0.20) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const rx = 240 + u * 560;
+        ctx.strokeStyle = `rgba(178, 246, 255, ${(sU * sU * env * 0.64).toFixed(3)})`;
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.ellipse(rx, oy - 8, 36 + sU * 22, 7.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let k = 0; k < 5; k++) {
+        const mu = (((tSec * 0.62 + k * 0.20) % 1) + 1) % 1;
+        const mSin = Math.sin(mu * Math.PI);
+        ctx.fillStyle = `rgba(148, 244, 214, ${(mSin * mSin * env * 0.68).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(320 + k * 105 + Math.sin(tSec * 2.1 + k) * 14, oy - 24 - mu * 130, 2.2 + mSin * 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "muqarnas_celestial_gold_lattice") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const cy = Math.max(360, Math.min(540, ev.originY));
+      ctx.translate(cx, cy);
+      ctx.rotate(tSec * 0.14);
+      const r = 82 + 24 * env;
+      ctx.strokeStyle = `rgba(255, 232, 148, ${(0.56 * env).toFixed(3)})`;
+      ctx.lineWidth = 2.6;
+      for (let sq = 0; sq < 2; sq++) {
+        ctx.save();
+        ctx.rotate((sq * Math.PI) / 4);
+        ctx.strokeRect(-r * 0.68, -r * 0.68, r * 1.36, r * 1.36);
+        ctx.restore();
+      }
+      ctx.strokeStyle = `rgba(255, 246, 206, ${(0.34 * env).toFixed(3)})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 }
 

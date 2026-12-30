@@ -114,6 +114,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "offer_iftar_dates_hospitality",
   "align_qibla_stone_sundial",
   "pour_amphora_garden_channel",
+  "share_barley_bowl_hospitality",
+  "kindle_courtyard_beacon_torch",
+  "carve_cedar_arch_star",
+  "pour_well_water_garden",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

@@ -168,6 +168,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "arrange_courtyard_stone_lanterns", "unroll_kufic_scroll_lectern", "shade_traveler_palm_canopy",
   "polish_brass_mihrab_candelabra", "sweep_marble_masjid_colonnade", "offer_saffron_dates_tray",
   "align_brass_qibla_sundial", "fold_velvet_masjid_curtain", "carry_clay_water_amphora",
+  "unfurl_green_mosque_banner", "light_courtyard_tall_torch", "pour_oasis_well_bucket",
+  "inscribe_cedar_arch_beam", "tend_courtyard_rose_trellis", "offer_warm_barley_bowl",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [
@@ -5793,7 +5795,7 @@ async function run() {
       titleText: "Търпение и светлина",
     });
     assert.ok(
-      densePlan.beats.length >= 28 && densePlan.beats.length <= 64,
+      densePlan.beats.length >= 28 && densePlan.beats.length <= 68,
       `Expected denser 80s beat count in [28..40], got ${densePlan.beats.length}`,
     );
 
@@ -6200,7 +6202,7 @@ async function run() {
       totalDurationSec: 58,
       titleText: "Добрите дела и бараката",
     });
-    assert.ok(densePlan.beats.length >= 18 && densePlan.beats.length <= 64, `Expected 18..40 dense beats for 58s script, got ${densePlan.beats.length}`);
+    assert.ok(densePlan.beats.length >= 18 && densePlan.beats.length <= 68, `Expected 18..40 dense beats for 58s script, got ${densePlan.beats.length}`);
 
     // 43c. Verify 3 new Living Stage volumetric events & word-acting rules at 60fps
     const cueMap43 = buildVideoActingCueSheets({
@@ -6673,7 +6675,7 @@ async function run() {
     ).join(" ");
     const dense40Plan = buildSabr2DStoryPlan({ scriptText: longScript88s, totalDurationSec: 88, titleText: "Пътят на доброто" });
     assert.ok(
-      dense40Plan.beats.length >= 34 && dense40Plan.beats.length <= 64,
+      dense40Plan.beats.length >= 34 && dense40Plan.beats.length <= 68,
       `Expected denser 88s beat count in [34..44], got ${dense40Plan.beats.length}`,
     );
     const remotionTypoSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
@@ -7154,7 +7156,7 @@ async function run() {
     ).join(" ");
     const dense44Plan = buildSabr2DStoryPlan({ scriptText: longScript96s, totalDurationSec: 96, titleText: "Светлината на упованието" });
     assert.ok(
-      dense44Plan.beats.length >= 38 && dense44Plan.beats.length <= 64,
+      dense44Plan.beats.length >= 38 && dense44Plan.beats.length <= 68,
       `Expected denser 96s beat count in [38..48], got ${dense44Plan.beats.length}`,
     );
     const herkSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -7376,7 +7378,7 @@ async function run() {
     ).join(" ");
     const dense48Plan = buildSabr2DStoryPlan({ scriptText: longScript104s, totalDurationSec: 104, titleText: "Светлината на благодарността" });
     assert.ok(
-      dense48Plan.beats.length >= 42 && dense48Plan.beats.length <= 64,
+      dense48Plan.beats.length >= 42 && dense48Plan.beats.length <= 68,
       `Expected Pass 10 denser 104s beat count in [42..48], got ${dense48Plan.beats.length}`,
     );
     const herkSrc10 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -7609,7 +7611,7 @@ async function run() {
     ).join(" ");
     const dense48Plan = buildSabr2DStoryPlan({ scriptText: longScript104s, totalDurationSec: 104, titleText: "Светлината на Сунната" });
     assert.ok(
-      dense48Plan.beats.length >= 42 && dense48Plan.beats.length <= 64,
+      dense48Plan.beats.length >= 42 && dense48Plan.beats.length <= 68,
       `Expected Pass 10 denser 104s beat count in [42..48], got ${dense48Plan.beats.length}`,
     );
     const b3dSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
@@ -7896,7 +7898,7 @@ async function run() {
     ).join(" ");
     const dense44Plan = buildSabr2DStoryPlan({ scriptText: longScript92s, totalDurationSec: 92, titleText: "Светлината на доброто" });
     assert.ok(
-      dense44Plan.beats.length >= 38 && dense44Plan.beats.length <= 64,
+      dense44Plan.beats.length >= 38 && dense44Plan.beats.length <= 68,
       `Expected Pass 9 denser 92s beat count in [38..48], got ${dense44Plan.beats.length}`,
     );
     const remotionTypoSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
@@ -8118,7 +8120,7 @@ async function run() {
     ).join(" ");
     const dense52Plan = buildSabr2DStoryPlan({ scriptText: longScript112s, totalDurationSec: 112, titleText: "Светлината на гостоприемството" });
     assert.ok(
-      dense52Plan.beats.length >= 46 && dense52Plan.beats.length <= 64,
+      dense52Plan.beats.length >= 46 && dense52Plan.beats.length <= 68,
       `Expected Pass 11 denser 112s beat count in [46..52], got ${dense52Plan.beats.length}`,
     );
     const herkSrc11 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -8426,7 +8428,7 @@ async function run() {
     ).join(" ");
     const dense52Plan = buildSabr2DStoryPlan({ scriptText: longScript112s, totalDurationSec: 112, titleText: "Светлината на Саффа" });
     assert.ok(
-      dense52Plan.beats.length >= 46 && dense52Plan.beats.length <= 64,
+      dense52Plan.beats.length >= 46 && dense52Plan.beats.length <= 68,
       `Expected Pass 12 denser 112s beat count in [46..52], got ${dense52Plan.beats.length}`,
     );
 
@@ -8651,7 +8653,7 @@ async function run() {
     ).join(" ");
     const dense56Plan = buildSabr2DStoryPlan({ scriptText: longScript120s, totalDurationSec: 120, titleText: "Светлината на справедливостта" });
     assert.ok(
-      dense56Plan.beats.length >= 50 && dense56Plan.beats.length <= 64,
+      dense56Plan.beats.length >= 50 && dense56Plan.beats.length <= 68,
       `Expected Pass 13 denser 120s beat count in [50..64], got ${dense56Plan.beats.length}`,
     );
     const herkSrc13 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -8887,7 +8889,7 @@ async function run() {
     ).join(" ");
     const dense56Plan = buildSabr2DStoryPlan({ scriptText: longScript120s, totalDurationSec: 120, titleText: "Светлината на михраба" });
     assert.ok(
-      dense56Plan.beats.length >= 50 && dense56Plan.beats.length <= 64,
+      dense56Plan.beats.length >= 50 && dense56Plan.beats.length <= 68,
       `Expected Pass 15 denser 120s beat count in [50..64], got ${dense56Plan.beats.length}`,
     );
     const stage3dSrc15 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
@@ -9123,7 +9125,7 @@ async function run() {
     ).join(" ");
     const dense60Plan = buildSabr2DStoryPlan({ scriptText: longScript126s, totalDurationSec: 126, titleText: "Светлината на Михраба" });
     assert.ok(
-      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 64,
+      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 68,
       `Expected Pass 15 denser 126s beat count in [54..64], got ${dense60Plan.beats.length}`,
     );
     const stage3dSrc15 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
@@ -9373,7 +9375,7 @@ async function run() {
     ).join(" ");
     const dense60Plan = buildSabr2DStoryPlan({ scriptText: longScript128s, totalDurationSec: 128, titleText: "Светлината на Ихсан" });
     assert.ok(
-      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 64,
+      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 68,
       `Expected Pass 15 denser 128s beat count in [54..64], got ${dense60Plan.beats.length}`,
     );
     const stage3dSrc15 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
@@ -9612,7 +9614,7 @@ async function run() {
     ).join(" ");
     const dense60Plan = buildSabr2DStoryPlan({ scriptText: longScript120s16, totalDurationSec: 120, titleText: "Светлината на Земзем" });
     assert.ok(
-      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 64,
+      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 68,
       `Expected Pass 16 denser 120s beat count in [54..64], got ${dense60Plan.beats.length}`,
     );
     const stage3dSrc16 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
@@ -9852,7 +9854,7 @@ async function run() {
     ).join(" ");
     const dense60Plan = buildSabr2DStoryPlan({ scriptText: longScript128s, totalDurationSec: 128, titleText: "Светлината на милосърдието" });
     assert.ok(
-      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 64,
+      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 68,
       `Expected Pass 15 denser 128s beat count in [54..64], got ${dense60Plan.beats.length}`,
     );
 
@@ -10080,7 +10082,7 @@ async function run() {
     ).join(" ");
     const dense64Plan = buildSabr2DStoryPlan({ scriptText: longScript134s, totalDurationSec: 134, titleText: "Светлината на Машрабията" });
     assert.ok(
-      dense64Plan.beats.length >= 58 && dense64Plan.beats.length <= 64,
+      dense64Plan.beats.length >= 58 && dense64Plan.beats.length <= 68,
       `Expected Pass 17 denser 134s beat count in [58..64], got ${dense64Plan.beats.length}`,
     );
     const stage3dSrc17 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
@@ -10330,7 +10332,7 @@ async function run() {
     ).join(" ");
     const dense64Plan = buildSabr2DStoryPlan({ scriptText: longScript136s, totalDurationSec: 136, titleText: "Светлината на Гостоприемството" });
     assert.ok(
-      dense64Plan.beats.length >= 58 && dense64Plan.beats.length <= 64,
+      dense64Plan.beats.length >= 58 && dense64Plan.beats.length <= 68,
       `Expected Pass 18 denser 136s beat count in [58..64], got ${dense64Plan.beats.length}`,
     );
     const herkSrc18 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -10361,6 +10363,257 @@ async function run() {
 
     console.log(
       `  • Section 61: Pass 21 — 6 new Sabr 2D actions (${worstSabr58Id}:${worstSabr58D.toFixed(3)}), 4 Noor choreographies (incl. 2-actor iftar, 100% wired), 4 Real-Action scenes, 3 Living Stage events + shadirvan fix, 38f/44f transitions + u=0.35 mask isolation, ${dense64Plan.beats.length}-beat density & Remotion polish verified ... OK`,
+    );
+  }
+
+  // =========================================================================
+  // 62. Pass 22: 6 Sabr 2D Actions & Props (186/178), 4 Noor Choreographies (110, incl. 2-actor charity bowl, 100% wired),
+  //     4 Real-Action Scenes (118), 3 Living Stage Events (66), 5 Optical 40f/46f Transitions (119/41), 2 Dawah Moods (72),
+  //     68-Beat Density & Remotion HerkMotionCards JSX Fix + 3D/PBR/2D/Typography Polish
+  // =========================================================================
+  {
+    const c62 = createCanvas(270, 480);
+    const ctx62 = c62.getContext("2d");
+
+    // 62a. 6 new Sabr 2D actions & props at 60fps across cel_outlined & void_glow
+    const pass22Sabr: readonly Sabr2DActionId[] = [
+      "unfurl_green_mosque_banner",
+      "light_courtyard_tall_torch",
+      "pour_oasis_well_bucket",
+      "inscribe_cedar_arch_beam",
+      "tend_courtyard_rose_trellis",
+      "offer_warm_barley_bowl",
+    ];
+    let worstSabr62D = 0;
+    let worstSabr62Id = "";
+    for (const act of pass22Sabr) {
+      for (const style of ["cel_outlined", "void_glow"] as const) {
+        let prevPx: Uint8ClampedArray | null = null;
+        for (let step = 0; step <= 18; step++) {
+          const p = 0.08 + (step / 18) * 0.84;
+          const tSec = p * 3.2;
+          ctx62.setTransform(0.25, 0, 0, 0.25, 0, 0);
+          ctx62.fillStyle = style === "void_glow" ? "#050A14" : "#101B2A";
+          ctx62.fillRect(0, 0, 1080, 1920);
+          drawSabr2DStickman(ctx62, {
+            x: 540,
+            floorY: 1480,
+            scale: 1.15,
+            facing: 1,
+            tSec,
+            beatProgress01: p,
+            style,
+            action: act,
+          });
+          const px = new Uint8ClampedArray(ctx62.getImageData(0, 0, 270, 480).data);
+          if (prevPx) {
+            const d = meanAbsDiff(prevPx, px);
+            if (d > worstSabr62D) {
+              worstSabr62D = d;
+              worstSabr62Id = `${act}:${style}`;
+            }
+            assert.ok(d < 2.4, `Pass 22 Sabr action ${act} (${style}) frame jump too large: ${d.toFixed(3)}`);
+          }
+          prevPx = px;
+        }
+      }
+    }
+
+    // 62b. 3 new extended cinema transitions (40f @ 60fps) + 2 new Noor transitions (46f @ 60fps, u=0.35 mask isolation)
+    const { resolveTransitionDurationSec: resolveTr62 } = await import("../sabr-2d-worlds");
+    const { resolveNoorTransitionDurationSec: resolveNoorTr62 } = await import("../noor-transitions");
+    const prevImg62 = createCanvas(270, 480);
+    const pctx62 = prevImg62.getContext("2d");
+    pctx62.fillStyle = "#0F1E3A";
+    pctx62.fillRect(0, 0, 270, 480);
+    const nextImg62 = createCanvas(270, 480);
+    const nctx62 = nextImg62.getContext("2d");
+    nctx62.fillStyle = "#2E6F5E";
+    nctx62.fillRect(0, 0, 270, 480);
+
+    for (const tr of ["mihrab_muqarnas_prism_curtain", "crescent_astrolabe_horizon_iris", "sanctuary_qandil_gold_veil"] as const) {
+      assert.equal(resolveTr62(tr, 3.0), 0.667, `Expected 0.667s (40-frame) duration for ${tr}`);
+      assert.ok(isExtendedCinemaTransition(tr), `Expected ${tr} to be registered in isExtendedCinemaTransition`);
+      ctx62.setTransform(1, 0, 0, 1, 0, 0);
+      compositeExtendedCinemaTransition({
+        ctx: ctx62,
+        W: 270,
+        H: 480,
+        u: 0,
+        transition: tr,
+        drawPrev: () => ctx62.drawImage(prevImg62, 0, 0),
+        drawNextDirect: () => ctx62.drawImage(nextImg62, 0, 0),
+      });
+      const at0 = new Uint8ClampedArray(ctx62.getImageData(0, 0, 270, 480).data);
+      const refPrev = new Uint8ClampedArray(pctx62.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(at0, refPrev) < 1.5, `Pass 22 transition ${tr} u=0 pop`);
+
+      compositeExtendedCinemaTransition({
+        ctx: ctx62,
+        W: 270,
+        H: 480,
+        u: 1,
+        transition: tr,
+        drawPrev: () => ctx62.drawImage(prevImg62, 0, 0),
+        drawNextDirect: () => ctx62.drawImage(nextImg62, 0, 0),
+      });
+      const at1 = new Uint8ClampedArray(ctx62.getImageData(0, 0, 270, 480).data);
+      const refNext = new Uint8ClampedArray(nctx62.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(at1, refNext) < 1.5, `Pass 22 transition ${tr} u=1 pop`);
+    }
+
+    const noorPlan62 = buildTikTokCinemaPlanDeterministic({
+      scenes: [
+        { index: 0, startSec: 0, endSec: 3.5, spokenText: "Дворният факел озарява звездната нощ." },
+        { index: 1, startSec: 3.5, endSec: 7.0, spokenText: "Оазисният канал и топлата купа ечемик носят барака." },
+      ],
+      totalDurationSec: 7.0,
+    });
+    const prevB62 = noorPlan62.beats[0];
+    const nextB62 = noorPlan62.beats[noorPlan62.beats.length - 1];
+    const fullPrev62 = createCanvas(1080, 1920);
+    const fp62 = fullPrev62.getContext("2d");
+    fp62.fillStyle = "#102038";
+    fp62.fillRect(0, 0, 1080, 1920);
+    const fullNext62 = createCanvas(1080, 1920);
+    const fn62 = fullNext62.getContext("2d");
+    fn62.fillStyle = "#2E6F5E";
+    fn62.fillRect(0, 0, 1080, 1920);
+    for (const kind of ["starlight_muqarnas_halo_bloom", "oasis_mirror_ripple_curtain"] as const) {
+      assert.equal(resolveNoorTr62(kind, 3.0), 0.767, `Expected 0.767s (46-frame) duration for ${kind}`);
+      const stage62 = createCanvas(1080, 1920);
+      const sctx62 = stage62.getContext("2d");
+      sctx62.drawImage(fullPrev62, 0, 0);
+      renderShotTransition({
+        ctx: sctx62,
+        offCanvas: fullNext62,
+        prevBeat: prevB62,
+        activeBeat: nextB62,
+        u01: 0.35,
+        kind,
+      });
+      const corner = sctx62.getImageData(12, 12, 1, 1).data;
+      assert.ok(corner[0] < 40 && corner[2] > 35, `Pass 22 Noor transition ${kind} must preserve corner isolation at u=0.35`);
+    }
+
+    // 62c. 3 new Living Stage foreground events at 60fps
+    for (const evKind of ["sanctuary_beacon_ember_rise", "oasis_channel_shimmer_stream", "muqarnas_celestial_gold_lattice"] as const) {
+      const stageCue62 = {
+        sceneIndex: 0,
+        startSec: 0,
+        endSec: 3.5,
+        durationSec: 3.5,
+        symbolicOnly: true,
+        entryX: 540,
+        exitX: 540,
+        entryDepth: 0.25,
+        exitDepth: 0.25,
+        facing: 1 as const,
+        wordActionPeak01: 0.5,
+        actorBeats: [],
+        stageEvents: [
+          {
+            eventIndex: 0,
+            kind: evKind,
+            triggerWord: "test",
+            startSec: 0.1,
+            peakSec: 1.5,
+            endSec: 3.3,
+            originX: 540,
+            originY: 480,
+            targetX: 540,
+            targetY: 1120,
+            intensity01: 0.95,
+          },
+        ],
+      };
+      ctx62.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx62.fillStyle = "#060D1A";
+      ctx62.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx: ctx62, layer: "fg", tSecGlobal: 1.5, localT: 1.5, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue62 });
+      const pxA = new Uint8ClampedArray(ctx62.getImageData(0, 0, 270, 480).data);
+
+      ctx62.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx62.fillStyle = "#060D1A";
+      ctx62.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx: ctx62, layer: "fg", tSecGlobal: 1.5 + 1 / 60, localT: 1.5 + 1 / 60, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue62 });
+      const pxB = new Uint8ClampedArray(ctx62.getImageData(0, 0, 270, 480).data);
+      const dEv = meanAbsDiff(pxA, pxB);
+      assert.ok(dEv < 1.0, `Pass 22 Living Stage event ${evKind} 60fps diff too large: ${dEv.toFixed(3)}`);
+    }
+
+    // 62d. 4 new Noor choreographies (incl. dual-actor share_barley_bowl_hospitality) & 4 new Real-Action scenes
+    for (const ch of ["share_barley_bowl_hospitality", "kindle_courtyard_beacon_torch", "carve_cedar_arch_star", "pour_well_water_garden"] as const) {
+      ctx62.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx62.fillStyle = "#081224";
+      ctx62.fillRect(0, 0, 1080, 1920);
+      renderSabrSafiChoreography({ ctx: ctx62, choreography: ch, skin: "sabr_rim_lit", cx: 540, groundY: 1380, p: 0.15, tSec: 0.5, shotDurSec: 3.5 });
+      const a = new Uint8ClampedArray(ctx62.getImageData(0, 0, 270, 480).data);
+      ctx62.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx62.fillStyle = "#081224";
+      ctx62.fillRect(0, 0, 1080, 1920);
+      renderSabrSafiChoreography({ ctx: ctx62, choreography: ch, skin: "sabr_rim_lit", cx: 540, groundY: 1380, p: 0.85, tSec: 3.0, shotDurSec: 3.5 });
+      const b = new Uint8ClampedArray(ctx62.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion progression in Pass 22 choreography ${ch}`);
+    }
+    for (const ra of ["share_charity_bowl_brother", "kindle_sanctuary_beacon_torch", "symbolic_oasis_aqueduct_bloom", "symbolic_muqarnas_starlight_vault"] as const) {
+      ctx62.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx62.fillStyle = "#081412";
+      ctx62.fillRect(0, 0, 1080, 1920);
+      renderRealActionScene(ctx62, { action: ra, p: 0.15, localT: 0.5, voiceEnergy: 0.6, palette: MOTION_PALETTES.emerald_royal, groundY: 1134, sceneAlpha: 1 });
+      const a = new Uint8ClampedArray(ctx62.getImageData(0, 0, 270, 480).data);
+      ctx62.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx62.fillStyle = "#081412";
+      ctx62.fillRect(0, 0, 1080, 1920);
+      renderRealActionScene(ctx62, { action: ra, p: 0.85, localT: 3.0, voiceEnergy: 0.6, palette: MOTION_PALETTES.emerald_royal, groundY: 1134, sceneAlpha: 1 });
+      const b = new Uint8ClampedArray(ctx62.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion progression in Pass 22 RealAction ${ra}`);
+    }
+
+    // 62e. Denser 68-beat density ceiling + Remotion Pass 22 JSX fix & 3D/PBR/2D/cards/typography guards
+    const longScript144s = Array.from(
+      { length: 72 },
+      (_, idx) => `Дворният факел, топлата купа ечемик и оазисният канал носят барака номер ${idx + 1}.`,
+    ).join(" ");
+    const dense68Plan = buildSabr2DStoryPlan({ scriptText: longScript144s, totalDurationSec: 144, titleText: "Светлината на Оазиса" });
+    assert.ok(
+      dense68Plan.beats.length >= 62 && dense68Plan.beats.length <= 68,
+      `Expected Pass 22 denser 144s beat count in [62..68], got ${dense68Plan.beats.length}`,
+    );
+    const herkSrc22 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
+    assert.ok(
+      herkSrc22.includes("Pass 22: Symmetrical C2-eased golden twin-bracket accents framing kinetic_stat"),
+      "HerkMotionCards must include Pass 22 kinetic_stat golden twin-bracket accents",
+    );
+    const stage3dSrc22 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
+    assert.ok(
+      stage3dSrc22.includes("Pass 22: Soft C∞ golden archway threshold caustic bounce pool"),
+      "ThreeDWorldStage must include Pass 22 archway threshold caustic bounce pool",
+    );
+    const pbrSrc22 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
+    assert.ok(
+      pbrSrc22.includes("Pass 22: Deterministic C∞ rising warm steam wisps above brass Dallah"),
+      "PhotorealPbrWorlds must include Pass 22 Dallah steam wisps",
+    );
+    const typoSrc22 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
+    assert.ok(
+      typoSrc22.includes("Pass 22: Unified single-pass studio contrast halo"),
+      "Blender3DTypography must include Pass 22 unified single-pass contrast halo",
+    );
+    const actorSrc22 = fs.readFileSync(path.join(process.cwd(), "remotion/src/actors/Flat2DSilhouettePerson.tsx"), "utf8");
+    assert.ok(
+      actorSrc22.includes("Pass 22: Kindle Sanctuary Beacon Torch") &&
+        actorSrc22.includes('realAction === "share_charity_bowl_brother"'),
+      "Flat2DSilhouettePerson must include Pass 22 charity bowl & beacon torch choreographies",
+    );
+    const compSrc22 = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
+    assert.ok(
+      compSrc22.includes("Pass 22 warm golden optical horizon ribbon"),
+      "SalafiReelComposition must include Pass 22 optical horizon ribbon bridge",
+    );
+
+    console.log(
+      `  • Section 62: Pass 22 — 6 new Sabr 2D actions (${worstSabr62Id}:${worstSabr62D.toFixed(3)}), 4 Noor choreographies (incl. 2-actor barley bowl, 100% wired), 4 Real-Action scenes, 3 Living Stage events, 40f/46f transitions + u=0.35 mask isolation, ${dense68Plan.beats.length}-beat density & Remotion JSX fix + polish verified ... OK`,
     );
   }
 

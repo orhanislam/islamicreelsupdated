@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "mihrab_muqarnas_prism_curtain" ||
+    transition === "crescent_astrolabe_horizon_iris" ||
+    transition === "sanctuary_qandil_gold_veil"
+  ) {
+    base = 0.667; // 40 intermediate frames @ 60fps for Pass 22 muqarnas prism curtain, astrolabe horizon iris & sanctuary qandil gold veil
+  } else if (
     transition === "andalusian_courtyard_arch_bloom" ||
     transition === "qibla_meridian_radial_sweep" ||
     transition === "velvet_sanctuary_drape_part"
