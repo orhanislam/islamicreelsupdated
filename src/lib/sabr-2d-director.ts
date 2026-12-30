@@ -789,9 +789,9 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
 function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSlice[] {
   const slices = input.map((s) => ({ ...s }));
 
-  // 1. Split overly long beats (> 1.58s) if under max 100 beats for denser, tighter visual cadence (Pass 38/40)
+  // 1. Split overly long beats (> 1.54s) if under max 104 beats for denser, tighter visual cadence (Pass 41)
   let guard = 0;
-  while (slices.length < 100 && guard++ < 100) {
+  while (slices.length < 104 && guard++ < 104) {
     let longestIdx = -1;
     let longestDur = 0;
     for (let i = 0; i < slices.length; i++) {
@@ -801,8 +801,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         longestIdx = i;
       }
     }
-    if (longestIdx === -1 || (longestDur <= 1.58 && slices.length >= 4)) break;
-    if (longestDur < 0.95) break;
+    if (longestIdx === -1 || (longestDur <= 1.54 && slices.length >= 4)) break;
+    if (longestDur < 0.92) break;
 
     const target = slices[longestIdx];
     const words = target.text.split(/\s+/).filter(Boolean);
@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 0.92s) or exceed max 100 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 0.90s) or exceed max 104 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -856,8 +856,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 100;
-    const isTooShort = shortestDur < 0.92;
+    const needTrim = slices.length > 104;
+    const isTooShort = shortestDur < 0.90;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
 
@@ -1713,6 +1713,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "align_cedar_mihrab_plumb_bob", prop: "timber_mihrab_plumb_frame" },
     { action: "dust_gilded_quran_rahle", prop: "inlaid_walnut_sanctuary_rahle" },
     { action: "kindle_turquoise_mosaic_fanous", prop: "pedestal_turquoise_mosaic_fanous" },
+    { action: "pour_saffron_honey_samovar", prop: "chased_brass_samarkand_samovar" },
+    { action: "gild_samarkand_lapis_tile", prop: "carved_cedar_tile_mosaic_easel" },
+    { action: "hoist_qayrawan_brass_chandelier", prop: "tall_arched_cedar_winch_stand" },
+    { action: "tend_courtyard_date_sapling", prop: "carved_sandstone_palm_planter" },
+    { action: "calibrate_qibla_armillary_sphere", prop: "turned_walnut_armillary_pedestal" },
+    { action: "offer_warm_fig_sesame_tray", prop: "inlaid_brass_courtyard_hospitality_stand" },
     { action: "offer_warm_almond_halwa_platter", prop: "low_cedar_hospitality_halwa_sofra" },
 
     { action: "inscribe_cedar_arch_beam", prop: "carved_cedar_arch_beam" },
@@ -3331,6 +3337,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "tune_brass_astrolabe_reticle", prop: "walnut_astronomer_astrolabe_stand" };
   } else if (/(кардамон.*фурм|фурм.*кардамон|сребър.*поднос.*фурм|cardamom.*dates|silver.*hospitality.*stand)/iu.test(low)) {
     semanticCandidate = { action: "offer_warm_cardamom_dates_platter", prop: "engraved_silver_hospitality_stand" };
+  } else if (/(самарканд.*самовар|шафран.*мед.*самовар|меден.*самовар.*шафран|saffron.*honey.*samovar|samarkand.*samovar)/iu.test(low)) {
+    semanticCandidate = { action: "pour_saffron_honey_samovar", prop: "chased_brass_samarkand_samovar" };
+  } else if (/(лазур.*плоч|самарканд.*плоч|позлат.*лазур|lapis.*tile|samarkand.*tile|mosaic.*easel)/iu.test(low)) {
+    semanticCandidate = { action: "gild_samarkand_lapis_tile", prop: "carved_cedar_tile_mosaic_easel" };
+  } else if (/(кайруан.*полилей|полилей.*лебедк|издиг.*полилей|qayrawan.*chandelier|hoist.*chandelier|winch.*stand)/iu.test(low)) {
+    semanticCandidate = { action: "hoist_qayrawan_brass_chandelier", prop: "tall_arched_cedar_winch_stand" };
+  } else if (/(финик.*палм.*фидан|палм.*фидан|полив.*палм|date.*sapling|palm.*planter)/iu.test(low)) {
+    semanticCandidate = { action: "tend_courtyard_date_sapling", prop: "carved_sandstone_palm_planter" };
+  } else if (/(армилар|небес.*сфер.*кибл|орехов.*армилар|armillary.*sphere|armillary.*pedestal)/iu.test(low)) {
+    semanticCandidate = { action: "calibrate_qibla_armillary_sphere", prop: "turned_walnut_armillary_pedestal" };
+  } else if (/(смокин.*сусам|глазир.*смокин|месингов.*поднос.*смокин|fig.*sesame.*tray|glazed.*figs)/iu.test(low)) {
+    semanticCandidate = { action: "offer_warm_fig_sesame_tray", prop: "inlaid_brass_courtyard_hospitality_stand" };
   } else if (/(звън.*сабил|камбанк.*сабил|сабил.*вод.*звън|sabil.*bell|water.*bell)/iu.test(low)) {
     semanticCandidate = { action: "ring_brass_sabil_water_bell", prop: "carved_limestone_sabil_fountain_bell" };
   } else if (/(кошниц.*фурм|ифтар.*кошниц|кедр.*кошниц|date.*baskets|iftar.*basket)/iu.test(low)) {
@@ -4564,6 +4582,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "dust_gilded_quran_rahle",
   "kindle_turquoise_mosaic_fanous",
   "offer_warm_almond_halwa_platter",
+  "pour_saffron_honey_samovar",
+  "gild_samarkand_lapis_tile",
+  "hoist_qayrawan_brass_chandelier",
+  "tend_courtyard_date_sapling",
+  "calibrate_qibla_armillary_sphere",
+  "offer_warm_fig_sesame_tray",
 
   "ignite_brass_mihrab_lamp",
   "unroll_courtyard_saf_carpet",
@@ -5249,6 +5273,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "clepsydra_golden_sand_iris",
     "turquoise_fanous_octagram_veil",
     "hibiscus_arch_crimson_curtain",
+    "lapis_muqarnas_vault_iris",
+    "samarkand_calligraphy_scroll_unfurl",
+    "qayrawan_lantern_arch_curtain",
 
     "dissolve",
     "whip_slide",

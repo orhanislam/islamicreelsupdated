@@ -383,6 +383,22 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 }}
               />
             ))}
+            {/* Pass 41: C∞ Samarkand lapis-gold lower arch keystone hairline balancing glass_quote crown */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                bottom: 18,
+                left: "50%",
+                width: 82,
+                height: 1.5,
+                borderRadius: 999,
+                background: `linear-gradient(90deg, transparent 0%, rgba(96, 165, 250, 0.62) 30%, ${palette.accent} 50%, rgba(96, 165, 250, 0.62) 70%, transparent 100%)`,
+                transform: `translateX(-50%) scaleX(${(0.72 + 0.28 * sheenEnv).toFixed(3)})`,
+                opacity: (0.44 + 0.28 * sheenEnv).toFixed(3),
+                pointerEvents: "none",
+              }}
+            />
             {/* Pass 30: C∞ luminous corner filigree crown ticks framing glass_quote safe-zone silhouette */}
             {/* Pass 34: Symmetrical C∞ four-corner golden architectural filigree ticks balancing glass_quote card */}
             {[

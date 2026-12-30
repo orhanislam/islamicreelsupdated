@@ -526,6 +526,10 @@ export function pickTanzilWorldForScene(params: {
       suspend_amber_mishkat_courtyard: "tanzil_night_masjid",
       symbolic_shamsa_lectern_illumination: "tanzil_night_masjid",
       symbolic_brass_astrolabe_zenith: "tanzil_palm_courtyard",
+      share_saffron_honey_figs_brother: "tanzil_home_doorway",
+      hoist_qayrawan_lantern_courtyard: "tanzil_night_masjid",
+      symbolic_samarkand_lapis_star_gilding: "tanzil_night_masjid",
+      symbolic_walnut_armillary_meridian: "tanzil_palm_courtyard",
     };
     matched = actionToWorld[realAction] || null;
   }

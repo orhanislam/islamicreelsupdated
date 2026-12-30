@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "lapis_muqarnas_vault_iris" ||
+    transition === "samarkand_calligraphy_scroll_unfurl" ||
+    transition === "qayrawan_lantern_arch_curtain"
+  ) {
+    base = 0.967; // 58 intermediate frames @ 60fps for Pass 41 lapis muqarnas vault iris, samarkand calligraphy scroll unfurl & qayrawan lantern arch curtain
+  } else if (
     transition === "shamsa_octagram_gold_iris" ||
     transition === "mishkat_amber_arch_unfurl" ||
     transition === "astrolabe_zenith_arc_veil"

@@ -190,6 +190,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "illuminate_shamsa_folio_lectern",
   "suspend_amber_mishkat_globe",
   "align_brass_astrolabe_plinth",
+  "share_saffron_honey_figs_hospitality",
+  "gild_lapis_mosaic_easel",
+  "hoist_qayrawan_sanctuary_lamp",
+  "align_walnut_armillary_meridian",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

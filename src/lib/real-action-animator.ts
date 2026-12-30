@@ -220,7 +220,11 @@ export type RealActionId =
   | "share_almond_sharbat_dates_brother"
   | "suspend_amber_mishkat_courtyard"
   | "symbolic_shamsa_lectern_illumination"
-  | "symbolic_brass_astrolabe_zenith";
+  | "symbolic_brass_astrolabe_zenith"
+  | "share_saffron_honey_figs_brother"
+  | "hoist_qayrawan_lantern_courtyard"
+  | "symbolic_samarkand_lapis_star_gilding"
+  | "symbolic_walnut_armillary_meridian";
 
 export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_storm_to_sunlight",
@@ -309,6 +313,8 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_wudu_fountain_stream",
   "symbolic_shamsa_lectern_illumination",
   "symbolic_brass_astrolabe_zenith",
+  "symbolic_samarkand_lapis_star_gilding",
+  "symbolic_walnut_armillary_meridian",
 ];
 
 export const HUMAN_REAL_ACTIONS: RealActionId[] = [
@@ -416,6 +422,8 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "carve_cedar_mihrab_easel",
   "share_almond_sharbat_dates_brother",
   "suspend_amber_mishkat_courtyard",
+  "share_saffron_honey_figs_brother",
+  "hoist_qayrawan_lantern_courtyard",
 ];
 
 export const ALL_REAL_ACTIONS: RealActionId[] = [...HUMAN_REAL_ACTIONS, ...SYMBOLIC_REAL_ACTIONS];
@@ -611,6 +619,10 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   kindle_turquoise_fanous_pedestal: "Начало: вярващият се приближава към мраморния пиедестал с тюркоазен фанус -> Край: запалва светлината и звездни лъчи озаряват нощния двор",
   symbolic_cedar_sand_clepsydra: "Начало: кедров пясъчен часовник в златната утрин -> Край: сияен златен пясък тече плавно сред концентрични кръгове на времето",
   symbolic_turquoise_mosaic_fanous: "Начало: осмоъгълен тюркоазен мозаечен фанус под звездното небе -> Край: тюркоазени и златни лъчи се разгръщат в тиха светлина на мира",
+  share_saffron_honey_figs_brother: "Начало: вярващият носи месингов поднос със смокини, сусам и шафранов меден чай -> Край: подава ги на брат си сред топло златно сияние на барака",
+  hoist_qayrawan_lantern_courtyard: "Начало: вярващият поема коприненото въже на кедровата лебедка в здрача -> Край: издига месинговия кайруански полилей и светлина облива двора",
+  symbolic_samarkand_lapis_star_gilding: "Начало: осмоъгълна лазурна самаркандска плочка върху кедров статив -> Край: дванадесетолъчна златна звезда разцъфва със сияйни орнаменти",
+  symbolic_walnut_armillary_meridian: "Начало: стругован орехов пиедестал с небесна месингова армиларна сфера -> Край: концентричните пръстени се подравняват и издигат златния меридианен лъч",
 };
 
 // Strict Salafi Aqeedah regexes: NEVER depict Prophets, Angels, or noble Sahabah (Companions) as human silhouettes!
@@ -732,9 +744,15 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
   if (/(чешм.*абдест|абдест.*чешм|варовик.*чешм)/i.test(low)) return "symbolic_wudu_fountain_stream";
 
   if (/(кедров.*пясъч.*часов|пясъчен.*часовник.*двор|клепсидр.*пясък)/i.test(low)) return "symbolic_cedar_sand_clepsydra";
+  if (/(лазур.*плоч|самарканд.*звезд|мозаеч.*статив)/i.test(low)) return "symbolic_samarkand_lapis_star_gilding";
+  if (/(армилар|кайруан.*полилей|шафран.*мед.*самовар)/i.test(low)) return "symbolic_walnut_armillary_meridian";
   if (/(тюркоаз.*фанус|мозаеч.*фанус|хибискус.*гараф)/i.test(low)) return "symbolic_turquoise_mosaic_fanous";
 
   switch (action) {
+    case "share_saffron_honey_figs_brother":
+      return "symbolic_walnut_armillary_meridian";
+    case "hoist_qayrawan_lantern_courtyard":
+      return "symbolic_samarkand_lapis_star_gilding";
     case "share_almond_sharbat_dates_brother":
       return "symbolic_brass_astrolabe_zenith";
     case "suspend_amber_mishkat_courtyard":
@@ -15949,6 +15967,267 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
         ctx.arc(ax, cy, 56 + ru * 64, 0, Math.PI * 2);
         ctx.stroke();
       }
+      ctx.restore();
+      drawFloorRipples(ctx, ax, groundY, 276 * (0.28 + 0.72 * alignP), 4, localT, pal, 0.48 * sceneAlpha);
+      break;
+    }
+
+    case "share_saffron_honey_figs_brother": {
+      const approach = clamp01(p / 0.42);
+      const handoff = smoothstep(clamp01((p - 0.40) / 0.34));
+      const barakah = smoothstep(clamp01((p - 0.64) / 0.30));
+      const hostX = lerp(cx - 194, cx - 72, smoothstep(approach));
+      const guestX = cx + 76;
+      const walkBlend = 1 - smoothstep(clamp01((p - 0.36) / 0.14));
+      const walkRig = buildWalkPoseRig(localT * 5.2, { carryRightArm: true });
+      const giveRig = blendPoseRig(POSE_STAND_IDLE, POSE_GIVE_HANDOFF, handoff);
+      const hostRig: PoseRig = {
+        ...blendPoseRig(giveRig, walkRig, walkBlend),
+        breath: Math.sin(localT * 2.4) * (1 + voiceEnergy * 0.4),
+      };
+      const receivePose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        torsoLean: 0.12 * handoff,
+        lShoulder: 0.38 * handoff,
+        lElbow: 0.56 * handoff,
+        rShoulder: 0.66 * handoff,
+        rElbow: 0.52 * handoff,
+        breath: Math.sin(localT * 2.4 + 0.7) * 0.8,
+      };
+      const hostSk = computeSkeleton(hostX, groundY, 1.05, 1, hostRig);
+      const guestSk = computeSkeleton(guestX, groundY, 1.04, -1, receivePose);
+      const bx = lerp(hostSk.rHand.x + 14, guestSk.rHand.x - 14, handoff);
+      const by = lerp(hostSk.rHand.y + 4, guestSk.rHand.y + 4, handoff) - Math.sin(handoff * Math.PI) * 16;
+
+      drawSoftGlow(ctx, (hostX + guestX) * 0.5, groundY - 124, 128 + barakah * 124, pal, (0.20 + 0.38 * barakah) * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: hostX,
+        groundY,
+        scale: 1.05,
+        facing: 1,
+        rig: hostRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      drawArticulatedKinematicsPerson(ctx, {
+        x: guestX,
+        groundY,
+        scale: 1.04,
+        facing: -1,
+        rig: receivePose,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Chased brass Samarkand tray of glazed figs, sesame loaf & warm saffron-honey cup
+      ctx.fillStyle = "#D9A441";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(bx - 4, by + 6, 30, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#6B21A8";
+      for (const [dx, dy] of [
+        [-14, 1],
+        [-4, -2],
+        [4, 1],
+      ] as const) {
+        ctx.beginPath();
+        ctx.arc(bx + dx, by + dy, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#C26D3D";
+      ctx.fillRect(bx + 11, by - 9, 11, 13);
+      ctx.restore();
+      drawFloorRipples(ctx, (hostX + guestX) * 0.5, groundY, 240 * (0.3 + 0.7 * barakah), 3, localT, pal, 0.42 * sceneAlpha);
+      break;
+    }
+
+    case "hoist_qayrawan_lantern_courtyard": {
+      const approach = clamp01(p / 0.34);
+      const hoistP = smoothstep(clamp01((p - 0.30) / 0.54));
+      const actorX = lerp(cx - 170, cx - 54, smoothstep(approach));
+      const walkBlend = 1 - smoothstep(clamp01((p - 0.28) / 0.14));
+      const walkRig = buildWalkPoseRig(localT * 4.8, { carryRightArm: false });
+      const pullRig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 6 * Math.sin(hoistP * Math.PI),
+        torsoLean: lerp(0.06, -0.08, hoistP),
+        headTilt: lerp(-0.10, -0.24, hoistP),
+        lShoulder: lerp(0.96, 0.48, hoistP),
+        lElbow: lerp(0.44, 0.72, hoistP),
+        rShoulder: lerp(1.12, 0.58, hoistP),
+        rElbow: lerp(0.36, 0.66, hoistP),
+        breath: Math.sin(localT * 2.3) * (1 + voiceEnergy * 0.4),
+      };
+      const actorRig = blendPoseRig(pullRig, walkRig, walkBlend);
+      const wx = cx + 68;
+      const lx = wx + 28;
+      const ly = lerp(groundY - 156, groundY - 248, hoistP);
+      const sway = Math.sin(localT * 2.1) * 4.5;
+
+      drawSoftGlow(ctx, lx + sway, ly, 118 + hoistP * 136, pal, (0.22 + 0.48 * hoistP) * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: actorX,
+        groundY,
+        scale: 1.05,
+        facing: 1,
+        rig: actorRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Floor-grounded limestone base & tall carved cedar Qayrawan hoist upright
+      ctx.fillStyle = "#9C8F7A";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.2;
+      ctx.fillRect(wx - 22, groundY - 20, 44, 20);
+      ctx.strokeRect(wx - 22, groundY - 20, 44, 20);
+      ctx.strokeStyle = "#6B4226";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(wx, groundY - 20);
+      ctx.lineTo(wx, groundY - 308);
+      ctx.quadraticCurveTo(wx, groundY - 326, lx, groundY - 318);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#FEF3C7";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(lx, groundY - 318);
+      ctx.lineTo(lx + sway, ly - 20);
+      ctx.stroke();
+
+      // Multi-tier pierced brass Qayrawan chandelier
+      ctx.fillStyle = "#D9A441";
+      ctx.strokeStyle = "#FEF3C7";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(lx + sway, ly - 4, 24, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(lx + sway, ly + 11, 15, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#FFFBE6";
+      ctx.beginPath();
+      ctx.arc(lx + sway, ly - 10, 4.5 + hoistP * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawFloorRipples(ctx, lx, groundY, 246 * (0.28 + 0.72 * hoistP), 3, localT, pal, 0.44 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_samarkand_lapis_star_gilding": {
+      const gildP = smoothstep(clamp01((p - 0.08) / 0.78));
+      const tileY = groundY - 220;
+      const rot = localT * 0.24;
+
+      drawSoftGlow(ctx, cx, tileY, 138 + gildP * 144, pal, (0.22 + 0.46 * gildP) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Floor-grounded carved cedar mosaic easel (100% pure inanimate symbolic)
+      ctx.strokeStyle = "#5C3A21";
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(cx - 58, groundY);
+      ctx.lineTo(cx - 10, tileY - 70);
+      ctx.moveTo(cx + 58, groundY);
+      ctx.lineTo(cx + 10, tileY - 70);
+      ctx.stroke();
+
+      // Octagonal Samarkand cobalt-lapis tile
+      ctx.fillStyle = "#1D4ED8";
+      ctx.strokeStyle = "#F5C76B";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        const px = cx + Math.cos(a) * 72;
+        const py = tileY + Math.sin(a) * 72;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Blooming 12-point golden star filigree
+      ctx.fillStyle = `rgba(245, 199, 107, ${(0.52 + 0.44 * gildP).toFixed(3)})`;
+      ctx.strokeStyle = "#FEF08A";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2 + rot;
+        const rr = (i % 2 === 0 ? 52 : 24) * (0.45 + 0.55 * gildP);
+        const px = cx + Math.cos(a) * rr;
+        const py = tileY + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 272 * (0.28 + 0.72 * gildP), 4, localT, pal, 0.46 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_walnut_armillary_meridian": {
+      const alignP = smoothstep(clamp01((p - 0.08) / 0.78));
+      const ax = cx;
+      const topY = groundY - 178;
+      const cy = topY - 30;
+      const spin = localT * 0.56 + alignP * 1.1;
+
+      drawSoftGlow(ctx, ax, cy, 134 + alignP * 146, pal, (0.22 + 0.46 * alignP) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Floor-grounded turned walnut pedestal (100% pure inanimate symbolic)
+      ctx.fillStyle = "#5C3A21";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.8;
+      ctx.fillRect(ax - 30, topY + 26, 60, groundY - (topY + 26));
+      ctx.strokeRect(ax - 30, topY + 26, 60, groundY - (topY + 26));
+      ctx.fillRect(ax - 60, groundY - 24, 120, 24);
+      ctx.strokeRect(ax - 60, groundY - 24, 120, 24);
+
+      // Nested rotating brass celestial armillary rings
+      ctx.strokeStyle = "#F5C76B";
+      ctx.lineWidth = 4.4;
+      ctx.beginPath();
+      ctx.arc(ax, cy, 56, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#FDE68A";
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.ellipse(ax, cy, 56, Math.max(8, Math.abs(Math.cos(spin)) * 48), 0.35, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#D9A441";
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.ellipse(ax, cy, Math.max(8, Math.abs(Math.sin(spin)) * 48), 56, -0.32, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Golden meridian beam rising to zenith
+      ctx.strokeStyle = `rgba(255, 246, 198, ${(0.42 + 0.54 * alignP).toFixed(3)})`;
+      ctx.lineWidth = 4.4;
+      ctx.beginPath();
+      ctx.moveTo(ax, cy - 56);
+      ctx.lineTo(ax, cy - 188 * (0.35 + 0.65 * alignP));
+      ctx.stroke();
       ctx.restore();
       drawFloorRipples(ctx, ax, groundY, 276 * (0.28 + 0.72 * alignP), 4, localT, pal, 0.48 * sceneAlpha);
       break;

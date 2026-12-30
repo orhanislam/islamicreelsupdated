@@ -4068,6 +4068,61 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "samarkand_lapis_star_shimmer") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 420 + 330;
+      const cy = floorY - 196;
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + tSec * 0.22;
+        ctx.strokeStyle = i % 2 === 0 ? `rgba(147, 197, 253, ${(0.34 * env).toFixed(3)})` : `rgba(253, 224, 132, ${(0.36 * env).toFixed(3)})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 16, cy + Math.sin(a) * 16);
+        ctx.lineTo(cx + Math.cos(a) * (54 + 52 * env), cy + Math.sin(a) * (54 + 52 * env));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "qayrawan_chandelier_gold_rays") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 420 + 330;
+      const cy = floorY - 242;
+      ctx.globalCompositeOperation = "screen";
+      const rg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 128 + 70 * env);
+      rg.addColorStop(0, `rgba(255, 244, 186, ${(0.44 * env).toFixed(3)})`);
+      rg.addColorStop(0.55, `rgba(245, 199, 107, ${(0.22 * env).toFixed(3)})`);
+      rg.addColorStop(1, "rgba(245, 158, 11, 0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 128 + 70 * env, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else if (ev.kind === "armillary_meridian_zenith_rings") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 420 + 330;
+      const cy = floorY - 178;
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 3; i++) {
+        const rr = 34 + i * 30 + env * 20;
+        ctx.strokeStyle = `rgba(254, 240, 138, ${(0.34 * env).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rr, rr * (0.45 + 0.14 * Math.sin(tSec * 1.1 + i)), i * 0.35, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   } else if (ev.kind === "hibiscus_ruby_steam_veils") {
     const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
     const env = bell * bell;

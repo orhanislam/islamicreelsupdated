@@ -625,6 +625,39 @@ const SceneContents: React.FC<{
                   </group>
                 );
               })}
+              {/* Pass 41: Twin low-poly pierced-brass Qayrawan multi-tier sanctuary chandeliers with C∞ pendulum sway */}
+              {[-2.24, 2.24].map((qx, qi) => {
+                const qSway = Math.sin(tSec * 1.38 + qi * 1.7) * 0.055;
+                const qGlow = 0.86 + 0.16 * Math.sin(tSec * 2.25 + qi * 1.5);
+                return (
+                  <group key={`arch-qayrawan-chandelier-${qi}`} position={[qx, 3.72, -1.05]} rotation={[0, 0, qSway]}>
+                    <mesh position={[0, -0.28, 0]}>
+                      <cylinderGeometry args={[0.012, 0.012, 0.56, 6]} />
+                      <meshStandardMaterial color={accentColor} metalness={0.86} roughness={0.22} />
+                    </mesh>
+                    <mesh position={[0, -0.60, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                      <torusGeometry args={[0.16, 0.024, 6, 12]} />
+                      <meshStandardMaterial
+                        color="#F5C76B"
+                        emissive="#F59E0B"
+                        emissiveIntensity={0.96 * qGlow}
+                        metalness={0.86}
+                        roughness={0.20}
+                      />
+                    </mesh>
+                    <mesh position={[0, -0.74, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                      <torusGeometry args={[0.10, 0.018, 6, 10]} />
+                      <meshStandardMaterial
+                        color="#FEF08A"
+                        emissive="#F59E0B"
+                        emissiveIntensity={1.12 * qGlow}
+                        metalness={0.84}
+                        roughness={0.18}
+                      />
+                    </mesh>
+                  </group>
+                );
+              })}
               {/* Pass 30: Twin C∞ gilded sanctuary floor-channel light inlays flanking archway path */}
               {[-1.58, 1.58].map((fx, fi) => (
                 <mesh key={`arch-floor-rail-${fi}`} rotation={[-Math.PI / 2, 0, 0]} position={[fx, 0.02, 0.65]}>

@@ -136,7 +136,10 @@ export type ActorBeatKind =
   | "kindle_turquoise_fanous_act"
   | "illuminate_shamsa_act"
   | "suspend_mishkat_act"
-  | "align_astrolabe_act";
+  | "align_astrolabe_act"
+  | "gild_lapis_tile_act"
+  | "hoist_qayrawan_lamp_act"
+  | "align_armillary_act";
 
 
 export type StageEventKind =
@@ -259,7 +262,10 @@ export type StageEventKind =
   | "turquoise_fanous_starlight_rays"
   | "shamsa_gold_leaf_rosette_rays"
   | "mishkat_amber_globe_radiance"
-  | "astrolabe_zenith_star_arcs";
+  | "astrolabe_zenith_star_arcs"
+  | "samarkand_lapis_star_shimmer"
+  | "qayrawan_chandelier_gold_rays"
+  | "armillary_meridian_zenith_rings";
 
 
 export interface WordActingBeat {
@@ -1080,6 +1086,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(астролаб|зенит|решетк.*звезд)/iu,
     actorKind: "align_astrolabe_act",
     stageKind: "astrolabe_zenith_star_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(лазур|самарканд|мозайк)/iu,
+    actorKind: "gild_lapis_tile_act",
+    stageKind: "samarkand_lapis_star_shimmer",
+    priority: 10,
+  },
+  {
+    re: /^(кайруан|полилей|лебедк)/iu,
+    actorKind: "hoist_qayrawan_lamp_act",
+    stageKind: "qayrawan_chandelier_gold_rays",
+    priority: 10,
+  },
+  {
+    re: /^(армилар|меридиан.*сфер|пръстен.*звезд)/iu,
+    actorKind: "align_armillary_act",
+    stageKind: "armillary_meridian_zenith_rings",
     priority: 10,
   },
   {
