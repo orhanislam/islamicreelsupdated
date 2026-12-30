@@ -294,6 +294,25 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 pointerEvents: "none",
               }}
             />
+            {/* Pass 30: C∞ luminous corner filigree crown ticks framing glass_quote safe-zone silhouette */}
+            {[
+              { top: 10, left: 10, borderTop: `2px solid ${palette.accent}`, borderLeft: `2px solid ${palette.accent}` },
+              { top: 10, right: 10, borderTop: `2px solid ${palette.accent}`, borderRight: `2px solid ${palette.accent}` },
+            ].map((corner, ci) => (
+              <div
+                key={`quote-crown-tick-${ci}`}
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  width: 14,
+                  height: 14,
+                  borderRadius: 3,
+                  opacity: (0.48 + 0.24 * sheenEnv).toFixed(3),
+                  pointerEvents: "none",
+                  ...corner,
+                }}
+              />
+            ))}
           </div>
           );
         })()}
@@ -547,6 +566,23 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                       transform: `scaleX(${(0.18 + 0.82 * litSmooth).toFixed(3)})`,
                       transformOrigin: "center center",
                       opacity: litSmooth * 0.68,
+                      pointerEvents: "none",
+                    }}
+                  />
+                  {/* Pass 31: C2-eased warm golden left-edge rail pin anchoring active steps_ladder focus */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute",
+                      left: 6,
+                      top: "22%",
+                      bottom: "22%",
+                      width: 3,
+                      borderRadius: 999,
+                      background: `linear-gradient(180deg, transparent 0%, ${palette.accent} 50%, transparent 100%)`,
+                      transform: `scaleY(${(0.20 + 0.80 * litSmooth).toFixed(3)})`,
+                      transformOrigin: "center center",
+                      opacity: litSmooth * 0.82,
                       pointerEvents: "none",
                     }}
                   />

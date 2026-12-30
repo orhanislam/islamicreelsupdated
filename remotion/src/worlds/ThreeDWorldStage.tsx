@@ -463,6 +463,29 @@ const SceneContents: React.FC<{
                   depthWrite={false}
                 />
               </mesh>
+              {/* Pass 30: Twin C∞ gilded sanctuary floor-channel light inlays flanking archway path */}
+              {[-1.58, 1.58].map((fx, fi) => (
+                <mesh key={`arch-floor-rail-${fi}`} rotation={[-Math.PI / 2, 0, 0]} position={[fx, 0.02, 0.65]}>
+                  <planeGeometry args={[0.08, 3.6]} />
+                  <meshBasicMaterial
+                    color="#FFEBA8"
+                    transparent
+                    opacity={0.16 + 0.05 * Math.sin(tSec * 1.95 + fi * 1.2)}
+                    depthWrite={false}
+                  />
+                </mesh>
+              ))}
+              {/* Pass 31: Low-poly golden qibla-meridian sanctuary threshold halo ring with harmonic rotation */}
+              <mesh rotation={[-Math.PI / 2, 0, tSec * 0.042]} position={[0, 0.030, 0.65]}>
+                <ringGeometry args={[0.92, 0.99, 12]} />
+                <meshBasicMaterial
+                  color="#FDE68A"
+                  transparent
+                  opacity={0.16 + 0.05 * Math.sin(tSec * 2.3 + 0.6)}
+                  depthWrite={false}
+                />
+              </mesh>
+
             </group>
 
             {/* Flanking 3D Colonnade Pillars receding into depth + Pass 11/Pass 12 glowing brass pillar sconces */}

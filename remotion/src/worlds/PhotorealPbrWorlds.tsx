@@ -448,6 +448,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                   </mesh>
                 </group>
               ))}
+              {/* Pass 31: Twin PBR sculpted amber-brass sanctuary hearth finials grounding the Mihrab threshold */}
+              {[-1.24, 1.24].map((hxPos, hi) => (
+                <group key={`mihrab-hearth-finial-${hi}`} position={[hxPos, 0.06, 0.34]}>
+                  <mesh position={[0, 0.08, 0]}>
+                    <cylinderGeometry args={[0.09, 0.12, 0.16, 8]} />
+                    <meshStandardMaterial color="#B45309" metalness={0.84} roughness={0.28} />
+                  </mesh>
+                  <mesh position={[0, 0.22, 0]}>
+                    <octahedronGeometry args={[0.075, 0]} />
+                    <meshStandardMaterial
+                      color="#FDE68A"
+                      emissive="#F59E0B"
+                      emissiveIntensity={0.44 * warmFlicker}
+                      metalness={0.76}
+                      roughness={0.20}
+                    />
+                  </mesh>
+                </group>
+              ))}
               {/* Pass 17: Flanking sculpted brass sanctuary floor lanterns framing the Mihrab niche */}
               {[-1.36, 1.36].map((fx, fi) => (
                 <group key={`mihrab-floor-lamp-${fi}`} position={[fx, 0, 0.24]}>
@@ -647,6 +666,19 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 roughness={0.22}
               />
             </mesh>
+            {/* Pass 30: Twin sculpted brass-capped sanctuary aisle threshold plinth finials with C∞ warm bounce */}
+            {[-1.56, 1.56].map((px, pi) => (
+              <mesh key={`pbr-aisle-finial-${pi}`} position={[px, 0.24, isStudy ? -1.85 : -2.65]}>
+                <cylinderGeometry args={[0.075, 0.105, 0.48, 8]} />
+                <meshStandardMaterial
+                  color="#E8C778"
+                  emissive="#C89336"
+                  emissiveIntensity={(0.24 + 0.10 * Math.sin(tSec * 1.85 + pi * 1.3)) * warmFlicker}
+                  metalness={0.84}
+                  roughness={0.26}
+                />
+              </mesh>
+            ))}
             {/* Pass 24: Sculpted hanging sanctuary brass lantern pendants with deterministic C∞ warm amber breath */}
             {[-1.42, 1.42].map((lx, li) => {
               const pGlow = 0.95 + 0.24 * Math.sin(tSec * 2.4 + li * 1.6);
