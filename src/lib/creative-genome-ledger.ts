@@ -128,7 +128,9 @@ export type DawahLightingMoodId =
   | "cordoba_turquoise_fanous_isha"
   | "fez_cedar_clepsydra_duha"
   | "sapphire_mihrab_tahajjud_glow"
-  | "andalusian_rosewater_fajr_mist";
+  | "andalusian_rosewater_fajr_mist"
+  | "samarkand_emerald_fanous_tahajjud"
+  | "damascus_saffron_courtyard_duha";
 
 
 export type NurPazarLightingMoodId =
@@ -282,6 +284,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "fez_cedar_clepsydra_duha",
   "sapphire_mihrab_tahajjud_glow",
   "andalusian_rosewater_fajr_mist",
+  "samarkand_emerald_fanous_tahajjud",
+  "damascus_saffron_courtyard_duha",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -2241,6 +2245,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.28,
     warmthShift: 0.34,
   },
+  samarkand_emerald_fanous_tahajjud: {
+    id: "samarkand_emerald_fanous_tahajjud",
+    labelBg: "Самарканд Изумруден Фанус Тахаджуд",
+    skyTopTint: "#06161C",
+    skyBottomTint: "#0F4C5C",
+    accentGlow: "#6EE7B7",
+    shadowTint: "#040E12",
+    fogColor: "rgba(52, 211, 153, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.30,
+    warmthShift: -0.18,
+  },
+  damascus_saffron_courtyard_duha: {
+    id: "damascus_saffron_courtyard_duha",
+    labelBg: "Дамаски Шафранов Двор Духа",
+    skyTopTint: "#2C1D0E",
+    skyBottomTint: "#D97706",
+    accentGlow: "#FEF08A",
+    shadowTint: "#1C1208",
+    fogColor: "rgba(253, 224, 71, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.19,
+    sunAngleRad: 0.26,
+    warmthShift: 0.38,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -2488,7 +2518,10 @@ export type CinemaTransitionId =
   | "hibiscus_arch_crimson_curtain"
   | "orrery_celestial_meridian_iris"
   | "sapphire_qandil_cobalt_veil"
-  | "mashrabiya_cedar_lattice_parting";
+  | "mashrabiya_cedar_lattice_parting"
+  | "qibla_armillary_azimuth_iris"
+  | "emerald_fanous_sanctuary_veil"
+  | "iznik_octagram_tile_parting";
 
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
@@ -2668,6 +2701,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "orrery_celestial_meridian_iris",
   "sapphire_qandil_cobalt_veil",
   "mashrabiya_cedar_lattice_parting",
+  "qibla_armillary_azimuth_iris",
+  "emerald_fanous_sanctuary_veil",
+  "iznik_octagram_tile_parting",
 ] as const;
 
 export interface ShotVisualDNA {

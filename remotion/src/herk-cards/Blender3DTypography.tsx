@@ -877,16 +877,17 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             {/* Pass 35: C∞ Damascus turquoise-gold cadence shimmer bar unifying active 3D Cyrillic subtitle rhythm */}
             {/* Pass 36: C∞ turquoise-gold sanctuary kinetic subtitle cadence anchor */}
             {/* Pass 40: Unified single-pass sapphire-emerald-gold subtitle cadence hairline (eliminates stacked triple-bar vertical clutter) */}
+            {/* Pass 42: C∞ emerald-saffron harmonic subtitle cadence luminescence locked to active 3D word-sync */}
             <div
               aria-hidden="true"
               style={{
-                width: 118,
-                height: 1.8,
+                width: 124,
+                height: 2,
                 margin: "6px auto 3px",
                 borderRadius: 999,
                 background:
-                  "linear-gradient(90deg, rgba(59,130,246,0) 0%, rgba(147,197,253,0.58) 28%, rgba(254,240,138,0.82) 50%, rgba(94,234,212,0.58) 72%, rgba(52,211,153,0) 100%)",
-                opacity: (0.42 + 0.22 * Math.sin(tSec * 1.95 + 0.6)).toFixed(3),
+                  "linear-gradient(90deg, rgba(16,185,129,0) 0%, rgba(110,231,183,0.62) 26%, rgba(254,240,138,0.86) 50%, rgba(147,197,253,0.58) 74%, rgba(59,130,246,0) 100%)",
+                opacity: (0.44 + 0.24 * Math.sin(tSec * 1.95 + 0.6)).toFixed(3),
                 transform: `scaleX(${(0.78 + 0.22 * Math.sin(tSec * 1.55 + 0.3)).toFixed(3)})`,
                 pointerEvents: "none",
               }}

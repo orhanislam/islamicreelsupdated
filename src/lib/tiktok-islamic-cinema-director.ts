@@ -2003,6 +2003,12 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                           ? "kindle_sapphire_mihrab_qandil"
                         : /(насх.*пергамент|калиграф.*пис.*насх|орехов.*пис.*маса)/iu.test(cl.text)
                           ? "inscribe_walnut_naskh_desk"
+                        : /(кибл.*армиляр|азимут.*кибл|настройва.*кибл.*сфер)/iu.test(cl.text)
+                          ? "align_sanctuary_qibla_armillary"
+                        : /(изумруд.*фанус|дворен.*изумруд.*фенер|окач.*изумруд.*фанус)/iu.test(cl.text)
+                          ? "raise_emerald_fanous_courtyard_post"
+                        : /(подвърз.*хадис|кодекс.*хадис|орехов.*прес)/iu.test(cl.text)
+                          ? "bind_walnut_hadith_codex_press"
 
                           : /(мабхара|благовон.*тамян|тамян.*жарав)/iu.test(cl.text)
                       ? "kindle_courtyard_brass_mabkhara"
@@ -2094,7 +2100,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(катаиф.*шамфъстък|топли.*катаиф|поднос.*катаиф)/iu.test(cl.text)
+                      ? /(шафран.*фурм|меджул.*шафран|поднос.*шафран)/iu.test(cl.text)
+                        ? "share_saffron_dates_sofra_hospitality"
+                        : /(катаиф.*шамфъстък|топли.*катаиф|поднос.*катаиф)/iu.test(cl.text)
                         ? "share_pistachio_qatayef_hospitality"
                         : /(бадем.*шербет|розов.*шербет|кардамон.*фурм)/iu.test(cl.text)
                           ? "share_almond_sharbat_dates_hospitality"
