@@ -1945,10 +1945,16 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                   : matched.sceneId === "scene_night_masjid_tahajjud"
                     ? /(гранад.*небесен.*глобус|небесен.*глобус|меридиан.*глобус)/iu.test(cl.text)
                       ? "calibrate_granada_celestial_globe"
-                      : /(алхамбр.*кандил|кобалт.*кандил|гранад.*кандил)/iu.test(cl.text)
+                      : /(кобалт.*кандил|алхамбр.*кобалт.*кандил)/iu.test(cl.text)
                         ? "hoist_alhambra_cobalt_qandil_winch"
                         : /(андалус.*кодекс|гранад.*кодекс|подвърз.*кодекс)/iu.test(cl.text)
                           ? "bind_andalusi_codex_scriptorium"
+                          : /(гранад.*квадрант|кибла.*квадрант|месингов.*квадрант)/iu.test(cl.text)
+                      ? "align_granada_qibla_quadrant_courtyard"
+                      : /(алхамбр.*кандил|ажур.*кехлибар.*кандил|гранад.*кандил)/iu.test(cl.text)
+                        ? "hoist_alhambra_amber_qandil_arch"
+                        : /(алхамбр.*мукарнас|седеф.*мукарнас|инкруст.*кедър)/iu.test(cl.text)
+                          ? "inlay_alhambra_muqarnas_workshop"
                           : /(фес.*воден.*астролаб|воден.*астролаб|астролаб.*фас)/iu.test(cl.text)
                       ? "calibrate_fez_water_astrolabe"
                       : /(карауин.*фанус|бронз.*фанус.*карауин|осмоъгъл.*фанус)/iu.test(cl.text)
@@ -2142,8 +2148,10 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(макруд|смокинов.*макруд|кедров.*софр.*макруд)/iu.test(cl.text)
+                      ? /(смокинов.*макруд|кедров.*софр.*макруд|шамфъстък.*макруд)/iu.test(cl.text)
                         ? "share_maqrud_sofra_hospitality"
+                        : /(орехов.*макруд|фурмов.*макруд|меден.*макруд|дюлев.*чай|шафран.*дюл)/iu.test(cl.text)
+                        ? "share_maqrud_quince_tea_hospitality"
                         : /(бадем.*бриуат|меден.*бриуат|орехов.*софр.*бриуат)/iu.test(cl.text)
                         ? "share_almond_briouat_sofra_hospitality"
                       : /(карамфил.*чай|портокал.*чай|кордов.*халв)/iu.test(cl.text)

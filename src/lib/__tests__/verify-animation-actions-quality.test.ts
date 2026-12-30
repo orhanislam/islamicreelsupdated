@@ -222,9 +222,10 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "illuminate_maghribi_mushaf_desk", "hoist_qarawiyyin_bronze_fanous", "offer_warm_almond_briouat_sofra",
   "carve_cordoba_alabaster_arch", "pour_clove_orange_tea_samovar", "adjust_baghdad_water_astrolabe",
   "bind_cordoba_gold_mushaf_spine", "raise_alabaster_mihrab_lamp", "offer_warm_cordoba_honey_halwa",
+  "inlay_alhambra_cedar_muqarnas", "pour_isfahan_saffron_quince_samovar", "align_granada_brass_qibla_quadrant",
+  "gild_andalusi_parchment_codex", "hoist_alhambra_pierced_amber_qandil", "offer_warm_walnut_date_maqrud_sofra",
   "tune_granada_brass_celestial_globe", "pour_isfahan_rose_saffron_samovar", "carve_alhambra_muqarnas_plaque",
   "bind_granada_andalusi_codex", "hoist_alhambra_cobalt_qandil", "offer_warm_fig_pistachio_maqrud_sofra",
-
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [

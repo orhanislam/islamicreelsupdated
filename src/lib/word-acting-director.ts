@@ -161,8 +161,11 @@ export type ActorBeatKind =
   | "carve_cordoba_alabaster_act"
   | "pour_clove_orange_tea_act"
   | "adjust_baghdad_astrolabe_act"
+  | "inlay_alhambra_muqarnas_act"
+  | "pour_isfahan_quince_tea_act"
+  | "align_granada_quadrant_act"
   | "tune_granada_globe_act"
-  | "hoist_alhambra_qandil_act"
+  | "hoist_alhambra_cobalt_qandil_act"
   | "offer_maqrud_sofra_act";
 
 
@@ -312,6 +315,9 @@ export type StageEventKind =
   | "cordoba_alabaster_golden_shafts"
   | "clove_orange_amber_steam_ribbon"
   | "baghdad_astrolabe_celestial_arcs"
+  | "alhambra_muqarnas_gold_dust_beams"
+  | "isfahan_saffron_quince_steam_plume"
+  | "granada_quadrant_meridian_caustics"
   | "granada_meridian_starlight_arcs"
   | "alhambra_cobalt_qandil_beams"
   | "maqrud_hospitality_amber_motes";
@@ -1283,19 +1289,37 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(алхамбр.*мукарнас|седеф.*мукарнас|инкруст.*кедър)/iu,
+    actorKind: "inlay_alhambra_muqarnas_act",
+    stageKind: "alhambra_muqarnas_gold_dust_beams",
+    priority: 10,
+  },
+  {
+    re: /^(исфахан.*самовар|шафран.*дюл.*чай|дюлев.*чай)/iu,
+    actorKind: "pour_isfahan_quince_tea_act",
+    stageKind: "isfahan_saffron_quince_steam_plume",
+    priority: 10,
+  },
+  {
+    re: /^(гранад.*квадрант|кибла.*квадрант|месингов.*квадрант)/iu,
+    actorKind: "align_granada_quadrant_act",
+    stageKind: "granada_quadrant_meridian_caustics",
+    priority: 10,
+  },
+  {
     re: /^(гранад.*небесен.*глобус|небесен.*глобус|меридиан.*глобус)/iu,
     actorKind: "tune_granada_globe_act",
     stageKind: "granada_meridian_starlight_arcs",
     priority: 10,
   },
   {
-    re: /^(алхамбр.*кандил|кобалт.*кандил|гранад.*кандил)/iu,
-    actorKind: "hoist_alhambra_qandil_act",
+    re: /^(кобалт.*кандил|алхамбр.*кобалт.*кандил|гранад.*кобалт.*кандил)/iu,
+    actorKind: "hoist_alhambra_cobalt_qandil_act",
     stageKind: "alhambra_cobalt_qandil_beams",
     priority: 10,
   },
   {
-    re: /^(макруд|смокинов.*макруд|кедров.*софр.*макруд)/iu,
+    re: /^(смокинов.*макруд|кедров.*софр.*макруд|шамфъстък.*макруд)/iu,
     actorKind: "offer_maqrud_sofra_act",
     stageKind: "maqrud_hospitality_amber_motes",
     priority: 10,
@@ -1469,14 +1493,27 @@ function computeTargetsForBeat(
       };
     case "pour_rosewater_flagon_act":
     case "pour_pomegranate_syrup_act":
-    case "pour_clove_orange_tea_act":
-    case "pour_healing_honey":
-    case "pour_rosewater_mercy_act":
-    case "serve_sunnah_dates":
     case "present_saffron_dates_act":
     case "serve_pistachio_halwa_act":
     case "offer_almond_briouat_act":
     case "offer_maqrud_sofra_act":
+    case "pour_healing_honey":
+    case "serve_sunnah_dates":
+    case "pour_rosewater_mercy_act":
+    case "pour_clove_orange_tea_act":
+    case "pour_isfahan_quince_tea_act":
+    case "pour_mint_tea_act":
+    case "pour_blossom_carafe_act":
+    case "offer_barley_broth_act":
+    case "pour_chamomile_ewer_act":
+    case "pour_spearmint_tea_act":
+    case "pour_cardamom_elixir_act":
+    case "fill_copper_ibriq_act":
+    case "pour_hibiscus_carafe_act":
+    case "draw_oasis_well_act":
+    case "sweep_sahn_rain_act":
+    case "tend_olive_bough_act":
+    case "nurture_myrtle_act":
       return {
         gazeTarget: { x: actorX + facing * 124, y: shoulderY + 12 },
         ikHandTarget: {
@@ -1489,25 +1526,60 @@ function computeTargetsForBeat(
     case "align_astrolabe_act":
     case "align_armillary_act":
     case "align_qibla_armillary_act":
-    case "align_qibla_dial":
     case "calibrate_cordoba_sundial_act":
     case "align_sundial_act":
-    case "adjust_baghdad_astrolabe_act":
     case "tune_fez_astrolabe_act":
+    case "adjust_baghdad_astrolabe_act":
+    case "align_granada_quadrant_act":
     case "tune_granada_globe_act":
+    case "align_qibla_dial":
+    case "place_mushaf_rahle":
+    case "kindle_oud_mabkhara_act":
+    case "inscribe_kufic_wisdom_act":
     case "carve_cordoba_alabaster_act":
+    case "inlay_alhambra_muqarnas_act":
     case "weave_amber_tasbih_act":
     case "gild_lapis_tile_act":
     case "polish_bukhara_finial_act":
     case "inscribe_thuluth_panel_act":
-    case "inscribe_kufic_wisdom_act":
-    case "place_mushaf_rahle":
-    case "kindle_oud_mabkhara_act":
+    case "inlay_pearl_rahle_act":
+    case "calibrate_mizan_scale_act":
+    case "unroll_waqf_scroll_act":
+    case "inscribe_thuluth_act":
+    case "polish_sundial_act":
+    case "open_qibla_box_act":
+    case "gild_scriptorium_act":
+    case "gild_kufic_folio_act":
+    case "carve_cedar_mihrab_act":
+    case "turn_sand_clepsydra_act":
+    case "illuminate_shamsa_act":
       return {
         gazeTarget: { x: actorX + facing * 128, y: shoulderY - 12 },
         ikHandTarget: {
           x: actorX + facing * 108,
           y: shoulderY - 8,
+          hand: "right",
+        },
+      };
+    case "kindle_sapphire_qandil_act":
+    case "suspend_mishkat_act":
+    case "kindle_jade_mishkat_act":
+    case "hoist_qayrawan_lamp_act":
+    case "raise_emerald_fanous_act":
+    case "hoist_cordoba_qandil_act":
+    case "hoist_amber_qandil_act":
+    case "hoist_qarawiyyin_fanous_act":
+    case "hoist_alhambra_cobalt_qandil_act":
+    case "pass_lantern_brother":
+    case "kindle_mabkhara_act":
+    case "kindle_fanous_act":
+    case "hang_turquoise_qandil_act":
+    case "kindle_turquoise_fanous_act":
+      return {
+        gazeTarget: { x: actorX + facing * 116, y: shoulderY - 42 },
+        ikHandTarget: {
+          x: actorX + facing * 98,
+          y: shoulderY - 38,
           hand: "right",
         },
       };
@@ -1521,24 +1593,6 @@ function computeTargetsForBeat(
           x: actorX + facing * 88,
           y: approxGroundY - 76,
           hand: "both",
-        },
-      };
-    case "kindle_sapphire_qandil_act":
-    case "suspend_mishkat_act":
-    case "kindle_jade_mishkat_act":
-    case "hoist_qayrawan_lamp_act":
-    case "raise_emerald_fanous_act":
-    case "hoist_cordoba_qandil_act":
-    case "hoist_amber_qandil_act":
-    case "hoist_qarawiyyin_fanous_act":
-    case "hoist_alhambra_qandil_act":
-    case "pass_lantern_brother":
-      return {
-        gazeTarget: { x: actorX + facing * 116, y: shoulderY - 42 },
-        ikHandTarget: {
-          x: actorX + facing * 98,
-          y: shoulderY - 38,
-          hand: "right",
         },
       };
     default:
