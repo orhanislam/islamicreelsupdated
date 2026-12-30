@@ -109,6 +109,8 @@ export type NoorTransitionKind =
   | "marquetry_gold_arch_curtain"
   | "qarawiyyin_bronze_fanous_bloom"
   | "fez_zellige_courtyard_curtain"
+  | "alhambra_pierced_amber_bloom"
+  | "granada_courtyard_arch_curtain"
   | "fez_emerald_octagram_portal"
   | "qayrawan_arch_lantern_curtain";
 
@@ -123,10 +125,12 @@ export function resolveNoorTransitionDurationSec(
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (
+    kind === "alhambra_pierced_amber_bloom" ||
+    kind === "granada_courtyard_arch_curtain" ||
     kind === "fez_emerald_octagram_portal" ||
     kind === "qayrawan_arch_lantern_curtain"
   ) {
-    base = 1.200; // 72 intermediate frames @ 60fps for Pass 49 Fez emerald octagram portal & Qayrawan arch lantern curtain
+    base = 1.200; // 72 intermediate frames @ 60fps for Pass 49 Alhambra pierced amber bloom & Granada courtyard arch curtain
   } else if (
     kind === "cordoba_alabaster_prism_reveal" ||
     kind === "marquetry_gold_arch_curtain" ||
@@ -361,6 +365,7 @@ export function pickTransitionKind(
     const starCycle: readonly NoorTransitionKind[] = [
       "fez_emerald_octagram_portal",
       "qayrawan_arch_lantern_curtain",
+      "alhambra_pierced_amber_bloom",
       "qarawiyyin_bronze_fanous_bloom",
       "cordoba_alabaster_prism_reveal",
       "marquetry_gold_arch_curtain",
@@ -410,6 +415,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_serene_lake_reflection"
   ) {
     const dawnCycle: readonly NoorTransitionKind[] = [
+      "granada_courtyard_arch_curtain",
       "fez_zellige_courtyard_curtain",
       "cordoba_marquetry_arch_curtain",
       "qibla_armillary_meridian_sweep",
@@ -5195,6 +5201,98 @@ export function renderShotTransition(params: {
       ctx.strokeStyle = hexAlpha("#FDE68A", pulse * 0.68);
       ctx.lineWidth = 5.5;
       traceZelligeDiamondArch(halfW * 0.88, halfH * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "alhambra_pierced_amber_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const maxR = Math.hypot(W, H) * 0.65;
+    const rad = maxR * ease;
+    const rot = ease * 0.50;
+    const pulse = Math.sin(u * Math.PI);
+    const traceAlhambraStar = (r: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? r : r * 0.73;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceAlhambraStar(rad, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F59E0B", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceAlhambraStar(rad, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FEF08A", pulse * 0.68);
+      ctx.lineWidth = 5.5;
+      traceAlhambraStar(rad * 0.87, -rot * 0.42);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "granada_courtyard_arch_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.65 * ease;
+    const halfH = H * 0.65 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceGranadaArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.05);
+      ctx.bezierCurveTo(cx + hw * 0.94, cy - hh * 0.56, cx + hw * 1.03, cy + hh * 0.34, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.03, cy + hh * 0.34, cx - hw * 0.94, cy - hh * 0.56, cx, cy - hh * 1.05);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceGranadaArch(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#D97706", pulse * 0.46);
+      ctx.lineWidth = 18;
+      traceGranadaArch(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#2DD4BF", pulse * 0.64);
+      ctx.lineWidth = 5.5;
+      traceGranadaArch(halfW * 0.88, halfH * 0.88);
       ctx.stroke();
       ctx.restore();
     }

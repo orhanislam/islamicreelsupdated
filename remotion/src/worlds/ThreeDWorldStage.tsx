@@ -499,6 +499,30 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 49: Symmetrical low-poly Alhambra pierced-amber sanctuary qandil pendants with C∞ gentle pendulum sway */}
+        {[-2.58, 2.58].map((ax9, ai9) => {
+          const aSway = Math.sin(tSec * 1.08 + ai9 * 1.7 + 0.5) * 0.048;
+          const aGlow = 0.86 + 0.14 * Math.sin(tSec * 2.35 + ai9 * 1.5);
+          return (
+            <group key={`pass49-alhambra-qandil-${ai9}`} position={[ax9, 1.84, -5.65]} rotation={[0, 0, aSway]}>
+              <mesh position={[0, 0.14, 0]}>
+                <coneGeometry args={[0.10, 0.12, 6]} />
+                <meshStandardMaterial color="#B45309" metalness={0.86} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.115, 0]} />
+                <meshStandardMaterial
+                  color="#F59E0B"
+                  emissive="#FBBF24"
+                  emissiveIntensity={0.96 * aGlow}
+                  metalness={0.28}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>

@@ -197,9 +197,12 @@ export function resolveTransitionDurationSec(
   if (
     transition === "fez_octagram_lattice_iris" ||
     transition === "qayrawan_meridian_arc_veil" ||
-    transition === "maghribi_gilded_folio_sweep"
+    transition === "maghribi_gilded_folio_sweep" ||
+    transition === "alhambra_muqarnas_star_iris" ||
+    transition === "isfahan_turquoise_arch_veil" ||
+    transition === "andalusi_gold_folio_cascade"
   ) {
-    base = 1.100; // 66 intermediate frames @ 60fps for Pass 49 Fez octagram lattice iris, Qayrawan meridian arc veil & Maghribi gilded folio sweep
+    base = 1.100; // 66 intermediate frames @ 60fps for Pass 49/50 extended optical transitions
   } else if (
     transition === "fez_zellige_octagram_iris" ||
     transition === "qarawiyyin_arch_lattice_veil" ||
