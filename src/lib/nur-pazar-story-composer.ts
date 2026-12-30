@@ -3288,6 +3288,9 @@ export function composeUniqueNurPazarEpisode(params: {
     "qayrawan_teak_rosette_iris",
     "samarkand_meridian_arc_veil",
     "bukhara_lapis_gilded_cascade",
+    "konya_turquoise_star_iris",
+    "baghdad_armillary_meridian_veil",
+    "iznik_cobalt_floral_cascade",
 
 
 

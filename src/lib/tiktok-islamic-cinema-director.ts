@@ -1943,13 +1943,19 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(нишапур.*торкветум|небесен.*торкветум|екваториал.*пръстен)/iu.test(cl.text)
+                    ? /(нишапур.*торкветум|небесен.*торкветум)/iu.test(cl.text)
                       ? "calibrate_nishapur_torquetum_observatory"
                       : /(изник.*кандил|кобалт.*изник|истанбул.*кандил)/iu.test(cl.text)
                         ? "hoist_istanbul_iznik_qandil_sanctuary"
                         : /(херат.*шамса|абанос.*писар|лазур.*шамса)/iu.test(cl.text)
                           ? "illuminate_herat_shamsa_scriptorium"
-                    : /(кайруан.*екватор|екваториал.*пръстен|месингов.*екватор)/iu.test(cl.text)
+                          : /(армилярн.*сфер|байт.*хикма|багдад.*армиляр)/iu.test(cl.text)
+                      ? "align_baghdad_armillary_observatory"
+                      : /(медин.*кандил|полумесец.*кандил|пясъчник.*кандил)/iu.test(cl.text)
+                        ? "hoist_medina_crescent_qandil_sanctuary"
+                        : /(коня.*звезд|селджук.*арк|тюркоаз.*звезд)/iu.test(cl.text)
+                          ? "carve_konya_turquoise_star_workshop"
+                          : /(кайруан.*екватор|екваториал.*пръстен|месингов.*екватор)/iu.test(cl.text)
                       ? "sight_qayrawan_equatorial_ring"
                       : /(кайруан.*кехлибар.*кандил|кайруан.*кандил.*макар)/iu.test(cl.text)
                         ? "hoist_qayrawan_amber_qandil_pulley"
@@ -2181,8 +2187,10 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(дамаск.*смокин.*маамул|смокин.*маамул|шафран.*шербет|истанбул.*шербет)/iu.test(cl.text)
                         ? "share_damascus_maamoul_sherbet_hospitality"
+                        : /(аджуа.*фурм|медин.*софр|сусам.*сладк|шафранов.*шербет|багдад.*ибрик)/iu.test(cl.text)
+                        ? "share_medina_ajwa_saffron_hospitality"
                         : /(дамаск.*маамул|шамфъстък.*маамул|седеф.*софр.*маамул)/iu.test(cl.text)
-                          ? "share_damascus_maamoul_sofra_hospitality"
+                        ? "share_damascus_maamoul_sofra_hospitality"
                         : /(шамфъстък.*баклав|меден.*баклав|топла.*баклав|кардамон.*роз.*чай|дамаск.*самовар)/iu.test(cl.text)
                         ? "share_pistachio_baklava_cardamom_hospitality"
                         : /(кайсиев.*софр|самарканд.*софр|сушен.*кайс.*шамфъстък)/iu.test(cl.text)

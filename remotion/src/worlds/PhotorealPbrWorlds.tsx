@@ -1167,7 +1167,6 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     roughness={0.20}
                   />
                 </mesh>
-
               </group>
             ))}
             {/* Pass 52: Symmetrical PBR lapis-marble & brass Samarkand meridian sextant pedestals framing sanctuary aisle */}
@@ -1203,6 +1202,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     emissive="#14B8A6"
                     emissiveIntensity={(0.34 + 0.12 * Math.sin(tSec * 2.0 + qi)) * warmFlicker}
                     metalness={0.90}
+                    roughness={0.18}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 54: Symmetrical PBR Baghdad marble & brass House of Wisdom armillary pedestals grounding sanctuary colonnade */}
+            {[-2.62, 2.62].map((bx4, bi4) => (
+              <group key={`pass54-baghdad-armillary-${bi4}`} position={[bx4, 0, isStudy ? -3.58 : -4.95]}>
+                <mesh position={[0, 0.29, 0]}>
+                  <cylinderGeometry args={[0.082, 0.112, 0.58, 8]} />
+                  <meshStandardMaterial map={marbleTex} color="#E2DDD4" roughness={0.34} metalness={0.12} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.35, Math.sin(tSec * 0.78 + bi4) * 0.46, 0]}>
+                  <torusGeometry args={[0.132, 0.016, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F5C76B"
+                    emissive="#14B8A6"
+                    emissiveIntensity={(0.38 + 0.14 * Math.sin(tSec * 2.0 + bi4)) * warmFlicker}
+                    metalness={0.88}
                     roughness={0.18}
                   />
                 </mesh>

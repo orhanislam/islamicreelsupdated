@@ -175,11 +175,12 @@ export type ActorBeatKind =
   | "calibrate_samarkand_sextant_act"
   | "sight_qayrawan_ring_act"
   | "hoist_qayrawan_qandil_act"
+  | "offer_damascus_maamoul_act"
+  | "carve_konya_star_act"
+  | "pour_baghdad_saffron_act"
+  | "align_baghdad_armillary_act"
   | "calibrate_nishapur_torquetum_act"
-  | "hoist_iznik_qandil_act"
-  | "offer_damascus_maamoul_act";
-
-
+  | "hoist_iznik_qandil_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -344,11 +345,12 @@ export type StageEventKind =
   | "qayrawan_equatorial_starlight_arcs"
   | "qayrawan_amber_qandil_beams"
   | "damascus_maamoul_hospitality_motes"
+  | "konya_turquoise_star_caustic_motes"
+  | "baghdad_saffron_steam_veil"
+  | "medina_qandil_golden_shafts"
   | "nishapur_torquetum_meridian_arcs"
   | "iznik_qandil_turquoise_caustics"
   | "damascus_maamoul_saffron_motes";
-
-
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -1423,6 +1425,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(коня.*звезд|селджук.*арк|тюркоаз.*звезд)/iu,
+    actorKind: "carve_konya_star_act",
+    stageKind: "konya_turquoise_star_caustic_motes",
+    priority: 10,
+  },
+  {
+    re: /^(багдад.*ибрик|шафран.*нар|шафранов.*шербет)/iu,
+    actorKind: "pour_baghdad_saffron_act",
+    stageKind: "baghdad_saffron_steam_veil",
+    priority: 10,
+  },
+  {
+    re: /^(армилярн.*сфер|байт.*хикма|медин.*кандил)/iu,
+    actorKind: "align_baghdad_armillary_act",
+    stageKind: "medina_qandil_golden_shafts",
+    priority: 10,
+  },
+  {
     re: /^(нишапур.*торкветум|небесен.*торкветум)/iu,
     actorKind: "calibrate_nishapur_torquetum_act",
     stageKind: "nishapur_torquetum_meridian_arcs",
@@ -1622,6 +1642,7 @@ function computeTargetsForBeat(
     case "pour_rosewater_mercy_act":
     case "pour_isfahan_quince_tea_act":
     case "pour_damascus_cardamom_act":
+    case "pour_baghdad_saffron_act":
     case "pour_mint_tea_act":
     case "pour_blossom_carafe_act":
     case "offer_barley_broth_act":
@@ -1689,7 +1710,8 @@ function computeTargetsForBeat(
     case "calibrate_samarkand_sextant_act":
     case "calibrate_nishapur_torquetum_act":
     case "hoist_iznik_qandil_act":
-    
+    case "carve_konya_star_act":
+    case "align_baghdad_armillary_act":
     case "weave_amber_tasbih_act":
     case "gild_lapis_tile_act":
     case "inlay_pearl_rahle_act":

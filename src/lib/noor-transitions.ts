@@ -121,6 +121,8 @@ export type NoorTransitionKind =
   | "samarkand_observatory_arch_curtain"
   | "qayrawan_amber_qandil_bloom"
   | "bukhara_turquoise_arch_curtain"
+  | "medina_qandil_golden_bloom"
+  | "konya_seljuk_vault_curtain"
   | "iznik_cobalt_qandil_bloom"
   | "damascus_pearl_muqarnas_curtain";
 
@@ -135,13 +137,15 @@ export function resolveNoorTransitionDurationSec(
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (
+    kind === "iznik_cobalt_qandil_bloom" ||
+    kind === "damascus_pearl_muqarnas_curtain" ||
     kind === "qayrawan_amber_qandil_bloom" ||
     kind === "bukhara_turquoise_arch_curtain" ||
-    kind === "iznik_cobalt_qandil_bloom" ||
-    kind === "damascus_pearl_muqarnas_curtain"
+    kind === "medina_qandil_golden_bloom" ||
+    kind === "konya_seljuk_vault_curtain"
   ) {
     base = 1.300; // 78 intermediate frames @ 60fps for Pass 54/55 optical transitions
-  } else if (
+  } else   if (
     kind === "sultan_hassan_amber_qandil_bloom" ||
     kind === "samarkand_lapis_muqarnas_curtain"
   ) {
@@ -392,6 +396,10 @@ export function pickTransitionKind(
     activeBeat.sceneId === "sabr_moonlight_prayer_dua"
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
+      "iznik_cobalt_qandil_bloom",
+      "damascus_pearl_muqarnas_curtain",
+      "medina_qandil_golden_bloom",
+      "konya_seljuk_vault_curtain",
       "sultan_hassan_amber_qandil_bloom",
       "qayrawan_chandelier_amber_bloom", "qayrawan_amber_qandil_bloom",
       "samarkand_lapis_muqarnas_curtain",
@@ -5796,6 +5804,97 @@ export function renderShotTransition(params: {
       ctx.strokeStyle = hexAlpha("#FDE68A", pulse * 0.68);
       ctx.lineWidth = 5.5;
       traceBukharaCurtain(halfW * 0.88, halfH * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "medina_qandil_golden_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.58;
+    const rad = maxR * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceQandilIris = (r: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const ang = (i * Math.PI) / 8 + (1 - ease) * 0.35;
+        const rr = i % 2 === 0 ? r : r * 0.80;
+        const px = cx + Math.cos(ang) * rr;
+        const py = cy + Math.sin(ang) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceQandilIris(rad);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F59E0B", pulse * 0.50);
+      ctx.lineWidth = 18;
+      traceQandilIris(rad);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FEF08A", pulse * 0.68);
+      ctx.lineWidth = 5.5;
+      traceQandilIris(rad * 0.90);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "konya_seljuk_vault_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.64 * ease;
+    const halfH = H * 0.64 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceKonyaVault = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.04);
+      ctx.bezierCurveTo(cx + hw * 0.92, cy - hh * 0.54, cx + hw * 1.02, cy + hh * 0.34, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.02, cy + hh * 0.34, cx - hw * 0.92, cy - hh * 0.54, cx, cy - hh * 1.04);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceKonyaVault(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#14B8A6", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceKonyaVault(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FDE68A", pulse * 0.64);
+      ctx.lineWidth = 5.5;
+      traceKonyaVault(halfW * 0.88, halfH * 0.88);
       ctx.stroke();
       ctx.restore();
     }

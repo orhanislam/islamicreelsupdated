@@ -1773,6 +1773,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "bind_bukhara_lapis_codex_folio", prop: "inlaid_walnut_bukhara_bindery_desk" },
     { action: "hoist_qayrawan_pierced_bronze_chandelier", prop: "arched_sandstone_qayrawan_winch_frame" },
     { action: "offer_warm_pistachio_baklava_sofra", prop: "carved_walnut_baklava_sofra" },
+    { action: "carve_konya_seljuk_turquoise_star_arch", prop: "konya_seljuk_turquoise_arch_bench" },
+    { action: "pour_baghdad_saffron_pomegranate_ewer", prop: "baghdad_brass_saffron_ewer_stand" },
+    { action: "align_baghdad_house_of_wisdom_armillary", prop: "baghdad_marble_armillary_plinth" },
+    { action: "illuminate_iznik_cobalt_quran_folio", prop: "iznik_walnut_cobalt_bindery_desk" },
+    { action: "hoist_medina_brass_crescent_qandil", prop: "medina_sandstone_qandil_winch_arch" },
+    { action: "offer_warm_medina_ajwa_sesame_sofra", prop: "medina_carved_walnut_ajwa_sofra" },
     { action: "sight_qayrawan_brass_equatorial_ring", prop: "qayrawan_brass_equatorial_ring_stand" },
     { action: "pour_damascus_cardamom_amber_samovar", prop: "damascus_cardamom_amber_samovar_stand" },
     { action: "inlay_bukhara_turquoise_star_panel", prop: "bukhara_turquoise_star_workbench" },
@@ -3565,6 +3571,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "hoist_qayrawan_pierced_bronze_chandelier", prop: "arched_sandstone_qayrawan_winch_frame" };
   } else if (/(шамфъстък.*баклав|меден.*баклав|топла.*баклав|pistachio.*baklava)/iu.test(low)) {
     semanticCandidate = { action: "offer_warm_pistachio_baklava_sofra", prop: "carved_walnut_baklava_sofra" };
+  } else if (/(коня.*звезд|селджук.*арк|тюркоаз.*звезд|konya.*seljuk.*star)/iu.test(low)) {
+    semanticCandidate = { action: "carve_konya_seljuk_turquoise_star_arch", prop: "konya_seljuk_turquoise_arch_bench" };
+  } else if (/(багдад.*ибрик|шафран.*нар|шафранов.*шербет|baghdad.*saffron.*ewer)/iu.test(low)) {
+    semanticCandidate = { action: "pour_baghdad_saffron_pomegranate_ewer", prop: "baghdad_brass_saffron_ewer_stand" };
+  } else if (/(армилярн.*сфер|байт.*хикма|багдад.*армиляр|house.*of.*wisdom.*armillary)/iu.test(low)) {
+    semanticCandidate = { action: "align_baghdad_house_of_wisdom_armillary", prop: "baghdad_marble_armillary_plinth" };
+  } else if (/(изник.*кобалт|кобалт.*фолио|осман.*ръкопис|iznik.*cobalt.*folio)/iu.test(low)) {
+    semanticCandidate = { action: "illuminate_iznik_cobalt_quran_folio", prop: "iznik_walnut_cobalt_bindery_desk" };
+  } else if (/(медин.*кандил|полумесец.*кандил|пясъчник.*кандил|medina.*crescent.*qandil)/iu.test(low)) {
+    semanticCandidate = { action: "hoist_medina_brass_crescent_qandil", prop: "medina_sandstone_qandil_winch_arch" };
+  } else if (/(аджуа.*фурм|медин.*софр|сусам.*сладк|medina.*ajwa.*sofra)/iu.test(low)) {
+    semanticCandidate = { action: "offer_warm_medina_ajwa_sesame_sofra", prop: "medina_carved_walnut_ajwa_sofra" };
   } else if (/(кайруан.*екватор|екваториал.*пръстен|qayrawan.*equatorial.*ring)/iu.test(low)) {
     semanticCandidate = { action: "sight_qayrawan_brass_equatorial_ring", prop: "qayrawan_brass_equatorial_ring_stand" };
   } else if (/(дамаск.*самовар|кардамон.*кехлибар.*самовар|damascus.*cardamom.*samovar)/iu.test(low)) {
@@ -4912,6 +4930,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "bind_bukhara_lapis_codex_folio",
   "hoist_qayrawan_pierced_bronze_chandelier",
   "offer_warm_pistachio_baklava_sofra",
+  "carve_konya_seljuk_turquoise_star_arch",
+  "pour_baghdad_saffron_pomegranate_ewer",
+  "align_baghdad_house_of_wisdom_armillary",
+  "illuminate_iznik_cobalt_quran_folio",
+  "hoist_medina_brass_crescent_qandil",
+  "offer_warm_medina_ajwa_sesame_sofra",
   "sight_qayrawan_brass_equatorial_ring",
   "pour_damascus_cardamom_amber_samovar",
   "inlay_bukhara_turquoise_star_panel",
@@ -5648,6 +5672,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "qayrawan_teak_rosette_iris",
     "samarkand_meridian_arc_veil",
     "bukhara_lapis_gilded_cascade",
+    "konya_turquoise_star_iris",
+    "baghdad_armillary_meridian_veil",
+    "iznik_cobalt_floral_cascade",
     "qayrawan_octagram_brass_iris",
     "bukhara_turquoise_vault_veil",
     "samarkand_lapis_folio_unfurl",
