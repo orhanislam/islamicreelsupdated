@@ -839,6 +839,32 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
+          {realAction === "symbolic_olive_bough_sunrise_canopy" && (() => {
+            const dawnP = easeInOut(clamp01(p / 0.76));
+            const sway = Math.sin(tSec * 1.65) * 7;
+            const h = 152 + dawnP * 72;
+            return (
+              <g transform={`translate(${cx}, ${groundY - 22})`}>
+                <ellipse cx={0} cy={-168} rx={120 + dawnP * 70} ry={120 + dawnP * 70} fill={rim} opacity={0.16 + dawnP * 0.22} />
+                <path d="M -56 -54 L 56 -54 L 42 14 L -42 14 Z" fill="#C9B08A" stroke={rim} strokeWidth={3} />
+                <path d={`M 0 -54 Q -8 ${(-54 - h * 0.5).toFixed(1)} ${sway.toFixed(1)} ${(-54 - h).toFixed(1)}`} fill="none" stroke="#78350F" strokeWidth={8} strokeLinecap="round" />
+                <circle cx={-44 + sway} cy={-54 - h * 0.78} r={30 + dawnP * 12} fill="#15803D" stroke={rim} strokeWidth={2.4} />
+                <circle cx={44 + sway} cy={-54 - h * 0.82} r={32 + dawnP * 12} fill="#15803D" stroke={rim} strokeWidth={2.4} />
+                <circle cx={sway} cy={-54 - h * 1.02} r={38 + dawnP * 14} fill="#166534" stroke={rim} strokeWidth={2.6} />
+              </g>
+            );
+          })()}
+          {realAction === "symbolic_brass_mabkhara_fragrant_mist" && (() => {
+            const mistP = easeInOut(clamp01(p / 0.74));
+            return (
+              <g transform={`translate(${cx}, ${groundY - 26})`}>
+                <ellipse cx={0} cy={-144} rx={114 + mistP * 72} ry={114 + mistP * 72} fill={rim} opacity={0.16 + mistP * 0.22} />
+                <rect x={-36} y={-90} width={72} height={102} rx={6} fill="#6B3A1E" stroke={rim} strokeWidth={2.8} />
+                <path d="M -28 -90 L -44 -146 L 44 -146 L 28 -90 Z" fill="#D97706" stroke={rim} strokeWidth={2.8} />
+                <circle cx={0} cy={-172} r={52 + mistP * 32} fill="none" stroke={rim} strokeWidth={2.4} opacity={0.42 + mistP * 0.34} />
+              </g>
+            );
+          })()}
           {realAction !== "symbolic_open_book_revelation" &&
             realAction !== "symbolic_chains_shatter" &&
             realAction !== "symbolic_zellige_star_bloom" &&
@@ -850,7 +876,9 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction !== "symbolic_kufic_vellum_scroll" &&
             realAction !== "symbolic_sabil_marble_arch_spring" &&
             realAction !== "symbolic_cypress_courtyard_dawn" &&
-            realAction !== "symbolic_brass_dallah_barakah_hearth" && (
+            realAction !== "symbolic_brass_dallah_barakah_hearth" &&
+            realAction !== "symbolic_olive_bough_sunrise_canopy" &&
+            realAction !== "symbolic_brass_mabkhara_fragrant_mist" && (
             <g>
               {[0, 1, 2, 3].map((i) => {
                 const f = ((tSec * 0.55 + i / 4) % 1 + 1) % 1;
@@ -925,7 +953,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     realAction === "share_honey_milk_goblet_brother" ||
     realAction === "share_hospitality_tea_brother" ||
     realAction === "share_hospitality_fig_platter_brother" ||
-    realAction === "share_cardamom_qahwa_brother"
+    realAction === "share_cardamom_qahwa_brother" ||
+    realAction === "share_mint_tea_brother"
   ) {
     showSecond = true;
     const approach = clamp01(p / 0.45);
@@ -1039,6 +1068,24 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
       robeFlare: 0.16 + hoistU * 0.06,
     };
     rig = blendRig(RIG_IDLE, winchRig, hoistU);
+  } else if (realAction === "kindle_sanctuary_mabkhara_brazier") {
+    curX = cx - 54;
+    curFacing = 1;
+    const stoopU = easeInOut(clamp01((p - 0.12) / 0.44));
+    const riseU = easeInOut(clamp01((p - 0.66) / 0.26));
+    const low = stoopU * (1 - riseU * 0.58);
+    const mabkharaRig: SvgPoseRig = {
+      ...RIG_IDLE,
+      pelvisDrop: 12 * low,
+      torsoLean: 0.24 * low,
+      headTilt: 0.20 * low - 0.10 * riseU,
+      lShoulder: 0.40 * stoopU,
+      lElbow: 0.54,
+      rShoulder: 1.06 * stoopU - 0.24 * riseU,
+      rElbow: 0.38,
+      robeFlare: 0.18 + low * 0.07,
+    };
+    rig = blendRig(RIG_IDLE, mabkharaRig, stoopU);
   } else if (realAction === "reconcile_two_brothers") {
     showSecond = true;
     // Start facing each other from distance (avoid abrupt 1-frame 180° flip!) -> hesitant pause -> warm walk together -> embrace/handshake!
@@ -1534,7 +1581,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_honey_milk_goblet_brother" ||
           realAction === "share_hospitality_tea_brother" ||
           realAction === "share_hospitality_fig_platter_brother" ||
-          realAction === "share_cardamom_qahwa_brother") && skSecond && (() => {
+          realAction === "share_cardamom_qahwa_brother" ||
+          realAction === "share_mint_tea_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
           const arcLift = arcBell * arcBell;
@@ -1547,13 +1595,15 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_hospitality_honey_milk_brother" ||
             realAction === "share_hospitality_tea_brother" ||
             realAction === "share_hospitality_fig_platter_brother" ||
-            realAction === "share_cardamom_qahwa_brother";
+            realAction === "share_cardamom_qahwa_brother" ||
+            realAction === "share_mint_tea_brother";
           const isCopperLentil = realAction === "share_hospitality_lentil_brother";
           const isDatesMilk = realAction === "share_dates_milk_brother";
           const isHoneyMilk =
             realAction === "share_hospitality_honey_milk_brother" ||
             realAction === "share_hospitality_tea_brother" ||
-            realAction === "share_cardamom_qahwa_brother";
+            realAction === "share_cardamom_qahwa_brother" ||
+            realAction === "share_mint_tea_brother";
           const isHoneyGoblet = realAction === "share_honey_milk_goblet_brother";
           return (
             <g>
@@ -1875,6 +1925,36 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               <rect x={lanX - 15} y={lanY - 14} width={30} height={32} rx={5} fill="#FEF08A" stroke={rim} strokeWidth={2.2} />
               <path d={`M ${lanX - 18} ${lanY - 14} Q ${lanX} ${lanY - 34} ${lanX + 18} ${lanY - 14} Z`} fill="#D97706" stroke={rim} strokeWidth={2.2} />
               <ellipse cx={lanX} cy={lanY + 2} rx={5 + 2 * hoistU} ry={(9 + 6 * hoistU) * flameBreath} fill="#FFFBEB" />
+            </g>
+          );
+        })()}
+
+        {/* Pass 31: Kindle Sanctuary Mabkhara Brazier — carved cedar pedestal, brass chalice & C∞ fragrant mist wisps */}
+        {realAction === "kindle_sanctuary_mabkhara_brazier" && (() => {
+          const kindleU = easeInOut(clamp01((p - 0.24) / 0.52));
+          const px = curX + curFacing * 114;
+          return (
+            <g>
+              <rect x={px - 18} y={groundY - 94} width={36} height={94} rx={4} fill="#6B3A1E" stroke={rim} strokeWidth={2.2} />
+              <path d={`M ${px - 15} ${groundY - 94} L ${px - 22} ${groundY - 124} L ${px + 22} ${groundY - 124} L ${px + 15} ${groundY - 94} Z`} fill="#D97706" stroke={rim} strokeWidth={2.2} />
+              <circle cx={px} cy={groundY - 134} r={34 + kindleU * 38} fill={rim} opacity={0.16 + kindleU * 0.22} />
+              {[0, 1, 2].map((mi) => {
+                const mu = (((tSec * 0.55 + mi * 0.333) % 1) + 1) % 1;
+                const mSin = Math.sin(mu * Math.PI);
+                const mx = px + Math.sin(tSec * 2.0 + mi * 1.7) * 12;
+                const my = groundY - 130 - mu * (72 + kindleU * 52);
+                return (
+                  <path
+                    key={`mab-wisp-${mi}`}
+                    d={`M ${mx - 4} ${my + 10} Q ${mx + 6} ${my} ${mx - 2} ${my - 10}`}
+                    fill="none"
+                    stroke="#FFFBEB"
+                    strokeWidth={2.4}
+                    strokeLinecap="round"
+                    opacity={mSin * mSin * (0.35 + kindleU * 0.45)}
+                  />
+                );
+              })}
             </g>
           );
         })()}

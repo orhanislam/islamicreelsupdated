@@ -106,7 +106,9 @@ export type DawahLightingMoodId =
   | "cordoba_sabil_turquoise_gold"
   | "fez_kufic_parchment_amber"
   | "cordoba_cypress_fajr_emerald"
-  | "damascus_dallah_amber_isha";
+  | "damascus_dallah_amber_isha"
+  | "granada_olive_terrace_fajr"
+  | "fez_mabkhara_amber_twilight";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -237,6 +239,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "fez_kufic_parchment_amber",
   "cordoba_cypress_fajr_emerald",
   "damascus_dallah_amber_isha",
+  "granada_olive_terrace_fajr",
+  "fez_mabkhara_amber_twilight",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -1857,6 +1861,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.30,
     warmthShift: 0.56,
   },
+  granada_olive_terrace_fajr: {
+    id: "granada_olive_terrace_fajr",
+    labelBg: "Гранада — Маслинова Тераса и Зора Фаджр",
+    skyTopTint: "#0C1E1C",
+    skyBottomTint: "#3E7B68",
+    accentGlow: "#E6FCD8",
+    shadowTint: "#05100E",
+    fogColor: "rgba(167, 243, 208, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.24,
+    warmthShift: 0.28,
+  },
+  fez_mabkhara_amber_twilight: {
+    id: "fez_mabkhara_amber_twilight",
+    labelBg: "Фес — Месингова Мабхара и Кехлибарен Здрач",
+    skyTopTint: "#160E14",
+    skyBottomTint: "#8F5829",
+    accentGlow: "#FFE8AC",
+    shadowTint: "#0B0709",
+    fogColor: "rgba(253, 212, 134, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: 0.32,
+    warmthShift: 0.58,
+  },
   walnut_roastery_warmth: {
     id: "walnut_roastery_warmth",
     labelBg: "Орехов Бар & Топъл Кехлибар",
@@ -2123,7 +2153,10 @@ export type CinemaTransitionId =
   | "sabil_arch_crystal_veil"
   | "cypress_arch_emerald_veil"
   | "dallah_crescent_steam_iris"
-  | "mizan_twin_beam_parting";
+  | "mizan_twin_beam_parting"
+  | "olive_canopy_emerald_part"
+  | "mabkhara_amber_mist_iris"
+  | "azimuth_compass_gold_sweep";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -2269,6 +2302,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cypress_arch_emerald_veil",
   "dallah_crescent_steam_iris",
   "mizan_twin_beam_parting",
+  "olive_canopy_emerald_part",
+  "mabkhara_amber_mist_iris",
+  "azimuth_compass_gold_sweep",
 ] as const;
 
 export interface ShotVisualDNA {

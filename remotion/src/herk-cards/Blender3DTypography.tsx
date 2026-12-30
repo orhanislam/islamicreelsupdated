@@ -844,20 +844,50 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
               });
             })()}
             {/* Pass 26: Subtle C∞ golden subtitle focus pedestal hairline grounding active 3D speech cue */}
+            {/* Pass 31: Synchronized dual-end golden filigree micro-beads flanking the active 3D Cyrillic subtitle focus pedestal */}
             <div
               aria-hidden="true"
               style={{
-                width: 220,
-                height: 2.5,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8,
                 margin: "10px auto 0",
-                borderRadius: 999,
-                background:
-                  "linear-gradient(90deg, rgba(245,199,107,0) 0%, rgba(255,238,168,0.72) 50%, rgba(245,199,107,0) 100%)",
-                opacity: (0.48 + 0.18 * Math.sin(tSec * 2.2)).toFixed(3),
+                opacity: (0.50 + 0.18 * Math.sin(tSec * 2.2)).toFixed(3),
                 transform: `scaleX(${(0.84 + 0.16 * Math.sin(tSec * 1.6)).toFixed(3)})`,
                 pointerEvents: "none",
               }}
-            />
+            >
+              <span
+                style={{
+                  width: 5,
+                  height: 5,
+                  borderRadius: 1,
+                  background: "#FFF8D8",
+                  transform: "rotate(45deg)",
+                  boxShadow: `0 0 8px ${palette.accentGlow}`,
+                }}
+              />
+              <span
+                style={{
+                  width: 210,
+                  height: 2.5,
+                  borderRadius: 999,
+                  background:
+                    "linear-gradient(90deg, rgba(245,199,107,0) 0%, rgba(255,238,168,0.78) 50%, rgba(245,199,107,0) 100%)",
+                }}
+              />
+              <span
+                style={{
+                  width: 5,
+                  height: 5,
+                  borderRadius: 1,
+                  background: "#FFF8D8",
+                  transform: "rotate(45deg)",
+                  boxShadow: `0 0 8px ${palette.accentGlow}`,
+                }}
+              />
+            </div>
           </div>
         </div>
           );

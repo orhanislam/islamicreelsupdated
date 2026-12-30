@@ -870,20 +870,37 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
             const sOut = fadeOutSpark * fadeOutSpark * fadeOutSpark * (fadeOutSpark * (fadeOutSpark * 6 - 15) + 10);
             const sparkAlpha = sIn * sOut;
             return sparkAlpha > 0.004 ? (
-              <div
-                aria-hidden="true"
-                style={{
-                  position: "absolute",
-                  right: -4,
-                  top: -2.5,
-                  width: 10,
-                  height: 10,
-                  borderRadius: 999,
-                  background: "#FFFBE6",
-                  opacity: sparkAlpha,
-                  boxShadow: `0 0 12px ${palette.accent}, 0 0 22px ${palette.accentGlow}`,
-                }}
-              />
+              <>
+                {/* Pass 31: C2-eased warm optical trailing comet aura anchoring retention bar motion */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    right: 2,
+                    top: -1.5,
+                    width: 44,
+                    height: 8,
+                    borderRadius: 999,
+                    background: `linear-gradient(90deg, transparent 0%, ${palette.accentGlow} 100%)`,
+                    opacity: sparkAlpha * 0.78,
+                    pointerEvents: "none",
+                  }}
+                />
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    right: -4,
+                    top: -2.5,
+                    width: 10,
+                    height: 10,
+                    borderRadius: 999,
+                    background: "#FFFBE6",
+                    opacity: sparkAlpha,
+                    boxShadow: `0 0 12px ${palette.accent}, 0 0 22px ${palette.accentGlow}`,
+                  }}
+                />
+              </>
             ) : null;
           })()}
         </div>

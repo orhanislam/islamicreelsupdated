@@ -150,6 +150,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "hoist_minaret_courtyard_lantern",
   "unfold_mushaf_emerald_cloth",
   "nurture_courtyard_cypress_sapling",
+  "share_mint_tea_hospitality",
+  "kindle_courtyard_brass_mabkhara",
+  "align_marble_qibla_azimuth",
+  "tend_terrace_olive_bough",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

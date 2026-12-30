@@ -724,7 +724,10 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "sabil_arch_crystal_veil" ||
     t === "cypress_arch_emerald_veil" ||
     t === "dallah_crescent_steam_iris" ||
-    t === "mizan_twin_beam_parting"
+    t === "mizan_twin_beam_parting" ||
+    t === "olive_canopy_emerald_part" ||
+    t === "mabkhara_amber_mist_iris" ||
+    t === "azimuth_compass_gold_sweep"
   );
 }
 
@@ -6158,6 +6161,122 @@ export function compositeExtendedCinemaTransition(params: {
         rimA,
         1.06,
       );
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "olive_canopy_emerald_part") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.56 * e;
+    const archBow = W * 0.14 * Math.sin(t * Math.PI);
+    const traceOliveArch = (hw: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - hw, 0);
+      ctx.lineTo(cx + hw, 0);
+      ctx.quadraticCurveTo(cx + hw + archBow, H * 0.5, cx + hw, H);
+      ctx.lineTo(cx - hw, H);
+      ctx.quadraticCurveTo(cx - hw - archBow, H * 0.5, cx - hw, 0);
+      ctx.closePath();
+    };
+    if (halfW > 1) {
+      ctx.save();
+      traceOliveArch(halfW);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.78;
+    if (rimA > 0.01 && halfW > 4) {
+      strokeOpticalGoldRim(() => traceOliveArch(halfW), rimA, 1.08);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "mabkhara_amber_mist_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.62, H * 0.62);
+    const r = maxR * e;
+    const rot = e * Math.PI * 0.24;
+    const traceMabkhara = (rad: number) => {
+      ctx.beginPath();
+      const petals = 12;
+      for (let i = 0; i <= petals * 2; i++) {
+        const a = (i / (petals * 2)) * Math.PI * 2 + rot;
+        const rr = i % 2 === 0 ? rad : rad * 0.86;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr * 1.06;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 1.5) {
+      ctx.save();
+      traceMabkhara(r);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.76;
+    if (rimA > 0.01 && r > 6) {
+      strokeOpticalGoldRim(() => traceMabkhara(r), rimA, 1.05);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "azimuth_compass_gold_sweep") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const maxR = Math.hypot(W, H) * 0.64;
+    const r = maxR * e;
+    const traceCompass = (rad: number) => {
+      ctx.beginPath();
+      const pts = 16;
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2 - Math.PI / 2 + e * 0.45;
+        const rr = i % 2 === 0 ? rad * 1.08 : rad * 0.82;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 1.5) {
+      ctx.save();
+      traceCompass(r);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.80;
+    if (rimA > 0.01 && r > 6) {
+      strokeOpticalGoldRim(() => traceCompass(r), rimA, 1.08);
     }
     if (t > 0.96) {
       ctx.save();

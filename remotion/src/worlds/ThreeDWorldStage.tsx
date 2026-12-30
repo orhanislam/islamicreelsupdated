@@ -199,6 +199,32 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 31: Low-poly carved travertine sanctuary colonnade lantern obelisks with C∞ warm amber breath */}
+        {[-2.35, 2.35].map((ox, oi) => {
+          const obGlow = 0.90 + 0.14 * Math.sin(tSec * 2.5 + oi * 1.8);
+          return (
+            <group key={`pass31-obelisk-${oi}`} position={[ox, -2.4, -3.8]}>
+              <mesh position={[0, 0.55, 0]}>
+                <cylinderGeometry args={[0.11, 0.16, 1.1, 6]} />
+                <meshStandardMaterial color={stoneColor} roughness={0.44} metalness={0.30} />
+              </mesh>
+              <mesh position={[0, 1.24, 0]}>
+                <cylinderGeometry args={[0.10, 0.085, 0.28, 6]} />
+                <meshStandardMaterial
+                  color="#FFF6D6"
+                  emissive={accentColor}
+                  emissiveIntensity={1.18 * obGlow}
+                  roughness={0.18}
+                />
+              </mesh>
+              <mesh position={[0, 1.46, 0]}>
+                <coneGeometry args={[0.14, 0.18, 6]} />
+                <meshStandardMaterial color={accentColor} metalness={0.82} roughness={0.22} />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>

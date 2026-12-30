@@ -3219,6 +3219,9 @@ export function composeUniqueNurPazarEpisode(params: {
     "cypress_arch_emerald_veil",
     "dallah_crescent_steam_iris",
     "mizan_twin_beam_parting",
+    "olive_canopy_emerald_part",
+    "mabkhara_amber_mist_iris",
+    "azimuth_compass_gold_sweep",
     "dissolve",
   ];
 

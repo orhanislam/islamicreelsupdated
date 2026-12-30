@@ -686,6 +686,43 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {/* Pass 31: Sculpted brass sanctuary floor mabkhara incense plinths with C∞ rising mist rings */}
+            {[-1.58, 1.58].map((mx, mi) => {
+              const mLoop = (((tSec * 0.38 + mi * 0.5) % 1) + 1) % 1;
+              const mSin = Math.sin(mLoop * Math.PI);
+              return (
+                <group key={`pass31-mabkhara-${mi}`} position={[mx, 0, isStudy ? -2.35 : -3.55]}>
+                  <mesh position={[0, 0.32, 0]}>
+                    <cylinderGeometry args={[0.11, 0.14, 0.64, 6]} />
+                    <meshStandardMaterial color="#6B3A1E" roughness={0.48} metalness={0.18} />
+                  </mesh>
+                  <mesh position={[0, 0.72, 0]}>
+                    <cylinderGeometry args={[0.13, 0.08, 0.18, 6]} />
+                    <meshStandardMaterial
+                      color="#F6D57A"
+                      emissive="#D9A441"
+                      emissiveIntensity={0.45 * warmFlicker}
+                      metalness={0.86}
+                      roughness={0.22}
+                    />
+                  </mesh>
+                  <mesh
+                    position={[Math.sin(tSec * 1.4 + mi * 1.9) * 0.03, 0.88 + mLoop * 0.52, 0]}
+                    rotation={[Math.PI / 2, 0, 0]}
+                    scale={0.65 + mLoop * 0.85}
+                  >
+                    <ringGeometry args={[0.035, 0.052, 12]} />
+                    <meshBasicMaterial
+                      color="#FFF8E2"
+                      transparent
+                      opacity={mSin * mSin * 0.24}
+                      side={THREE.DoubleSide}
+                      depthWrite={false}
+                    />
+                  </mesh>
+                </group>
+              );
+            })}
           </group>
         )}
 

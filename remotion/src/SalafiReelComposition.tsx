@@ -196,6 +196,20 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
               transform: `scaleX(${(0.3 + 0.7 * Math.min(1, beatBridgeAlpha * 1.7)).toFixed(3)})`,
             }}
           />
+          {/* Pass 31: C2-eased warm golden sanctuary optical shimmer crown centering beat transitions */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              left: "24%",
+              right: "24%",
+              top: "57.2%",
+              height: 10,
+              borderRadius: 999,
+              background: `radial-gradient(ellipse 60% 100% at 50% 50%, rgba(255, 248, 214, ${(Math.min(1, beatBridgeAlpha * 1.4) * 0.42).toFixed(3)}) 0%, transparent 100%)`,
+              transform: `scaleX(${(0.45 + 0.55 * Math.min(1, beatBridgeAlpha * 1.7)).toFixed(3)})`,
+            }}
+          />
         </AbsoluteFill>
       )}
 

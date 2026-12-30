@@ -106,7 +106,10 @@ export type ActorBeatKind =
   | "draw_sabil_cup_act"
   | "hoist_lantern_winch_act"
   | "pour_cardamom_qahwa_act"
-  | "nurture_cypress_act";
+  | "nurture_cypress_act"
+  | "kindle_mabkhara_act"
+  | "pour_mint_tea_act"
+  | "tend_olive_bough_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -198,7 +201,10 @@ export type StageEventKind =
   | "sabil_crystal_water_arcs"
   | "minaret_lantern_golden_rays"
   | "cardamom_qahwa_steam_ribbons"
-  | "cypress_dawn_emerald_dewdrops";
+  | "cypress_dawn_emerald_dewdrops"
+  | "mabkhara_amber_incense_veils"
+  | "mint_tea_golden_steam_arcs"
+  | "olive_bough_sunbeam_pollen";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -838,6 +844,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(кипарис.*фиданк|полива.*кипарис|млад.*кипарис|кипарис)/iu,
     actorKind: "nurture_cypress_act",
     stageKind: "cypress_dawn_emerald_dewdrops",
+    priority: 10,
+  },
+  {
+    re: /^(мабхара|тамян|бахур|благовон)/iu,
+    actorKind: "kindle_mabkhara_act",
+    stageKind: "mabkhara_amber_incense_veils",
+    priority: 10,
+  },
+  {
+    re: /^(ментов.*чай|чайник.*мента|мароканск.*чай|мента)/iu,
+    actorKind: "pour_mint_tea_act",
+    stageKind: "mint_tea_golden_steam_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(маслинов.*клон|подрязва.*маслин|терас.*маслин)/iu,
+    actorKind: "tend_olive_bough_act",
+    stageKind: "olive_bough_sunbeam_pollen",
     priority: 10,
   },
   {

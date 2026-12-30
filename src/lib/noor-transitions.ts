@@ -72,10 +72,12 @@ export type NoorTransitionKind =
   | "sabil_fountain_prism_bloom"
   | "kufic_vellum_arch_curtain"
   | "cypress_arch_dawn_prism"
-  | "dallah_amber_rosette_bloom";
+  | "dallah_amber_rosette_bloom"
+  | "olive_bough_sunbeam_prism"
+  | "mabkhara_filigree_halo_bloom";
 
 /**
- * Resolves silky 28-52 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-56 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -84,7 +86,9 @@ export function resolveNoorTransitionDurationSec(
 ): number {
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
-  if (kind === "cypress_arch_dawn_prism" || kind === "dallah_amber_rosette_bloom") {
+  if (kind === "olive_bough_sunbeam_prism" || kind === "mabkhara_filigree_halo_bloom") {
+    base = 0.933; // 56 intermediate frames @ 60fps for Pass 31 olive bough sunbeam prism & mabkhara filigree halo bloom
+  } else if (kind === "cypress_arch_dawn_prism" || kind === "dallah_amber_rosette_bloom") {
     base = 0.900; // 54 intermediate frames @ 60fps for Pass 29 cypress arch dawn prism & dallah amber rosette bloom
   } else if (kind === "rosette_girih_star_bloom" || kind === "qandil_cobalt_arch_curtain") {
     base = 0.867; // 52 intermediate frames @ 60fps for Pass 27 rosette girih star bloom & qandil cobalt arch curtain
@@ -228,6 +232,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "sabr_grand_arch_chandeliers"
   ) {
     const archCycle: readonly NoorTransitionKind[] = [
+      "olive_bough_sunbeam_prism",
       "candelabra_amber_veil_bloom",
       "mashrabiya_prism_curtain_reveal",
       "muqarnas_arch_bloom_reveal",
@@ -251,6 +256,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "sabr_moonlight_prayer_dua"
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
+      "mabkhara_filigree_halo_bloom",
       "dallah_amber_rosette_bloom",
       "sabil_fountain_prism_bloom",
       "chandelier_star_halo_bloom",
@@ -3335,6 +3341,105 @@ export function renderShotTransition(params: {
       ctx.lineWidth = 5.5;
       ctx.beginPath();
       ctx.arc(cx, cy, r * 0.88, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "olive_bough_sunbeam_prism") {
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const maxW = W * 0.86;
+    const maxH = H * 0.86;
+    const hw = ease * maxW;
+    const hh = ease * maxH;
+    const pulse = Math.sin(u * Math.PI);
+    const traceOliveArch = (rw: number, rh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - rh);
+      ctx.quadraticCurveTo(cx + rw * 0.80, cy - rh * 0.45, cx + rw, cy + rh * 0.16);
+      ctx.lineTo(cx + rw * 0.86, cy + rh);
+      ctx.lineTo(cx - rw * 0.86, cy + rh);
+      ctx.lineTo(cx - rw, cy + rh * 0.16);
+      ctx.quadraticCurveTo(cx - rw * 0.80, cy - rh * 0.45, cx, cy - rh);
+      ctx.closePath();
+    };
+    if (hw > 2 && hh > 2) {
+      ctx.save();
+      traceOliveArch(hw, hh);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && hw > 8) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#6EE7B7", pulse * 0.46);
+      ctx.lineWidth = 18;
+      traceOliveArch(hw, hh);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FFF7D6", pulse * 0.62);
+      ctx.lineWidth = 5.5;
+      traceOliveArch(hw * 0.94, hh * 0.94);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "mabkhara_filigree_halo_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.62, H * 0.62);
+    const r = ease * maxR;
+    const rot = ease * Math.PI * 0.24;
+    const pulse = Math.sin(u * Math.PI);
+    const traceHalo = (rad: number, angleOff: number) => {
+      ctx.beginPath();
+      const lobes = 16;
+      for (let i = 0; i < lobes * 2; i++) {
+        const a = (i / (lobes * 2)) * Math.PI * 2 + angleOff;
+        const rr = i % 2 === 0 ? rad : rad * 0.82;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 2) {
+      ctx.save();
+      traceHalo(r, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && r > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceHalo(r, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FFF8DE", pulse * 0.64);
+      ctx.lineWidth = 5.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }

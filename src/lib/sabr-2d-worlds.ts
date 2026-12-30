@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "olive_canopy_emerald_part" ||
+    transition === "mabkhara_amber_mist_iris" ||
+    transition === "azimuth_compass_gold_sweep"
+  ) {
+    base = 0.833; // 50 intermediate frames @ 60fps for Pass 31 olive canopy emerald part, mabkhara amber mist iris & azimuth compass gold sweep
+  } else if (
     transition === "cypress_arch_emerald_veil" ||
     transition === "dallah_crescent_steam_iris" ||
     transition === "mizan_twin_beam_parting"

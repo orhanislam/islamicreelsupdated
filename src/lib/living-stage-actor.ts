@@ -3408,6 +3408,100 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "mabkhara_amber_incense_veils") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const baseY = floorY - 70;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const g = ctx.createRadialGradient(cx, baseY - 60, 12, cx, baseY - 60, 190);
+      g.addColorStop(0, `rgba(255, 232, 152, ${(0.34 * env).toFixed(3)})`);
+      g.addColorStop(1, "rgba(217, 119, 6, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, baseY - 60, 190, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < 5; i++) {
+        const u = (((tSec * 0.44 + i * 0.2) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const wx = cx + (i - 2) * 28 + Math.sin(tSec * 1.9 + i * 1.3) * 16 + wind01 * 18 * u;
+        const wy = baseY - 10 - u * 230;
+        ctx.strokeStyle = `rgba(255, 248, 220, ${(sU * sU * env * 0.68).toFixed(3)})`;
+        ctx.lineWidth = 2.8;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(wx - 5, wy + 16);
+        ctx.quadraticCurveTo(wx + 12, wy, wx - 4, wy - 18);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "mint_tea_golden_steam_arcs") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 115;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, 175);
+      g.addColorStop(0, `rgba(209, 250, 229, ${(0.32 * env).toFixed(3)})`);
+      g.addColorStop(0.55, `rgba(245, 199, 107, ${(0.18 * env).toFixed(3)})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 175, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < 5; i++) {
+        const u = (((tSec * 0.52 + i * 0.2) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const sx = cx + (i - 2) * 26 + Math.sin(tSec * 2.1 + i) * 12;
+        const sy = cy + 20 - u * 180;
+        ctx.strokeStyle = i % 2 === 0
+          ? `rgba(210, 252, 232, ${(sU * sU * env * 0.72).toFixed(3)})`
+          : `rgba(255, 244, 194, ${(sU * sU * env * 0.70).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 14);
+        ctx.quadraticCurveTo(sx + 10, sy, sx - 4, sy - 14);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "olive_bough_sunbeam_pollen") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const oy = floorY - 22;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let r = 0; r < 3; r++) {
+        const ru = (((tSec * 0.48 + r * 0.333) % 1) + 1) % 1;
+        const rSin = Math.sin(ru * Math.PI);
+        ctx.strokeStyle = `rgba(187, 247, 208, ${(rSin * rSin * env * 0.58).toFixed(3)})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(cx, oy, 26 + ru * 138, 6 + ru * 20, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let k = 0; k < 8; k++) {
+        const ku = (((tSec * 0.40 + k * 0.125) % 1) + 1) % 1;
+        const kSin = Math.sin(ku * Math.PI);
+        const kx = cx + (k - 3.5) * 32 + Math.sin(tSec * 1.7 + k * 1.2) * 14 + wind01 * 16 * ku;
+        const ky = oy - 30 - ku * 210;
+        ctx.fillStyle = k % 2 === 0
+          ? `rgba(255, 246, 184, ${(kSin * kSin * env * 0.78).toFixed(3)})`
+          : `rgba(167, 243, 208, ${(kSin * kSin * env * 0.76).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(kx, ky, 2.2 + kSin * 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 }
 
