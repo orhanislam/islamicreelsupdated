@@ -256,6 +256,28 @@ const SceneContents: React.FC<{
                   </group>
                 );
               })}
+              {/* Pass 24: Sculpted brass sanctuary arch-rosette medallion with C∞ warm rim breath */}
+              <group position={[0, 5.72, 0.18]} rotation={[0, 0, Math.sin(tSec * 0.45) * 0.08]}>
+                <mesh>
+                  <ringGeometry args={[0.24, 0.34, 8]} />
+                  <meshStandardMaterial
+                    color="#FFF6D6"
+                    emissive={accentColor}
+                    emissiveIntensity={0.62 + 0.16 * Math.sin(tSec * 2.1)}
+                    metalness={0.82}
+                    roughness={0.22}
+                  />
+                </mesh>
+                <mesh position={[0, 0, -0.02]}>
+                  <circleGeometry args={[0.48, 16]} />
+                  <meshBasicMaterial
+                    color={accentColor}
+                    transparent
+                    opacity={0.14 + 0.05 * Math.sin(tSec * 2.1)}
+                    depthWrite={false}
+                  />
+                </mesh>
+              </group>
               {/* 3D Arch Crown Torus */}
               <mesh position={[0, 4.3, 0]}>
                 <torusGeometry args={[1.9, 0.26, 12, 32, Math.PI]} />

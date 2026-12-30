@@ -86,6 +86,9 @@ export type ActorBeatKind =
   | "hang_qandil_act"
   | "pour_ibrik_act"
   | "sculpt_muqarnas_act"
+  | "kindle_candelabra_act"
+  | "pour_zamzam_act"
+  | "carve_rosette_act"
   | "sight_astrolabe_act"
   | "share_bread_basket_act"
   | "inlay_zellige_tile_act";
@@ -160,6 +163,9 @@ export type StageEventKind =
   | "qandil_star_filigree_rays"
   | "ibrik_crystal_ripple_mist"
   | "muqarnas_artisan_gold_dust"
+  | "candelabra_triple_gold_rays"
+  | "zamzam_mist_prism_ripples"
+  | "marble_rosette_chisel_sparks"
   | "astrolabe_celestial_reticle_rings"
   | "charity_hearth_warmth_wisps"
   | "zellige_turquoise_prism_glints";
@@ -676,6 +682,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(варовик|длето|дял|каменодел|дял.*мукарнас|камен.*мукарнас)/iu,
     actorKind: "sculpt_muqarnas_act",
     stageKind: "muqarnas_artisan_gold_dust",
+    priority: 10,
+  },
+  {
+    re: /^(трисвещник|свещник|канделаб|запал.*свещник|триплам)/iu,
+    actorKind: "kindle_candelabra_act",
+    stageKind: "candelabra_triple_gold_rays",
+    priority: 10,
+  },
+  {
+    re: /^(флакон|замзам|изворна|кристална.*струя|лива.*замзам)/iu,
+    actorKind: "pour_zamzam_act",
+    stageKind: "zamzam_mist_prism_ripples",
+    priority: 10,
+  },
+  {
+    re: /^(розетк|медальон|мрамор.*резб|орнамент|осемлъч)/iu,
+    actorKind: "carve_rosette_act",
+    stageKind: "marble_rosette_chisel_sparks",
     priority: 10,
   },
   {

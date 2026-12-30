@@ -241,6 +241,28 @@ const Extruded3DTextMesh: React.FC<{
         />
       )}
 
+      {/* Pass 24: C2-eased active-word upper golden specular rim crest for crisp eye-tracking sync */}
+      {!isTitle && variant !== "arabic" && goldBlend > 0.06 && (
+        <span
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            left: "12%",
+            right: "12%",
+            top: -5,
+            height: 2.5,
+            borderRadius: 999,
+            background:
+              "linear-gradient(90deg, rgba(255,224,112,0) 0%, rgba(255,248,204,0.92) 50%, rgba(255,224,112,0) 100%)",
+            boxShadow: `0 0 10px rgba(255, 224, 96, ${(0.55 * goldBlend).toFixed(3)})`,
+            transform: `translateZ(1.6px) scaleX(${(0.30 + 0.70 * goldBlend).toFixed(3)})`,
+            transformOrigin: "center center",
+            opacity: goldBlend * 0.88,
+            pointerEvents: "none",
+          }}
+        />
+      )}
+
       {/* Pass 15: C2-eased active-word luminous vertical specular halo crest for crisp 3D word-sync separation */}
       {!isTitle && variant !== "arabic" && goldBlend > 0.02 && (
         <span

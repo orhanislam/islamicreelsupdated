@@ -712,7 +712,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     realAction === "give_sadaqah" ||
     realAction === "offer_iftar_dates_brother" ||
     realAction === "share_charity_bowl_brother" ||
-    realAction === "share_hospitality_lentil_brother"
+    realAction === "share_hospitality_lentil_brother" ||
+    realAction === "share_dates_milk_brother"
   ) {
     showSecond = true;
     const approach = clamp01(p / 0.45);
@@ -757,6 +758,23 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
       robeFlare: 0.16 + liftU * 0.06,
     };
     rig = blendRig(RIG_IDLE, qandilRig, liftU);
+  } else if (realAction === "kindle_mihrab_three_lamp") {
+    curX = cx - 48;
+    curFacing = 1;
+    const reachU = easeInOut(clamp01((p - 0.10) / 0.46));
+    const flameSway = Math.sin(tSec * 2.5) * 0.045 * reachU;
+    const candRig: SvgPoseRig = {
+      ...RIG_IDLE,
+      pelvisDrop: 1,
+      torsoLean: -0.05 * reachU,
+      headTilt: -0.22 * reachU,
+      lShoulder: 0.36 * reachU,
+      lElbow: 0.52,
+      rShoulder: 1.94 + flameSway,
+      rElbow: 0.30 - flameSway * 0.5,
+      robeFlare: 0.16 + reachU * 0.06,
+    };
+    rig = blendRig(RIG_IDLE, candRig, reachU);
   } else if (realAction === "reconcile_two_brothers") {
     showSecond = true;
     // Start facing each other from distance (avoid abrupt 1-frame 180° flip!) -> hesitant pause -> warm walk together -> embrace/handshake!
@@ -1213,11 +1231,12 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           );
         })()}
 
-        {/* Give Sadaqah / Pass 18 Offer Iftar Dates / Pass 22 Share Charity Bowl / Pass 23 Share Hospitality Lentil Bowl */}
+        {/* Give Sadaqah / Pass 18 Offer Iftar Dates / Pass 22 Share Charity Bowl / Pass 23 Share Hospitality Lentil Bowl / Pass 24 Share Dates & Milk Tray */}
         {(realAction === "give_sadaqah" ||
           realAction === "offer_iftar_dates_brother" ||
           realAction === "share_charity_bowl_brother" ||
           realAction === "share_hospitality_lentil_brother" ||
+          realAction === "share_dates_milk_brother" ||
           realAction === "share_charity_bread_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
@@ -1229,12 +1248,34 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_charity_bowl_brother" ||
             realAction === "share_hospitality_lentil_brother";
           const isCopperLentil = realAction === "share_hospitality_lentil_brother";
+          const isDatesMilk = realAction === "share_dates_milk_brother";
           return (
             <g>
-              {/* Pass 18: Warm floor hospitality light bridge unifying both silhouettes (Pass 22/23 extended for charity & lentil bowls) */}
+              {/* Pass 18: Warm floor hospitality light bridge unifying both silhouettes (Pass 22/23/24 extended) */}
               <ellipse cx={bridgeX} cy={groundY + 3} rx={124 + arcLift * 36} ry={18} fill={rim} opacity={0.14 + transferU * 0.10} />
               <circle cx={gx} cy={gy} r={34 + arcLift * 20} fill={rim} opacity={0.28 + transferU * 0.16} />
-              {isBowl ? (
+              {isDatesMilk ? (
+                <g transform={`translate(${gx}, ${gy})`}>
+                  <ellipse cx={0} cy={6} rx={28} ry={7} fill="#CBD5E1" stroke={rim} strokeWidth={2.6} />
+                  <rect x={-16} y={-11} width={12} height={16} rx={3} fill="#FFFDF4" stroke={rim} strokeWidth={2} />
+                  <ellipse cx={6} cy={0} rx={5} ry={3.2} fill="#78350F" />
+                  <ellipse cx={14} cy={-2} rx={5} ry={3.2} fill="#78350F" />
+                  {[0, 1, 2].map((si) => {
+                    const sp = (((tSec * 0.72 + si * 0.333) % 1) + 1) % 1;
+                    const sSin = Math.sin(sp * Math.PI);
+                    return (
+                      <circle
+                        key={`milk-steam-${si}`}
+                        cx={-10 + (si - 1) * 5 + Math.sin(tSec * 2.4 + si) * 3.5}
+                        cy={-16 - sp * 42}
+                        r={2.8 + sSin * 3.5}
+                        fill="#FFFDF2"
+                        opacity={sSin * sSin * 0.56}
+                      />
+                    );
+                  })}
+                </g>
+              ) : isBowl ? (
                 <g transform={`translate(${gx}, ${gy})`}>
                   <path
                     d="M -22 -4 Q -18 16 0 16 Q 18 16 22 -4 Z"
@@ -1329,6 +1370,52 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
                 <line x1={-10} y1={28} x2={10} y2={28} stroke={rim} strokeWidth={2} />
                 <line x1={0} y1={16} x2={0} y2={42} stroke={rim} strokeWidth={2} />
               </g>
+            </g>
+          );
+        })()}
+
+        {/* Pass 24: Kindle Mihrab Three-Lamp Candelabra — sculpted 3-branch brass mihrab candelabra with progressive C∞ flames */}
+        {realAction === "kindle_mihrab_three_lamp" && (() => {
+          const igniteU = easeInOut(clamp01((p - 0.24) / 0.44));
+          const lx = curX + curFacing * 120;
+          const topY = groundY - 208;
+          const glowBreath = 0.86 + 0.14 * Math.sin(tSec * 4.5);
+          const branches: Array<[number, number, number]> = [
+            [lx - 34, topY + 12, 0.28],
+            [lx, topY - 2, 0.42],
+            [lx + 34, topY + 12, 0.56],
+          ];
+          return (
+            <g>
+              <ellipse cx={lx} cy={groundY + 3} rx={78 + igniteU * 60} ry={14 + igniteU * 9} fill={rim} opacity={0.12 + igniteU * 0.18 * glowBreath} />
+              <line x1={lx} y1={groundY} x2={lx} y2={topY} stroke={rim} strokeWidth={7.5} strokeLinecap="round" />
+              <path
+                d={`M ${lx - 34} ${topY + 12} Q ${lx - 18} ${topY + 34} ${lx} ${topY + 26} Q ${lx + 18} ${topY + 34} ${lx + 34} ${topY + 12}`}
+                fill="none"
+                stroke={rim}
+                strokeWidth={4.5}
+                strokeLinecap="round"
+              />
+              {branches.map(([bx, by, th], bi) => {
+                const lit = easeInOut(clamp01((p - th) / 0.16));
+                const fh = (24 + 5 * Math.sin(tSec * 5.0 + bi * 1.4)) * lit;
+                return (
+                  <g key={`candelabra-flame-${bi}`}>
+                    <ellipse cx={bx} cy={by} rx={9} ry={4.5} fill={rim} />
+                    {lit > 0.02 && (
+                      <>
+                        <circle cx={bx} cy={by - 14} r={28 * lit * glowBreath} fill={rim} opacity={0.22 * lit} />
+                        <path
+                          d={`M ${bx} ${by - fh - 3} Q ${bx + 8 * lit} ${by - fh * 0.4} ${bx} ${by - 2} Q ${bx - 8 * lit} ${by - fh * 0.4} ${bx} ${by - fh - 3} Z`}
+                          fill="#FFF7D4"
+                          stroke={rim}
+                          strokeWidth={2}
+                        />
+                      </>
+                    )}
+                  </g>
+                );
+              })}
             </g>
           );
         })()}
