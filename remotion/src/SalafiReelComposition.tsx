@@ -154,6 +154,8 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
             `radial-gradient(ellipse 70% 22% at 50% 42%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "147, 197, 253" : "254, 243, 199"}, ${(0.034 + 0.012 * Math.sin(tSec * 1.06 + 0.4)).toFixed(3)}) 0%, transparent 74%)`,
             /* Pass 47: Subtle C∞ Fez Qarawiyyin turquoise-amber sanctuary vault balance sharpening 3D fanous & 2D silhouette depth */
             `radial-gradient(ellipse 68% 19% at 50% 42%, rgba(45, 212, 191, ${(0.032 + 0.010 * Math.sin(tSec * 1.06 + 0.8)).toFixed(3)}) 0%, rgba(245, 199, 107, ${(0.018 + 0.006 * Math.cos(tSec * 0.94)).toFixed(3)}) 46%, transparent 76%)`,
+            /* Pass 49: World-aware C∞ Alhambra amber-gold & Isfahan turquoise sanctuary vault balance elevating 3D/2D rim contrast */
+            `radial-gradient(ellipse 69% 20% at 50% 46%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "45, 212, 191" : "245, 199, 107"}, ${(0.032 + 0.011 * Math.sin(tSec * 1.04 + 0.5)).toFixed(3)}) 0%, rgba(254, 240, 138, ${(0.016 + 0.005 * Math.cos(tSec * 0.92)).toFixed(3)}) 48%, transparent 76%)`,
           ].join(", "),
           pointerEvents: "none",
         }}

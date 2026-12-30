@@ -142,7 +142,9 @@ export type DawahLightingMoodId =
   | "fez_qarawiyyin_turquoise_amber_dawn"
   | "aleppo_pomegranate_gold_courtyard"
   | "cordoba_alabaster_twilight_gold"
-  | "baghdad_observatory_amber_lapis";
+  | "baghdad_observatory_amber_lapis"
+  | "alhambra_amber_muqarnas"
+  | "isfahan_saffron_turquoise";
 
 
 
@@ -311,7 +313,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "aleppo_pomegranate_gold_courtyard",
   "cordoba_alabaster_twilight_gold",
   "baghdad_observatory_amber_lapis",
-
+  "alhambra_amber_muqarnas",
+  "isfahan_saffron_turquoise",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -2453,6 +2456,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.28,
     warmthShift: 0.38,
   },
+  alhambra_amber_muqarnas: {
+    id: "alhambra_amber_muqarnas",
+    labelBg: "Алхамбра Кехлибарен Мукарнас",
+    skyTopTint: "#1F120A",
+    skyBottomTint: "#9A4C1F",
+    accentGlow: "#FDE68A",
+    shadowTint: "#120A06",
+    fogColor: "rgba(245, 158, 11, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.26,
+    warmthShift: 0.36,
+  },
+  isfahan_saffron_turquoise: {
+    id: "isfahan_saffron_turquoise",
+    labelBg: "Исфахан Шафран и Тюркоаз Двор",
+    skyTopTint: "#071E26",
+    skyBottomTint: "#0F6C72",
+    accentGlow: "#FEF08A",
+    shadowTint: "#041218",
+    fogColor: "rgba(45, 212, 191, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: 0.22,
+    warmthShift: 0.12,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -2721,7 +2750,10 @@ export type CinemaTransitionId =
   | "maghribi_gold_folio_unfurl"
   | "cordoba_alabaster_arch_iris"
   | "marquetry_cedar_star_veil"
-  | "saffron_quill_folio_sweep";
+  | "saffron_quill_folio_sweep"
+  | "alhambra_muqarnas_star_iris"
+  | "isfahan_turquoise_arch_veil"
+  | "andalusi_gold_folio_cascade";
 
 
 
@@ -2923,7 +2955,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cordoba_alabaster_arch_iris",
   "marquetry_cedar_star_veil",
   "saffron_quill_folio_sweep",
-
+  "alhambra_muqarnas_star_iris",
+  "isfahan_turquoise_arch_veil",
+  "andalusi_gold_folio_cascade",
 ] as const;
 
 export interface ShotVisualDNA {
