@@ -115,11 +115,13 @@ export type NoorTransitionKind =
   | "qayrawan_arch_lantern_curtain"
   | "alhambra_cobalt_qandil_bloom"
   | "isfahan_turquoise_vault_curtain"
+  | "sultan_hassan_amber_qandil_bloom"
+  | "samarkand_lapis_muqarnas_curtain"
   | "qayrawan_chandelier_amber_bloom"
   | "samarkand_observatory_arch_curtain";
 
 /**
- * Resolves silky 28-72 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-76 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -129,6 +131,11 @@ export function resolveNoorTransitionDurationSec(
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (
+    kind === "sultan_hassan_amber_qandil_bloom" ||
+    kind === "samarkand_lapis_muqarnas_curtain"
+  ) {
+    base = 1.267; // 76 intermediate frames @ 60fps for Pass 52 Sultan Hassan amber qandil bloom & Samarkand lapis muqarnas curtain
+  } else if (
     kind === "qayrawan_chandelier_amber_bloom" ||
     kind === "samarkand_observatory_arch_curtain" ||
     kind === "alhambra_cobalt_qandil_bloom" ||
@@ -374,8 +381,11 @@ export function pickTransitionKind(
     activeBeat.sceneId === "sabr_moonlight_prayer_dua"
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
-      "alhambra_cobalt_qandil_bloom",
+      "sultan_hassan_amber_qandil_bloom",
       "qayrawan_chandelier_amber_bloom",
+      "samarkand_lapis_muqarnas_curtain",
+      "samarkand_observatory_arch_curtain",
+      "alhambra_cobalt_qandil_bloom",
       "fez_emerald_octagram_portal",
       "qayrawan_arch_lantern_curtain",
       "alhambra_pierced_amber_bloom",
@@ -429,7 +439,6 @@ export function pickTransitionKind(
   ) {
     const dawnCycle: readonly NoorTransitionKind[] = [
       "isfahan_turquoise_vault_curtain",
-      "samarkand_observatory_arch_curtain",
       "granada_courtyard_arch_curtain",
       "fez_zellige_courtyard_curtain",
       "cordoba_marquetry_arch_curtain",
@@ -5497,6 +5506,98 @@ export function renderShotTransition(params: {
       ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.68);
       ctx.lineWidth = 5.5;
       traceIsfahanVault(halfW * 0.88, halfH * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "sultan_hassan_amber_qandil_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.64;
+    const rad = maxR * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceQandilStar = (r: number) => {
+      const pts = 16;
+      ctx.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const ang = (i / pts) * Math.PI * 2 - Math.PI / 2 + ease * 0.30;
+        const rr = i % 2 === 0 ? r : r * 0.78;
+        const px = cx + Math.cos(ang) * rr;
+        const py = cy + Math.sin(ang) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceQandilStar(rad);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F59E0B", pulse * 0.50);
+      ctx.lineWidth = 18;
+      traceQandilStar(rad);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FEF3C7", pulse * 0.72);
+      ctx.lineWidth = 5.5;
+      traceQandilStar(rad * 0.90);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "samarkand_lapis_muqarnas_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.66 * ease;
+    const halfH = H * 0.66 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceSamarkandVault = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.06);
+      ctx.bezierCurveTo(cx + hw * 0.96, cy - hh * 0.52, cx + hw * 1.04, cy + hh * 0.36, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.04, cy + hh * 0.36, cx - hw * 0.96, cy - hh * 0.52, cx, cy - hh * 1.06);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceSamarkandVault(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#3B82F6", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceSamarkandVault(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.68);
+      ctx.lineWidth = 5.5;
+      traceSamarkandVault(halfW * 0.88, halfH * 0.88);
       ctx.stroke();
       ctx.restore();
     }

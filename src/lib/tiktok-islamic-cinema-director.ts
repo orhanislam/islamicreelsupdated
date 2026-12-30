@@ -1943,18 +1943,24 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(самарканд.*секстант|меридиан.*секстант|улуг.*секстант)/iu.test(cl.text)
+                    ? /(обсерватор.*секстант|самарканд.*мрамор.*секстант|мрамор.*секстант)/iu.test(cl.text)
                       ? "calibrate_samarkand_sextant_observatory"
                       : /(кайруан.*полилей|бронз.*полилей|ажур.*полилей)/iu.test(cl.text)
                         ? "hoist_qayrawan_chandelier_sanctuary"
                         : /(кайруан.*минбар|тиков.*минбар|резб.*минбар)/iu.test(cl.text)
                           ? "carve_qayrawan_minbar_workshop"
-                    : /(гранад.*небесен.*глобус|небесен.*глобус|меридиан.*глобус)/iu.test(cl.text)
-                      ? "calibrate_granada_celestial_globe"
-                      : /(кобалт.*кандил|алхамбр.*кобалт.*кандил)/iu.test(cl.text)
-                        ? "hoist_alhambra_cobalt_qandil_winch"
-                        : /(андалус.*кодекс|гранад.*кодекс|подвърз.*кодекс)/iu.test(cl.text)
-                          ? "bind_andalusi_codex_scriptorium"
+                          : /(самарканд.*секстант|меридиан.*секстант|улуг.*бег.*секстант)/iu.test(cl.text)
+                            ? "sight_samarkand_meridian_sextant"
+                            : /(султан.*хасан.*кандил|мамлюк.*кандил|каирск.*кандил)/iu.test(cl.text)
+                              ? "hoist_sultan_hassan_qandil_winch"
+                              : /(мамлюк.*кодекс|каирск.*мусхаф|мамлюк.*подвърз)/iu.test(cl.text)
+                                ? "gild_cairo_mamluk_codex_desk"
+                                : /(гранад.*небесен.*глобус|небесен.*глобус|меридиан.*глобус)/iu.test(cl.text)
+                                  ? "calibrate_granada_celestial_globe"
+                                  : /(кобалт.*кандил|алхамбр.*кобалт.*кандил)/iu.test(cl.text)
+                                    ? "hoist_alhambra_cobalt_qandil_winch"
+                                    : /(андалус.*кодекс|гранад.*кодекс|подвърз.*кодекс)/iu.test(cl.text)
+                                      ? "bind_andalusi_codex_scriptorium"
 
                           : /(гранад.*квадрант|кибла.*квадрант|месингов.*квадрант)/iu.test(cl.text)
                       ? "align_granada_qibla_quadrant_courtyard"
@@ -2163,8 +2169,11 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(шамфъстък.*баклав|меден.*баклав|топла.*баклав|кардамон.*роз.*чай|дамаск.*самовар)/iu.test(cl.text)
                         ? "share_pistachio_baklava_cardamom_hospitality"
-                      : /(смокинов.*макруд|кедров.*софр.*макруд|шамфъстък.*макруд)/iu.test(cl.text)
-                        ? "share_maqrud_sofra_hospitality"
+                        : /(кайсиев.*софр|самарканд.*софр|сушен.*кайс.*шамфъстък)/iu.test(cl.text)
+                          ? "share_samarkand_apricot_sofra_hospitality"
+                          : /(смокинов.*макруд|кедров.*софр.*макруд|шамфъстък.*макруд)/iu.test(cl.text)
+                            ? "share_maqrud_sofra_hospitality"
+
                         : /(сфуф|бадем.*мед.*сфуф|марокан.*чай|фес.*чай)/iu.test(cl.text)
                         ? "share_fez_almond_sfouf_mint_hospitality"
 

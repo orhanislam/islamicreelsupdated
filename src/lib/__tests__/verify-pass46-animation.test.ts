@@ -378,7 +378,7 @@ async function run() {
   const dense112Plan = buildSabr2DStoryPlan({ scriptText: longScript224s, totalDurationSec: 224, titleText: "Светлината на Кордобския Кандил и Слънчевия Гномон" });
   assert.ok(
     dense112Plan.beats.length >= 106 && dense112Plan.beats.length <= 128,
-    `Expected Pass 45 denser 224s beat count in [106..128], got ${dense112Plan.beats.length}`,
+    `Expected Pass 46 denser 224s beat count in [106..120], got ${dense112Plan.beats.length}`,
 
   );
 

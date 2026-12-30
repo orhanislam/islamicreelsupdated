@@ -55,6 +55,9 @@ async function run() {
   assert.equal(DAWAH_LIGHTING_MOODS.length, 132, "Expected 132 Dawah cinema lighting moods");
   assert.equal(NUR_PAZAR_LIGHTING_MOODS.length, 36, "Expected 36 Nur Pazar lighting moods");
   assert.equal(ALL_CINEMA_TRANSITIONS.length, 209, "Expected 209 total cinema transitions");
+  assert.equal(DAWAH_LIGHTING_MOODS.length, 134, "Expected 134 Dawah cinema lighting moods");
+  assert.equal(NUR_PAZAR_LIGHTING_MOODS.length, 36, "Expected 36 Nur Pazar lighting moods");
+  assert.equal(ALL_CINEMA_TRANSITIONS.length, 212, "Expected 212 total cinema transitions");
 
   assert.equal(GOOGLE_FLOW_STYLES.length, 8, "Expected 8 Google Flow Salafi styles");
   assert.ok(FLOW_CINEMA_LENSES.length >= 6, "Expected >= 6 optical cinema lenses");

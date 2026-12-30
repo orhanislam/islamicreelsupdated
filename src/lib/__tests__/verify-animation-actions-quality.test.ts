@@ -228,8 +228,11 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "gild_andalusi_parchment_codex", "hoist_alhambra_pierced_amber_qandil", "offer_warm_walnut_date_maqrud_sofra",
   "tune_granada_brass_celestial_globe", "pour_isfahan_rose_saffron_samovar", "carve_alhambra_muqarnas_plaque",
   "bind_granada_andalusi_codex", "hoist_alhambra_cobalt_qandil", "offer_warm_fig_pistachio_maqrud_sofra",
+  "sight_samarkand_sextant_meridian", "pour_cairo_hibiscus_brass_ewer", "inlay_bukhara_turquoise_star_tile",
+  "bind_cairo_mamluk_gilded_mushaf", "hoist_sultan_hassan_amber_qandil", "offer_samarkand_apricot_pistachio_sofra",
   "carve_qayrawan_teak_minbar_panel", "pour_damascus_cardamom_rose_samovar", "calibrate_samarkand_mural_sextant",
   "bind_bukhara_lapis_codex_folio", "hoist_qayrawan_pierced_bronze_chandelier", "offer_warm_pistachio_baklava_sofra",
+
 
 ];
 
