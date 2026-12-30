@@ -127,6 +127,8 @@ export type DawahLightingMoodId =
   | "qayrawan_emerald_qandil_isha"
   | "cordoba_turquoise_fanous_isha"
   | "fez_cedar_clepsydra_duha"
+  | "sapphire_mihrab_tahajjud_glow"
+  | "andalusian_rosewater_fajr_mist"
   | "samarkand_lapis_gold_duha"
   | "qayrawan_cedar_amber_maghrib";
 
@@ -280,6 +282,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "qayrawan_emerald_qandil_isha",
   "cordoba_turquoise_fanous_isha",
   "fez_cedar_clepsydra_duha",
+  "sapphire_mihrab_tahajjud_glow",
+  "andalusian_rosewater_fajr_mist",
   "samarkand_lapis_gold_duha",
   "qayrawan_cedar_amber_maghrib",
 ] as const;
@@ -2241,6 +2245,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.18,
     warmthShift: 0.18,
   },
+  sapphire_mihrab_tahajjud_glow: {
+    id: "sapphire_mihrab_tahajjud_glow",
+    labelBg: "Сапфирен Михраб Тахаджуд",
+    skyTopTint: "#08142C",
+    skyBottomTint: "#1E3A8A",
+    accentGlow: "#FDE68A",
+    shadowTint: "#050B18",
+    fogColor: "rgba(96, 165, 250, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.32,
+    warmthShift: -0.24,
+  },
+  andalusian_rosewater_fajr_mist: {
+    id: "andalusian_rosewater_fajr_mist",
+    labelBg: "Андалуска Розова Зора Фаджр",
+    skyTopTint: "#2A1F3D",
+    skyBottomTint: "#D98A9C",
+    accentGlow: "#FEF3C7",
+    shadowTint: "#1A1226",
+    fogColor: "rgba(251, 207, 232, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.19,
+    sunAngleRad: 0.28,
+    warmthShift: 0.34,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -2486,6 +2516,9 @@ export type CinemaTransitionId =
   | "clepsydra_golden_sand_iris"
   | "turquoise_fanous_octagram_veil"
   | "hibiscus_arch_crimson_curtain"
+  | "orrery_celestial_meridian_iris"
+  | "sapphire_qandil_cobalt_veil"
+  | "mashrabiya_cedar_lattice_parting"
   | "lapis_muqarnas_vault_iris"
   | "samarkand_calligraphy_scroll_unfurl"
   | "qayrawan_lantern_arch_curtain";
@@ -2665,6 +2698,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "clepsydra_golden_sand_iris",
   "turquoise_fanous_octagram_veil",
   "hibiscus_arch_crimson_curtain",
+  "orrery_celestial_meridian_iris",
+  "sapphire_qandil_cobalt_veil",
+  "mashrabiya_cedar_lattice_parting",
   "lapis_muqarnas_vault_iris",
   "samarkand_calligraphy_scroll_unfurl",
   "qayrawan_lantern_arch_curtain",

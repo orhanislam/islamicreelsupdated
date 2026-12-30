@@ -137,6 +137,9 @@ export type ActorBeatKind =
   | "illuminate_shamsa_act"
   | "suspend_mishkat_act"
   | "align_astrolabe_act"
+  | "pour_rosewater_flagon_act"
+  | "calibrate_brass_orrery_act"
+  | "kindle_sapphire_qandil_act"
   | "gild_lapis_tile_act"
   | "hoist_qayrawan_lamp_act"
   | "align_armillary_act";
@@ -263,6 +266,9 @@ export type StageEventKind =
   | "shamsa_gold_leaf_rosette_rays"
   | "mishkat_amber_globe_radiance"
   | "astrolabe_zenith_star_arcs"
+  | "rosewater_petal_mist_veils"
+  | "orrery_celestial_meridian_arcs"
+  | "sapphire_qandil_cobalt_rays"
   | "samarkand_lapis_star_shimmer"
   | "qayrawan_chandelier_gold_rays"
   | "armillary_meridian_zenith_rings";
@@ -948,6 +954,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(тюркоаз.*фанус|мозаеч.*фанус|тюркоазен.*фенер)/iu,
     actorKind: "kindle_turquoise_fanous_act",
     stageKind: "turquoise_fanous_starlight_rays",
+    priority: 10,
+  },
+  {
+    re: /^(розов.*вода.*флакон|кристал.*флакон.*роз|налива.*розов.*вод)/iu,
+    actorKind: "pour_rosewater_flagon_act",
+    stageKind: "rosewater_petal_mist_veils",
+    priority: 10,
+  },
+  {
+    re: /^(меридиан.*сфер|месингов.*орер|армиляр.*сфер|небесн.*сфер)/iu,
+    actorKind: "calibrate_brass_orrery_act",
+    stageKind: "orrery_celestial_meridian_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(сапфир.*кандил|кобалт.*михраб|сапфир.*фенер)/iu,
+    actorKind: "kindle_sapphire_qandil_act",
+    stageKind: "sapphire_qandil_cobalt_rays",
     priority: 10,
   },
   {

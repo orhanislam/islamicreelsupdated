@@ -876,6 +876,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             {/* Pass 34: C∞ emerald-gold focal micro-halo cadence crest crowning active 3D subtitle pedestal */}
             {/* Pass 35: C∞ Damascus turquoise-gold cadence shimmer bar unifying active 3D Cyrillic subtitle rhythm */}
             {/* Pass 36: C∞ turquoise-gold sanctuary kinetic subtitle cadence anchor */}
+            {/* Pass 40: Unified single-pass sapphire-emerald-gold subtitle cadence hairline (eliminates stacked triple-bar vertical clutter) */}
             {/* Pass 38: C∞ Andalusian amber-gold Shamsa focal cadence bar unifying active 3D subtitle word-sync */}
             {/* Pass 41: Consolidated single-pass Samarkand lapis-emerald-gold focal cadence bar (eliminates 4x stacked hairline clutter below 3D subtitles) */}
             <div

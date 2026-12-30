@@ -206,6 +206,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "dust_gilded_quran_rahle", "kindle_turquoise_mosaic_fanous", "offer_warm_almond_halwa_platter",
   "ladle_almond_rose_sharbat", "illuminate_andalus_sura_medallion", "suspend_amber_glass_mosque_globe",
   "prune_courtyard_fig_bough", "tune_brass_astrolabe_reticle", "offer_warm_cardamom_dates_platter",
+  "calibrate_brass_meridian_orrery", "pour_rosewater_crystal_flagon", "trim_cedar_mashrabiya_lattice",
+  "ink_gilded_naskh_folio", "kindle_sapphire_mihrab_qandil", "offer_warm_pistachio_qatayef_tray",
   "pour_saffron_honey_samovar", "gild_samarkand_lapis_tile", "hoist_qayrawan_brass_chandelier",
   "tend_courtyard_date_sapling", "calibrate_qibla_armillary_sphere", "offer_warm_fig_sesame_tray",
 ];

@@ -139,6 +139,8 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
             `radial-gradient(ellipse 74% 18% at 50% 68%, rgba(167, 243, 208, ${(0.040 + 0.014 * Math.sin(tSec * 1.12 + 0.6)).toFixed(3)}) 0%, transparent 76%)`,
             /* Pass 36: Subtle C∞ turquoise-amber sanctuary arch depth mist harmonizing 3D clepsydra & fanous contrast */
             `radial-gradient(ellipse 68% 18% at 50% 50%, rgba(94, 234, 212, ${(0.032 + 0.010 * Math.sin(tSec * 1.08 + 0.8)).toFixed(3)}) 0%, transparent 74%)`,
+            /* Pass 40: Subtle C∞ sapphire-gold sanctuary twilight vault balance sharpening 3D arch & 2D storyteller contrast */
+            `radial-gradient(ellipse 72% 22% at 50% 34%, rgba(96, 165, 250, ${(0.034 + 0.011 * Math.sin(tSec * 1.02 + 0.5)).toFixed(3)}) 0%, transparent 74%)`,
             `radial-gradient(ellipse 66% 18% at 50% 24%, rgba(96, 165, 250, ${(0.028 + 0.010 * Math.sin(tSec * 1.02 + 1.2)).toFixed(3)}) 0%, transparent 74%)`,
           ].join(", "),
           pointerEvents: "none",
