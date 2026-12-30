@@ -386,7 +386,7 @@ async function run() {
   const dense120Plan = buildSabr2DStoryPlan({ scriptText: longScript240s, totalDurationSec: 248, titleText: "Светлината на Алхамбра и Гранадския Небесен Глобус" });
   assert.ok(
     dense120Plan.beats.length >= 120 && dense120Plan.beats.length <= 132,
-    `Expected Pass 51 denser 240s beat count in [120..128], got ${dense120Plan.beats.length}`,
+    `Expected Pass 51 denser 240s beat count in [120..132], got ${dense120Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

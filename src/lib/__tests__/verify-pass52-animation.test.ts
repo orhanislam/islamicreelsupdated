@@ -394,7 +394,7 @@ async function run() {
   const dense128Plan = buildSabr2DStoryPlan({ scriptText: longScript256s, totalDurationSec: 256, titleText: "Светлината на Самарканд и Каирския Кандил" });
   assert.ok(
     dense128Plan.beats.length >= 124 && dense128Plan.beats.length <= 132,
-    `Expected Pass 52 denser 256s beat count in [124..128], got ${dense128Plan.beats.length}`,
+    `Expected Pass 52 denser 256s beat count in [124..132], got ${dense128Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

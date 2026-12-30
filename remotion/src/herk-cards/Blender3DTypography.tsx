@@ -891,16 +891,17 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             {/* Pass 50: C∞ Qayrawan amber-gold & Samarkand lapis subtitle cadence harmonic unified in single-pass DOM element */}
             {/* Pass 52: C∞ Samarkand lapis-gold & Cairo Mamluk amber subtitle cadence harmonic unified in single-pass DOM element */}
             {/* Pass 53: C∞ Damascus Umayyad emerald-gold & Cordoba Mezquita amber subtitle cadence harmonic unified in single-pass DOM element */}
+            {/* Pass 53: C∞ Qayrawan amber-gold & Bukhara turquoise subtitle cadence harmonic unified in single-pass DOM element */}
             <div
               aria-hidden="true"
               style={{
-                width: 124,
+                width: 122,
                 height: 2.2,
                 margin: "6px auto 2px",
                 borderRadius: 999,
                 background:
-                  "linear-gradient(90deg, rgba(4,120,87,0) 0%, rgba(16,185,129,0.60) 20%, rgba(254,240,138,0.92) 50%, rgba(245,158,11,0.68) 80%, rgba(4,120,87,0) 100%)",
-                boxShadow: `0 0 13px rgba(245, 199, 107, ${(0.35 + 0.16 * Math.sin(tSec * 2.0 + 0.7)).toFixed(3)})`,
+                  "linear-gradient(90deg, rgba(29,78,216,0) 0%, rgba(59,130,246,0.58) 20%, rgba(254,240,138,0.92) 50%, rgba(245,158,11,0.68) 80%, rgba(29,78,216,0) 100%)",
+                boxShadow: `0 0 13px rgba(245, 199, 107, ${(0.34 + 0.16 * Math.sin(tSec * 2.0 + 0.7)).toFixed(3)})`,
                 opacity: (0.50 + 0.24 * Math.sin(tSec * 1.9 + 0.6)).toFixed(3),
                 transform: `scaleX(${(0.82 + 0.18 * Math.sin(tSec * 1.6 + 0.5)).toFixed(3)})`,
 

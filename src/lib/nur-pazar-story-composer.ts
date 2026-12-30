@@ -3294,6 +3294,9 @@ export function composeUniqueNurPazarEpisode(params: {
 
 
 
+    "qayrawan_octagram_brass_iris",
+    "bukhara_turquoise_vault_veil",
+    "samarkand_lapis_folio_unfurl",
     "dissolve",
   ];
 
