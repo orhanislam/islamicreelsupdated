@@ -113,7 +113,7 @@ export type ActorBeatKind =
   | "offer_barley_broth_act"
   | "open_qibla_box_act"
   | "sweep_sahn_rain_act"
-  | "pour_mint_tea_act"
+  | "pour_spearmint_tea_act"
   | "gild_kufic_folio_act"
   | "draw_oasis_well_act";
 
@@ -868,7 +868,7 @@ const ACTING_RULES: VerbActingRule[] = [
   },
   {
     re: /^(ментов.*чай|чайник.*мента|поднос.*мента|мента)/iu,
-    actorKind: "pour_mint_tea_act",
+    actorKind: "pour_spearmint_tea_act",
     stageKind: "mint_tea_steam_arabesques",
     priority: 10,
   },

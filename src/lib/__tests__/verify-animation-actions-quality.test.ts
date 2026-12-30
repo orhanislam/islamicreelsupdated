@@ -191,7 +191,7 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "ring_brass_sabil_water_bell", "stack_cedar_iftar_date_baskets", "trim_amber_mihrab_wick_shears",
   "sweep_marble_sahn_rainwater", "open_inlaid_compass_qibla_box", "offer_steaming_barley_broth_bowl",
   "hang_crescent_well_bucket", "brush_kufic_gold_leaf", "unfurl_fajr_courtyard_awning",
-  "pour_mint_hospitality_teapot", "kindle_crescent_sandstone_brazier", "offer_steaming_saffron_rice_platter",
+  "pour_spearmint_brass_teapot", "kindle_crescent_sandstone_brazier", "offer_steaming_saffron_rice_platter",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [
@@ -13137,7 +13137,7 @@ async function run() {
       "hang_crescent_well_bucket",
       "brush_kufic_gold_leaf",
       "unfurl_fajr_courtyard_awning",
-      "pour_mint_hospitality_teapot",
+      "pour_spearmint_brass_teapot",
       "kindle_crescent_sandstone_brazier",
       "offer_steaming_saffron_rice_platter",
     ];
@@ -13296,7 +13296,7 @@ async function run() {
       assert.ok(dEv < 1.0, `Pass 33 Living Stage event ${evKind} 60fps diff too large: ${dEv.toFixed(3)}`);
     }
 
-    for (const ch of ["share_mint_tea_hospitality", "gild_kufic_manuscript_desk", "hoist_fajr_shade_canopy", "kindle_sanctuary_hearth_brazier"] as const) {
+    for (const ch of ["share_spearmint_tea_hospitality", "gild_kufic_manuscript_desk", "hoist_fajr_shade_canopy", "kindle_sanctuary_hearth_brazier"] as const) {
       ctx71.setTransform(0.25, 0, 0, 0.25, 0, 0);
       ctx71.fillStyle = "#081224";
       ctx71.fillRect(0, 0, 1080, 1920);
@@ -13310,7 +13310,7 @@ async function run() {
       assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion progression in Pass 33 choreography ${ch}`);
     }
 
-    for (const ra of ["share_mint_tea_brother", "gild_kufic_folio_desk", "symbolic_oasis_well_starlight", "symbolic_saffron_brazier_embers"] as const) {
+    for (const ra of ["share_spearmint_tea_brother", "gild_kufic_folio_desk", "symbolic_oasis_well_starlight", "symbolic_saffron_brazier_embers"] as const) {
       ctx71.setTransform(0.25, 0, 0, 0.25, 0, 0);
       ctx71.fillStyle = "#081412";
       ctx71.fillRect(0, 0, 1080, 1920);
@@ -13346,7 +13346,7 @@ async function run() {
     assert.ok(compSrc33.includes("Pass 33: Subtle C∞ chiaroscuro emerald-amber colonnade rim-contrast frame"), "SalafiReelComposition Pass 33 guard");
     const actorSrc33 = fs.readFileSync(path.join(process.cwd(), "remotion/src/actors/Flat2DSilhouettePerson.tsx"), "utf8");
     assert.ok(
-      actorSrc33.includes("share_mint_tea_brother") &&
+      actorSrc33.includes("share_spearmint_tea_brother") &&
         actorSrc33.includes("gild_kufic_folio_desk") &&
         actorSrc33.includes("symbolic_oasis_well_starlight") &&
         actorSrc33.includes("symbolic_saffron_brazier_embers"),

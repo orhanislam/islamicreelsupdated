@@ -270,7 +270,7 @@ export type Sabr2DActionId =
   | "hang_crescent_well_bucket"
   | "brush_kufic_gold_leaf"
   | "unfurl_fajr_courtyard_awning"
-  | "pour_mint_hospitality_teapot"
+  | "pour_spearmint_brass_teapot"
   | "kindle_crescent_sandstone_brazier"
   | "offer_steaming_saffron_rice_platter";
 export type Sabr2DPropId =
@@ -1622,7 +1622,7 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
       return "walnut_scriptorium_gilding_desk";
     case "unfurl_fajr_courtyard_awning":
       return "timber_courtyard_shade_frame";
-    case "pour_mint_hospitality_teapot":
+    case "pour_spearmint_brass_teapot":
       return "low_brass_courtyard_tea_tray";
     case "kindle_crescent_sandstone_brazier":
       return "carved_sandstone_courtyard_brazier";
@@ -12231,7 +12231,7 @@ function buildActionPose(
     // ------------------------------------------------------------------------
     // 138. POUR_MINT_HOSPITALITY_TEAPOT: Lift brass teapot high above hospitality glasses -> smooth elevated mint tea stream -> gracious lower
     // ------------------------------------------------------------------------
-    case "pour_mint_hospitality_teapot": {
+    case "pour_spearmint_brass_teapot": {
       const lift = smootherstep(clamp01((beat - 0.05) / 0.26));
       const pour = smootherstep(clamp01((beat - 0.29) / 0.54));
       const pourHeight = Math.sin(pour * Math.PI) * 26;
@@ -31444,7 +31444,7 @@ function drawTimberCourtyardShadeFrameProp(
 }
 
 /**
- * Pass 33 Prop 4: Low brass courtyard tea tray with elevated mint teapot pour & twin glass cups (`pour_mint_hospitality_teapot`).
+ * Pass 33 Prop 4: Low brass courtyard tea tray with elevated mint teapot pour & twin glass cups (`pour_spearmint_brass_teapot`).
  */
 function drawLowBrassCourtyardTeaTrayProp(
   ctx: any,

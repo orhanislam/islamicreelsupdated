@@ -158,7 +158,7 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "open_inlaid_qibla_compass_box",
   "stack_charity_date_baskets_dawn",
   "trim_amber_mihrab_qandil_wick",
-  "share_mint_tea_hospitality",
+  "share_spearmint_tea_hospitality",
   "gild_kufic_manuscript_desk",
   "hoist_fajr_shade_canopy",
   "kindle_sanctuary_hearth_brazier",

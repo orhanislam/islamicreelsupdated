@@ -189,7 +189,7 @@ export type RealActionId =
   | "open_inlaid_qibla_compass_pedestal"
   | "symbolic_amber_mihrab_qandil_bloom"
   | "symbolic_marble_sahn_rain_ripples"
-  | "share_mint_tea_brother"
+  | "share_spearmint_tea_brother"
   | "gild_kufic_folio_desk"
   | "symbolic_oasis_well_starlight"
   | "symbolic_saffron_brazier_embers";
@@ -358,7 +358,7 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "inlay_mother_of_pearl_rahle_craft",
   "share_barley_broth_brother",
   "open_inlaid_qibla_compass_pedestal",
-  "share_mint_tea_brother",
+  "share_spearmint_tea_brother",
   "gild_kufic_folio_desk",
 ];
 
@@ -523,7 +523,7 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   open_inlaid_qibla_compass_pedestal: "Начало: вярващият отваря седефена орехова кутия с месингов компас -> Край: златен меридианен лъч очертава посоката на киблата в зората",
   symbolic_amber_mihrab_qandil_bloom: "Начало: висящ кехлибарен михрабен кандил в тихата арка -> Край: пламъкът му разцъфва със златни ореоли и сияйни прашинки",
   symbolic_marble_sahn_rain_ripples: "Начало: чист мраморен двор сахн след благодатния дъжд -> Край: кристални концентрични вълни отразяват златните арки на джамията",
-  share_mint_tea_brother: "Начало: вярващият носи месингов поднос с ароматен ментов чай -> Край: подава го с братска топлина и сияние на барака",
+  share_spearmint_tea_brother: "Начало: вярващият носи месингов поднос с ароматен ментов чай -> Край: подава го с братска топлина и сияние на барака",
   gild_kufic_folio_desk: "Начало: калиграфът се навежда над ореховия скрипторий с куфически ръкопис -> Край: позлатените букви засияват с кротка светлина на знанието",
   symbolic_oasis_well_starlight: "Начало: варовиков оазисен кладенец под звездното небе -> Край: кристални отражения и звездни кръгове озаряват тихата вода",
   symbolic_saffron_brazier_embers: "Начало: резбован пясъчников мангал в тихия двор -> Край: златни въглени и леки искри се издигат в топло сияние на мира",
@@ -635,7 +635,7 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
   if (/(пясъчник.*мангал|шафран.*жарав|искр.*мангал)/i.test(low)) return "symbolic_saffron_brazier_embers";
 
   switch (action) {
-    case "share_mint_tea_brother":
+    case "share_spearmint_tea_brother":
       return "symbolic_oasis_well_starlight";
     case "gild_kufic_folio_desk":
       return "symbolic_saffron_brazier_embers";
@@ -13524,7 +13524,7 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       break;
     }
 
-    case "share_mint_tea_brother": {
+    case "share_spearmint_tea_brother": {
       const approach = clamp01(p / 0.42);
       const handoff = smoothstep(clamp01((p - 0.40) / 0.34));
       const barakah = smoothstep(clamp01((p - 0.62) / 0.32));

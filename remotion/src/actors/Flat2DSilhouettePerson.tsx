@@ -1109,7 +1109,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     realAction === "share_cardamom_qahwa_brother" ||
     realAction === "share_pomegranate_goblet_brother" ||
     realAction === "share_barley_broth_brother" ||
-    realAction === "share_mint_tea_brother"
+    realAction === "share_spearmint_tea_brother"
   ) {
     showSecond = true;
     const approach = clamp01(p / 0.45);
@@ -1721,7 +1721,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_cardamom_qahwa_brother" ||
           realAction === "share_pomegranate_goblet_brother" ||
           realAction === "share_barley_broth_brother" ||
-          realAction === "share_mint_tea_brother") && skSecond && (() => {
+          realAction === "share_spearmint_tea_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
           const arcLift = arcBell * arcBell;
@@ -1736,7 +1736,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_hospitality_fig_platter_brother" ||
             realAction === "share_cardamom_qahwa_brother" ||
             realAction === "share_barley_broth_brother" ||
-            realAction === "share_mint_tea_brother";
+            realAction === "share_spearmint_tea_brother";
           const isCopperLentil =
             realAction === "share_hospitality_lentil_brother" ||
             realAction === "share_barley_broth_brother";
@@ -1745,7 +1745,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_hospitality_honey_milk_brother" ||
             realAction === "share_hospitality_tea_brother" ||
             realAction === "share_cardamom_qahwa_brother" ||
-            realAction === "share_mint_tea_brother";
+            realAction === "share_spearmint_tea_brother";
           const isHoneyGoblet =
             realAction === "share_honey_milk_goblet_brother" ||
             realAction === "share_pomegranate_goblet_brother";

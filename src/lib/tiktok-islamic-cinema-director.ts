@@ -2051,7 +2051,7 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       : /(ечемич.*чорб|топла.*чорб|имарет.*купа)/iu.test(cl.text)
                         ? "share_warm_barley_broth_hospitality"
                       : /(ментов.*чай|чайник.*мента|поднос.*мента)/iu.test(cl.text)
-                        ? "share_mint_tea_hospitality"
+                        ? "share_spearmint_tea_hospitality"
 
                         : /(кардамон.*кафе|месингов.*дала|налива.*кахуа)/iu.test(cl.text)
                         ? "share_cardamom_qahwa_hospitality"

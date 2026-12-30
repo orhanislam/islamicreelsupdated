@@ -394,7 +394,7 @@ const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
   "hang_crescent_well_bucket",
   "brush_kufic_gold_leaf",
   "unfurl_fajr_courtyard_awning",
-  "pour_mint_hospitality_teapot",
+  "pour_spearmint_brass_teapot",
   "kindle_crescent_sandstone_brazier",
   "offer_steaming_saffron_rice_platter",
 ];

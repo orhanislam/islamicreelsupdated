@@ -202,7 +202,7 @@ export type ActorChoreographyId =
   | "open_inlaid_qibla_compass_box"
   | "stack_charity_date_baskets_dawn"
   | "trim_amber_mihrab_qandil_wick"
-  | "share_mint_tea_hospitality"
+  | "share_spearmint_tea_hospitality"
   | "gild_kufic_manuscript_desk"
   | "hoist_fajr_shade_canopy"
   | "kindle_sanctuary_hearth_brazier";
@@ -3999,7 +3999,7 @@ export function computeChoreographySkeletons(
     ];
   }
 
-  if (choreography === "share_mint_tea_hospitality") {
+  if (choreography === "share_spearmint_tea_hospitality") {
     const effScale = scale * 1.09;
     const hostLoco = sampleLocomotion(
       [
@@ -12342,7 +12342,7 @@ export function renderSabrSafiChoreography(params: {
     return;
   }
 
-  if (choreography === "share_mint_tea_hospitality" && instances.length >= 2) {
+  if (choreography === "share_spearmint_tea_hospitality" && instances.length >= 2) {
     const host = instances[0];
     const guest = instances[1];
     const handoff01 = smoothstep(clamp01((p - 0.40) / 0.26));
