@@ -234,6 +234,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "calibrate_granada_celestial_globe",
   "hoist_alhambra_cobalt_qandil_winch",
   "bind_andalusi_codex_scriptorium",
+  "share_samarkand_apricot_sofra_hospitality",
+  "sight_samarkand_meridian_sextant",
+  "hoist_sultan_hassan_qandil_winch",
+  "gild_cairo_mamluk_codex_desk",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

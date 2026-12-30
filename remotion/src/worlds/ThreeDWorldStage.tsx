@@ -547,6 +547,30 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 52: Symmetrical low-poly Cairo Sultan Hassan amber-gold enamelled sanctuary qandils with C∞ pendulum sway */}
+        {[-2.42, 2.42].map((sx52, si52) => {
+          const sSway = Math.sin(tSec * 0.98 + si52 * 2.1) * 0.044;
+          const sGlow = 0.86 + 0.14 * Math.sin(tSec * 2.25 + si52 * 1.5);
+          return (
+            <group key={`pass52-sultan-hassan-qandil-${si52}`} position={[sx52, 2.18, -5.65]} rotation={[0, 0, sSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.065, 0.105, 0.13, 6]} />
+                <meshStandardMaterial color="#D97706" metalness={0.86} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <cylinderGeometry args={[0.105, 0.072, 0.19, 6]} />
+                <meshStandardMaterial
+                  color="#FDE68A"
+                  emissive="#F59E0B"
+                  emissiveIntensity={0.98 * sGlow}
+                  metalness={0.22}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>

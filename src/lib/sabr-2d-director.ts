@@ -789,9 +789,9 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
 function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSlice[] {
   const slices = input.map((s) => ({ ...s }));
 
-  // 1. Split overly long beats (> 1.40s) if under max 120 beats for denser, tighter visual cadence (Pass 50)
+  // 1. Split overly long beats (> 1.36s) if under max 128 beats for denser, tighter visual cadence (Pass 52)
   let guard = 0;
-  while (slices.length < 124 && guard++ < 124) {
+  while (slices.length < 128 && guard++ < 128) {
     let longestIdx = -1;
     let longestDur = 0;
     for (let i = 0; i < slices.length; i++) {
@@ -801,7 +801,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         longestIdx = i;
       }
     }
-    if (longestIdx === -1 || (longestDur <= 1.40 && slices.length >= 4)) break;
+    if (longestIdx === -1 || (longestDur <= 1.36 && slices.length >= 4)) break;
     if (longestDur < 0.85) break;
 
     const target = slices[longestIdx];
@@ -856,7 +856,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 124;
+    const needTrim = slices.length > 128;
     const isTooShort = shortestDur < 0.88;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
@@ -1761,6 +1761,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "bind_granada_andalusi_codex", prop: "walnut_andalusi_bindery_desk" },
     { action: "hoist_alhambra_cobalt_qandil", prop: "arched_marble_alhambra_qandil_hoist" },
     { action: "offer_warm_fig_pistachio_maqrud_sofra", prop: "inlaid_cedar_maqrud_hospitality_sofra" },
+    { action: "sight_samarkand_sextant_meridian", prop: "marble_samarkand_sextant_arc_stand" },
+    { action: "pour_cairo_hibiscus_brass_ewer", prop: "hammered_brass_cairo_hibiscus_stand" },
+    { action: "inlay_bukhara_turquoise_star_tile", prop: "cedar_bukhara_star_tile_workbench" },
+    { action: "bind_cairo_mamluk_gilded_mushaf", prop: "walnut_mamluk_gilded_bindery_desk" },
+    { action: "hoist_sultan_hassan_amber_qandil", prop: "arched_limestone_sultan_hassan_hoist" },
+    { action: "offer_samarkand_apricot_pistachio_sofra", prop: "carved_cedar_samarkand_apricot_sofra" },
     { action: "offer_warm_almond_halwa_platter", prop: "low_cedar_hospitality_halwa_sofra" },
     { action: "calibrate_brass_meridian_orrery", prop: "pedestal_brass_meridian_orrery" },
     { action: "pour_rosewater_crystal_flagon", prop: "marble_rosewater_flagon_stand" },
@@ -3517,6 +3523,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "hoist_alhambra_cobalt_qandil", prop: "arched_marble_alhambra_qandil_hoist" };
   } else if (/(смокинов.*макруд|кедров.*софр.*макруд|fig.*pistachio.*maqrud)/iu.test(low)) {
     semanticCandidate = { action: "offer_warm_fig_pistachio_maqrud_sofra", prop: "inlaid_cedar_maqrud_hospitality_sofra" };
+  } else if (/(самарканд.*секстант|меридиан.*секстант|улуг.*бег.*секстант|samarkand.*sextant)/iu.test(low)) {
+    semanticCandidate = { action: "sight_samarkand_sextant_meridian", prop: "marble_samarkand_sextant_arc_stand" };
+  } else if (/(каирск.*хибискус|каркаде.*ибрик|cairo.*hibiscus.*ewer)/iu.test(low)) {
+    semanticCandidate = { action: "pour_cairo_hibiscus_brass_ewer", prop: "hammered_brass_cairo_hibiscus_stand" };
+  } else if (/(бухарск.*плочк|тюркоаз.*звезд.*плочк|bukhara.*turquoise.*tile)/iu.test(low)) {
+    semanticCandidate = { action: "inlay_bukhara_turquoise_star_tile", prop: "cedar_bukhara_star_tile_workbench" };
+  } else if (/(мамлюк.*мусхаф|каирск.*подвърз|mamluk.*gilded.*mushaf)/iu.test(low)) {
+    semanticCandidate = { action: "bind_cairo_mamluk_gilded_mushaf", prop: "walnut_mamluk_gilded_bindery_desk" };
+  } else if (/(султан.*хасан.*кандил|мамлюк.*кандил|sultan.*hassan.*qandil)/iu.test(low)) {
+    semanticCandidate = { action: "hoist_sultan_hassan_amber_qandil", prop: "arched_limestone_sultan_hassan_hoist" };
+  } else if (/(кайсиев.*софр|самарканд.*софр|сушен.*кайс.*шамфъстък|samarkand.*apricot.*sofra)/iu.test(low)) {
+    semanticCandidate = { action: "offer_samarkand_apricot_pistachio_sofra", prop: "carved_cedar_samarkand_apricot_sofra" };
   } else if (/(звън.*сабил|камбанк.*сабил|сабил.*вод.*звън|sabil.*bell|water.*bell)/iu.test(low)) {
     semanticCandidate = { action: "ring_brass_sabil_water_bell", prop: "carved_limestone_sabil_fountain_bell" };
   } else if (/(кошниц.*фурм|ифтар.*кошниц|кедр.*кошниц|date.*baskets|iftar.*basket)/iu.test(low)) {
@@ -4828,6 +4846,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "bind_granada_andalusi_codex",
   "hoist_alhambra_cobalt_qandil",
   "offer_warm_fig_pistachio_maqrud_sofra",
+  "sight_samarkand_sextant_meridian",
+  "pour_cairo_hibiscus_brass_ewer",
+  "inlay_bukhara_turquoise_star_tile",
+  "bind_cairo_mamluk_gilded_mushaf",
+  "hoist_sultan_hassan_amber_qandil",
+  "offer_samarkand_apricot_pistachio_sofra",
 
   "ignite_brass_mihrab_lamp",
   "unroll_courtyard_saf_carpet",
@@ -5546,6 +5570,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "alhambra_cobalt_star_iris",
     "granada_cobalt_arch_veil",
     "andalusi_gilded_folio_unfurl",
+    "samarkand_turquoise_sextant_iris",
+    "cairo_mamluk_amber_arch_veil",
+    "bukhara_gilded_shamsa_unfurl",
 
     "dissolve",
     "whip_slide",

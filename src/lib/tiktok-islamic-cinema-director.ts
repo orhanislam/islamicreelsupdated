@@ -1943,7 +1943,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(гранад.*небесен.*глобус|небесен.*глобус|меридиан.*глобус)/iu.test(cl.text)
+                    ? /(самарканд.*секстант|меридиан.*секстант|улуг.*бег.*секстант)/iu.test(cl.text)
+                      ? "sight_samarkand_meridian_sextant"
+                      : /(султан.*хасан.*кандил|мамлюк.*кандил|каирск.*кандил)/iu.test(cl.text)
+                        ? "hoist_sultan_hassan_qandil_winch"
+                        : /(мамлюк.*кодекс|каирск.*мусхаф|мамлюк.*подвърз)/iu.test(cl.text)
+                          ? "gild_cairo_mamluk_codex_desk"
+                          : /(гранад.*небесен.*глобус|небесен.*глобус|меридиан.*глобус)/iu.test(cl.text)
                       ? "calibrate_granada_celestial_globe"
                       : /(кобалт.*кандил|алхамбр.*кобалт.*кандил)/iu.test(cl.text)
                         ? "hoist_alhambra_cobalt_qandil_winch"
@@ -2154,8 +2160,10 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(смокинов.*макруд|кедров.*софр.*макруд|шамфъстък.*макруд)/iu.test(cl.text)
-                        ? "share_maqrud_sofra_hospitality"
+                      ? /(кайсиев.*софр|самарканд.*софр|сушен.*кайс.*шамфъстък)/iu.test(cl.text)
+                        ? "share_samarkand_apricot_sofra_hospitality"
+                        : /(смокинов.*макруд|кедров.*софр.*макруд|шамфъстък.*макруд)/iu.test(cl.text)
+                          ? "share_maqrud_sofra_hospitality"
                         : /(сфуф|бадем.*мед.*сфуф|марокан.*чай|фес.*чай)/iu.test(cl.text)
                         ? "share_fez_almond_sfouf_mint_hospitality"
                         : /(орехов.*макруд|фурмов.*макруд|меден.*макруд|дюлев.*чай|шафран.*дюл)/iu.test(cl.text)
