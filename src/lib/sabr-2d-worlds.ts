@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "damascus_emerald_sundial_iris" ||
+    transition === "cordoba_voussoir_arch_veil" ||
+    transition === "umayyad_gilded_mosaic_unfurl"
+  ) {
+    base = 1.200; // 72 intermediate frames @ 60fps for Pass 53 Damascus emerald sundial iris, Cordoba voussoir arch veil & Umayyad gilded mosaic unfurl
+  } else if (
     transition === "samarkand_turquoise_sextant_iris" ||
     transition === "cairo_mamluk_amber_arch_veil" ||
     transition === "bukhara_gilded_shamsa_unfurl"

@@ -238,6 +238,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "sight_samarkand_meridian_sextant",
   "hoist_sultan_hassan_qandil_winch",
   "gild_cairo_mamluk_codex_desk",
+  "share_damascus_pistachio_sofra_hospitality",
+  "align_damascus_equatorial_sundial",
+  "hoist_cordoba_mezquita_bronze_winch",
+  "illuminate_damascus_emerald_lectern",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

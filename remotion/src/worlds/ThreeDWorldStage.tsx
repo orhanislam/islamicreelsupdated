@@ -571,6 +571,30 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 53: Symmetrical low-poly Cordoba Mezquita pierced bronze star chandeliers with C∞ pendulum sway */}
+        {[-2.68, 2.68].map((cx53, ci53) => {
+          const cSway = Math.sin(tSec * 0.94 + ci53 * 2.2) * 0.042;
+          const cGlow = 0.86 + 0.14 * Math.sin(tSec * 2.15 + ci53 * 1.4);
+          return (
+            <group key={`pass53-cordoba-chandelier-${ci53}`} position={[cx53, 2.26, -5.95]} rotation={[0, 0, cSway]}>
+              <mesh position={[0, 0.14, 0]}>
+                <cylinderGeometry args={[0.048, 0.125, 0.10, 6]} />
+                <meshStandardMaterial color="#B45309" metalness={0.88} roughness={0.20} />
+              </mesh>
+              <mesh>
+                <torusGeometry args={[0.135, 0.024, 6, 8]} />
+                <meshStandardMaterial
+                  color="#FEF08A"
+                  emissive="#F59E0B"
+                  emissiveIntensity={0.96 * cGlow}
+                  metalness={0.34}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>

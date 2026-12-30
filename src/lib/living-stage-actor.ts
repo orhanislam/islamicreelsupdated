@@ -4976,6 +4976,71 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "damascus_equatorial_sundial_beams") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 255;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 4; i++) {
+        const r = 72 + i * 38 + Math.sin(tSec * 1.4 + i) * 8;
+        ctx.strokeStyle = i % 2 === 0
+          ? `rgba(16, 185, 129, ${(env * 0.36).toFixed(3)})`
+          : `rgba(253, 224, 132, ${(env * 0.38).toFixed(3)})`;
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, Math.PI * 0.62, Math.PI * 1.38);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "cordoba_mezquita_chandelier_rays") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 265;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2 + tSec * 0.26;
+        const len = 104 + 28 * Math.sin(tSec * 1.8 + i);
+        ctx.strokeStyle = i % 2 === 0
+          ? `rgba(245, 158, 11, ${(env * 0.42).toFixed(3)})`
+          : `rgba(239, 68, 68, ${(env * 0.32).toFixed(3)})`;
+        ctx.lineWidth = 4.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(ang) * len, cy + Math.sin(ang) * len);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "damascus_cardamom_steam_ribbons") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 166;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 10; i++) {
+        const u = (((tSec * 0.42 + i * 0.1) % 1) + 1) % 1;
+        const mSin = Math.sin(u * Math.PI);
+        const mx = cx + Math.sin(tSec * 1.3 + i * 1.55) * (32 + i * 7.5);
+        const my = cy - u * 128;
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(253, 224, 132, ${(env * mSin * mSin * 0.56).toFixed(3)})`
+          : `rgba(52, 211, 153, ${(env * mSin * mSin * 0.54).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.8 + (i % 3) * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 }
 

@@ -172,7 +172,10 @@ export type ActorBeatKind =
   | "offer_maqrud_sofra_act"
   | "sight_samarkand_sextant_act"
   | "hoist_sultan_hassan_qandil_act"
-  | "offer_samarkand_sofra_act";
+  | "offer_samarkand_sofra_act"
+  | "align_damascus_sundial_act"
+  | "hoist_cordoba_chandelier_act"
+  | "offer_damascus_sofra_act";
 
 
 
@@ -332,7 +335,10 @@ export type StageEventKind =
   | "maqrud_hospitality_amber_motes"
   | "samarkand_sextant_meridian_rays"
   | "sultan_hassan_qandil_amber_shafts"
-  | "samarkand_apricot_tea_steam_motes";
+  | "samarkand_apricot_tea_steam_motes"
+  | "damascus_equatorial_sundial_beams"
+  | "cordoba_mezquita_chandelier_rays"
+  | "damascus_cardamom_steam_ribbons";
 
 
 
@@ -1373,6 +1379,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(дамаск.*слънчев.*часовник|омаяд.*слънчев|екваториал.*часовник)/iu,
+    actorKind: "align_damascus_sundial_act",
+    stageKind: "damascus_equatorial_sundial_beams",
+    priority: 10,
+  },
+  {
+    re: /^(мескит.*полилей|кордоб.*бронз.*полилей|бронз.*полилей)/iu,
+    actorKind: "hoist_cordoba_chandelier_act",
+    stageKind: "cordoba_mezquita_chandelier_rays",
+    priority: 10,
+  },
+  {
+    re: /^(дамаск.*баклав|шамфъстък.*баклав|дамаск.*софр)/iu,
+    actorKind: "offer_damascus_sofra_act",
+    stageKind: "damascus_cardamom_steam_ribbons",
+    priority: 10,
+  },
+  {
     re: /^(небе|облац|звезд|вселен|горе|възвиш)/iu,
     actorKind: "gaze_sky",
     stageKind: "celestial_crescent_halo",
@@ -1548,6 +1572,7 @@ function computeTargetsForBeat(
     case "offer_almond_briouat_act":
     case "offer_maqrud_sofra_act":
     case "offer_samarkand_sofra_act":
+    case "offer_damascus_sofra_act":
     case "pour_healing_honey":
     case "serve_sunnah_dates":
     case "pour_rosewater_mercy_act":
@@ -1607,6 +1632,7 @@ function computeTargetsForBeat(
     case "align_granada_quadrant_act":
     case "tune_granada_globe_act":
     case "sight_samarkand_sextant_act":
+    case "align_damascus_sundial_act":
     case "align_qibla_dial":
     case "place_mushaf_rahle":
     case "kindle_oud_mabkhara_act":
@@ -1665,6 +1691,7 @@ function computeTargetsForBeat(
     case "hoist_qarawiyyin_fanous_act":
     case "hoist_alhambra_cobalt_qandil_act":
     case "hoist_sultan_hassan_qandil_act":
+    case "hoist_cordoba_chandelier_act":
     case "pass_lantern_brother":
     case "kindle_mabkhara_act":
     case "kindle_fanous_act":
@@ -1698,11 +1725,25 @@ function computeTargetsForBeat(
     case "drive_tawakkul_peg":
     case "clear_road_obstacle":
     case "set_keystone_pillar":
+    case "bow_ruku":
+    case "prostrate_sujood":
       return {
         gazeTarget: { x: actorX + facing * 104, y: approxGroundY - 68 },
         ikHandTarget: {
           x: actorX + facing * 88,
           y: approxGroundY - 76,
+          hand: "both",
+        },
+      };
+    case "walk_toward":
+    case "stop_ponder":
+    case "shatter_chains":
+    case "carry_heavy_burden":
+      return {
+        gazeTarget: { x: actorX + facing * 118, y: shoulderY - 4 },
+        ikHandTarget: {
+          x: actorX + facing * 74,
+          y: shoulderY + 18,
           hand: "both",
         },
       };

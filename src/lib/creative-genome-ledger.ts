@@ -150,7 +150,9 @@ export type DawahLightingMoodId =
   | "alhambra_cobalt_amber_courtyard"
   | "isfahan_turquoise_gold_vault"
   | "samarkand_lapis_gold_observatory"
-  | "cairo_mamluk_amber_sanctuary";
+  | "cairo_mamluk_amber_sanctuary"
+  | "damascus_umayyad_emerald_dawn"
+  | "cordoba_mezquita_crimson_gold_dusk";
 
 
 
@@ -327,6 +329,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "isfahan_turquoise_gold_vault",
   "samarkand_lapis_gold_observatory",
   "cairo_mamluk_amber_sanctuary",
+  "damascus_umayyad_emerald_dawn",
+  "cordoba_mezquita_crimson_gold_dusk",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -2572,6 +2576,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.20,
     warmthShift: 0.22,
   },
+  damascus_umayyad_emerald_dawn: {
+    id: "damascus_umayyad_emerald_dawn",
+    labelBg: "Дамаска Омаядска Изумрудена Зора",
+    skyTopTint: "#06211B",
+    skyBottomTint: "#047857",
+    accentGlow: "#FEF08A",
+    shadowTint: "#03120E",
+    fogColor: "rgba(16, 185, 129, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: -0.22,
+    warmthShift: 0.15,
+  },
+  cordoba_mezquita_crimson_gold_dusk: {
+    id: "cordoba_mezquita_crimson_gold_dusk",
+    labelBg: "Кордобски Мескита Рубинено-Златен Здрач",
+    skyTopTint: "#1E0B0B",
+    skyBottomTint: "#991B1B",
+    accentGlow: "#FDE68A",
+    shadowTint: "#100505",
+    fogColor: "rgba(245, 158, 11, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: 0.22,
+    warmthShift: 0.24,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -2852,7 +2882,10 @@ export type CinemaTransitionId =
   | "andalusi_gilded_folio_unfurl"
   | "samarkand_turquoise_sextant_iris"
   | "cairo_mamluk_amber_arch_veil"
-  | "bukhara_gilded_shamsa_unfurl";
+  | "bukhara_gilded_shamsa_unfurl"
+  | "damascus_emerald_sundial_iris"
+  | "cordoba_voussoir_arch_veil"
+  | "umayyad_gilded_mosaic_unfurl";
 
 
 
@@ -3066,6 +3099,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "samarkand_turquoise_sextant_iris",
   "cairo_mamluk_amber_arch_veil",
   "bukhara_gilded_shamsa_unfurl",
+  "damascus_emerald_sundial_iris",
+  "cordoba_voussoir_arch_veil",
+  "umayyad_gilded_mosaic_unfurl",
 ] as const;
 
 export interface ShotVisualDNA {

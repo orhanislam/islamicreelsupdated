@@ -1943,7 +1943,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(самарканд.*секстант|меридиан.*секстант|улуг.*бег.*секстант)/iu.test(cl.text)
+                    ? /(дамаск.*слънчев.*часовник|омаяд.*слънчев|екваториал.*часовник)/iu.test(cl.text)
+                      ? "align_damascus_equatorial_sundial"
+                      : /(мескит.*полилей|кордоб.*бронз.*полилей|бронз.*полилей)/iu.test(cl.text)
+                        ? "hoist_cordoba_mezquita_bronze_winch"
+                        : /(дамаск.*изумруд.*мусхаф|изумруд.*розета.*мусхаф|дамаск.*аналой)/iu.test(cl.text)
+                          ? "illuminate_damascus_emerald_lectern"
+                          : /(самарканд.*секстант|меридиан.*секстант|улуг.*бег.*секстант)/iu.test(cl.text)
                       ? "sight_samarkand_meridian_sextant"
                       : /(султан.*хасан.*кандил|мамлюк.*кандил|каирск.*кандил)/iu.test(cl.text)
                         ? "hoist_sultan_hassan_qandil_winch"
@@ -2160,7 +2166,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(кайсиев.*софр|самарканд.*софр|сушен.*кайс.*шамфъстък)/iu.test(cl.text)
+                      ? /(дамаск.*баклав|шамфъстък.*баклав|дамаск.*софр)/iu.test(cl.text)
+                        ? "share_damascus_pistachio_sofra_hospitality"
+                        : /(кайсиев.*софр|самарканд.*софр|сушен.*кайс.*шамфъстък)/iu.test(cl.text)
                         ? "share_samarkand_apricot_sofra_hospitality"
                         : /(смокинов.*макруд|кедров.*софр.*макруд|шамфъстък.*макруд)/iu.test(cl.text)
                           ? "share_maqrud_sofra_hospitality"
