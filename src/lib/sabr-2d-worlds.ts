@@ -199,8 +199,11 @@ export function resolveTransitionDurationSec(
     transition === "cordoba_voussoir_arch_veil" ||
     transition === "umayyad_gilded_mosaic_unfurl"
   ) {
-    base = 1.200; // 72 intermediate frames @ 60fps for Pass 56 Damascus emerald sundial iris, Cordoba voussoir arch veil & Umayyad gilded mosaic unfurl
-  } else if (
+    base = 1.200; // 72 intermediate frames @ 60fps for Pass 57 Damascus emerald sundial iris, Cordoba voussoir arch veil & Umayyad gilded mosaic unfurl
+  } else   if (
+    transition === "cordoba_ivory_octagram_iris" ||
+    transition === "nishapur_turquoise_torquetum_veil" ||
+    transition === "herat_lapis_shamsa_cascade" ||
     transition === "qayrawan_octagram_brass_iris" ||
     transition === "bukhara_turquoise_vault_veil" ||
     transition === "samarkand_lapis_folio_unfurl" ||

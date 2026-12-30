@@ -179,6 +179,8 @@ export type ActorBeatKind =
   | "carve_konya_star_act"
   | "pour_baghdad_saffron_act"
   | "align_baghdad_armillary_act"
+  | "calibrate_nishapur_torquetum_act"
+  | "hoist_iznik_qandil_act"
   | "align_damascus_sundial_act"
   | "hoist_cordoba_chandelier_act"
   | "offer_damascus_sofra_act";
@@ -349,11 +351,12 @@ export type StageEventKind =
   | "konya_turquoise_star_caustic_motes"
   | "baghdad_saffron_steam_veil"
   | "medina_qandil_golden_shafts"
+  | "nishapur_torquetum_meridian_arcs"
+  | "iznik_qandil_turquoise_caustics"
+  | "damascus_maamoul_saffron_motes"
   | "damascus_equatorial_sundial_beams"
   | "cordoba_mezquita_chandelier_rays"
   | "damascus_cardamom_steam_ribbons";
-
-
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -1464,6 +1467,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(нишапур.*торкветум|небесен.*торкветум)/iu,
+    actorKind: "calibrate_nishapur_torquetum_act",
+    stageKind: "nishapur_torquetum_meridian_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(изник.*кандил|кобалт.*изник|истанбул.*кандил)/iu,
+    actorKind: "hoist_iznik_qandil_act",
+    stageKind: "iznik_qandil_turquoise_caustics",
+    priority: 10,
+  },
+  {
+    re: /^(смокин.*маамул|дамаск.*смокин|седеф.*софра)/iu,
+    actorKind: "offer_damascus_maamoul_act",
+    stageKind: "damascus_maamoul_saffron_motes",
+    priority: 10,
+  },
+  {
     re: /^(небе|облац|звезд|вселен|горе|възвиш)/iu,
     actorKind: "gaze_sky",
     stageKind: "celestial_crescent_halo",
@@ -1713,6 +1734,8 @@ function computeTargetsForBeat(
     case "carry_heavy_burden":
     case "carve_qayrawan_minbar_act":
     case "calibrate_samarkand_sextant_act":
+    case "calibrate_nishapur_torquetum_act":
+    case "hoist_iznik_qandil_act":
     case "carve_konya_star_act":
     case "align_baghdad_armillary_act":
     case "weave_amber_tasbih_act":

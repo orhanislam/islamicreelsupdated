@@ -123,6 +123,8 @@ export type NoorTransitionKind =
   | "bukhara_turquoise_arch_curtain"
   | "medina_qandil_golden_bloom"
   | "konya_seljuk_vault_curtain"
+  | "iznik_cobalt_qandil_bloom"
+  | "damascus_pearl_muqarnas_curtain"
   | "cordoba_mezquita_bronze_bloom"
   | "damascus_emerald_mihrab_curtain";
 
@@ -140,8 +142,10 @@ export function resolveNoorTransitionDurationSec(
     kind === "cordoba_mezquita_bronze_bloom" ||
     kind === "damascus_emerald_mihrab_curtain"
   ) {
-    base = 1.300; // 78 intermediate frames @ 60fps for Pass 56 Cordoba Mezquita bronze bloom & Damascus emerald mihrab curtain
+    base = 1.300; // 78 intermediate frames @ 60fps for Pass 57 Cordoba Mezquita bronze bloom & Damascus emerald mihrab curtain
   } else   if (
+    kind === "iznik_cobalt_qandil_bloom" ||
+    kind === "damascus_pearl_muqarnas_curtain" ||
     kind === "qayrawan_amber_qandil_bloom" ||
     kind === "bukhara_turquoise_arch_curtain" ||
     kind === "medina_qandil_golden_bloom" ||
@@ -399,6 +403,8 @@ export function pickTransitionKind(
     activeBeat.sceneId === "sabr_moonlight_prayer_dua"
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
+      "iznik_cobalt_qandil_bloom",
+      "damascus_pearl_muqarnas_curtain",
       "medina_qandil_golden_bloom",
       "konya_seljuk_vault_curtain",
       "sultan_hassan_amber_qandil_bloom",
@@ -5898,6 +5904,98 @@ export function renderShotTransition(params: {
       ctx.strokeStyle = hexAlpha("#FDE68A", pulse * 0.64);
       ctx.lineWidth = 5.5;
       traceKonyaVault(halfW * 0.88, halfH * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "iznik_cobalt_qandil_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const maxR = Math.hypot(W, H) * 0.65;
+    const rad = maxR * ease;
+    const rot = ease * 0.50;
+    const pulse = Math.sin(u * Math.PI);
+    const traceIznikStar = (r: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? r : r * 0.72;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceIznikStar(rad, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#2DD4BF", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceIznikStar(rad, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FEF08A", pulse * 0.66);
+      ctx.lineWidth = 5.5;
+      traceIznikStar(rad * 0.87, -rot * 0.42);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "damascus_pearl_muqarnas_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.65 * ease;
+    const halfH = H * 0.65 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceDamascusArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.05);
+      ctx.bezierCurveTo(cx + hw * 0.94, cy - hh * 0.56, cx + hw * 1.03, cy + hh * 0.34, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.03, cy + hh * 0.34, cx - hw * 0.94, cy - hh * 0.56, cx, cy - hh * 1.05);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceDamascusArch(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#E2E8F0", pulse * 0.46);
+      ctx.lineWidth = 18;
+      traceDamascusArch(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FDE68A", pulse * 0.64);
+      ctx.lineWidth = 5.5;
+      traceDamascusArch(halfW * 0.88, halfH * 0.88);
       ctx.stroke();
       ctx.restore();
     }

@@ -1949,6 +1949,12 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "hoist_cordoba_mezquita_bronze_winch"
                         : /(дамаск.*изумруд.*мусхаф|изумруд.*розета.*мусхаф|дамаск.*аналой)/iu.test(cl.text)
                           ? "illuminate_damascus_emerald_lectern"
+                          : /(нишапур.*торкветум|небесен.*торкветум)/iu.test(cl.text)
+                      ? "calibrate_nishapur_torquetum_observatory"
+                      : /(изник.*кандил|кобалт.*изник|истанбул.*кандил)/iu.test(cl.text)
+                        ? "hoist_istanbul_iznik_qandil_sanctuary"
+                        : /(херат.*шамса|абанос.*писар|лазур.*шамса)/iu.test(cl.text)
+                          ? "illuminate_herat_shamsa_scriptorium"
                           : /(армилярн.*сфер|байт.*хикма|багдад.*армиляр)/iu.test(cl.text)
                       ? "align_baghdad_armillary_observatory"
                       : /(медин.*кандил|полумесец.*кандил|пясъчник.*кандил)/iu.test(cl.text)
@@ -2187,6 +2193,8 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(дамаск.*баклав|дамаск.*софр)/iu.test(cl.text)
                         ? "share_damascus_pistachio_sofra_hospitality"
+                        : /(дамаск.*смокин.*маамул|смокин.*маамул|шафран.*шербет|истанбул.*шербет)/iu.test(cl.text)
+                        ? "share_damascus_maamoul_sherbet_hospitality"
                         : /(аджуа.*фурм|медин.*софр|сусам.*сладк|шафранов.*шербет|багдад.*ибрик)/iu.test(cl.text)
                         ? "share_medina_ajwa_saffron_hospitality"
                         : /(дамаск.*маамул|шамфъстък.*маамул|седеф.*софр.*маамул)/iu.test(cl.text)

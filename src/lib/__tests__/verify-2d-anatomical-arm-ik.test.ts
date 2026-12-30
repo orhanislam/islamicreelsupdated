@@ -537,6 +537,12 @@ const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
   "illuminate_iznik_cobalt_quran_folio",
   "hoist_medina_brass_crescent_qandil",
   "offer_warm_medina_ajwa_sesame_sofra",
+  "carve_cordoba_ivory_pyxis_lid",
+  "pour_istanbul_saffron_sherbet_ibrik",
+  "calibrate_nishapur_brass_torquetum",
+  "illuminate_herat_lapis_shamsa_folio",
+  "hoist_istanbul_iznik_glass_qandil",
+  "offer_damascus_fig_walnut_maamoul_sofra",
 ];
 
 // 1. All 144 Sabr 2D actions: zero inverted elbows/knees & exact facing=-1 mirror symmetry

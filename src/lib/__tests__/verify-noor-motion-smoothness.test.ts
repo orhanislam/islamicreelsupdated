@@ -256,6 +256,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "carve_konya_turquoise_star_workshop",
   "align_baghdad_armillary_observatory",
   "hoist_medina_crescent_qandil_sanctuary",
+  "share_damascus_maamoul_sherbet_hospitality",
+  "calibrate_nishapur_torquetum_observatory",
+  "hoist_istanbul_iznik_qandil_sanctuary",
+  "illuminate_herat_shamsa_scriptorium",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

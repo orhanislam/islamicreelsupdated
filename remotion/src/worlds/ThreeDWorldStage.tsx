@@ -643,6 +643,30 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 54: Symmetrical low-poly Iznik turquoise-cobalt & gold sanctuary qandil pendants with C∞ gentle pendulum sway */}
+        {[-2.14, 2.14].map((ix54, ii54) => {
+          const iSway = Math.sin(tSec * 0.96 + ii54 * 1.9 + 0.4) * 0.042;
+          const iGlow = 0.86 + 0.14 * Math.sin(tSec * 2.18 + ii54 * 1.7);
+          return (
+            <group key={`pass54-iznik-qandil-${ii54}`} position={[ix54, 2.06, -5.85]} rotation={[0, 0, iSway]}>
+              <mesh position={[0, 0.13, 0]}>
+                <cylinderGeometry args={[0.058, 0.092, 0.12, 6]} />
+                <meshStandardMaterial color="#1D4ED8" metalness={0.62} roughness={0.24} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.098, 0]} />
+                <meshStandardMaterial
+                  color="#5EEAD4"
+                  emissive="#2DD4BF"
+                  emissiveIntensity={0.92 * iGlow}
+                  metalness={0.28}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* Pass 53: Symmetrical low-poly Cordoba Mezquita pierced bronze star chandeliers with C∞ pendulum sway */}
         {[-2.68, 2.68].map((cx53, ci53) => {
           const cSway = Math.sin(tSec * 0.94 + ci53 * 2.2) * 0.042;
