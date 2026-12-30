@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "shamsa_octagram_gold_iris" ||
+    transition === "mishkat_amber_arch_unfurl" ||
+    transition === "astrolabe_zenith_arc_veil"
+  ) {
+    base = 0.933; // 56 intermediate frames @ 60fps for Pass 38 shamsa octagram gold iris, mishkat amber arch unfurl & astrolabe zenith arc veil
+  } else if (
     transition === "turquoise_mosaic_rosette_iris" ||
     transition === "thuluth_gilded_folio_unfurl" ||
     transition === "sundial_meridian_sweep_veil"

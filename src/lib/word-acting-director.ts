@@ -127,7 +127,10 @@ export type ActorBeatKind =
   | "align_sundial_act"
   | "pour_spearmint_tea_act"
   | "gild_kufic_folio_act"
-  | "draw_oasis_well_act";
+  | "draw_oasis_well_act"
+  | "illuminate_shamsa_act"
+  | "suspend_mishkat_act"
+  | "align_astrolabe_act";
 
 
 export type StageEventKind =
@@ -241,7 +244,10 @@ export type StageEventKind =
   | "sundial_meridian_sunbeam_arc"
   | "mint_tea_steam_arabesques"
   | "kufic_gold_leaf_motes"
-  | "oasis_well_starlight_ripples";
+  | "oasis_well_starlight_ripples"
+  | "shamsa_gold_leaf_rosette_rays"
+  | "mishkat_amber_globe_radiance"
+  | "astrolabe_zenith_star_arcs";
 
 
 export interface WordActingBeat {
@@ -1008,6 +1014,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(слънчев.*часовник|гномон|меридиан)/iu,
     actorKind: "polish_sundial_act",
     stageKind: "silver_sundial_meridian_beam",
+    priority: 10,
+  },
+  {
+    re: /^(шамса|медальон|орнамент|позлат)/iu,
+    actorKind: "illuminate_shamsa_act",
+    stageKind: "shamsa_gold_leaf_rosette_rays",
+    priority: 10,
+  },
+  {
+    re: /^(мишкат|кехлибар.*глобус|стъкл.*фенер)/iu,
+    actorKind: "suspend_mishkat_act",
+    stageKind: "mishkat_amber_globe_radiance",
+    priority: 10,
+  },
+  {
+    re: /^(астролаб|зенит|решетк.*звезд)/iu,
+    actorKind: "align_astrolabe_act",
+    stageKind: "astrolabe_zenith_star_arcs",
     priority: 10,
   },
   {

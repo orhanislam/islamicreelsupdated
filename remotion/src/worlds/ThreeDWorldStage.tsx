@@ -546,6 +546,32 @@ const SceneContents: React.FC<{
                   </group>
                 );
               })}
+              {/* Pass 38: Twin low-poly Andalusian amber-glass mishkat globes with C∞ pendulum sway & warm sanctuary breath */}
+              {[-1.78, 1.78].map((mx, mi) => {
+                const mSway = Math.sin(tSec * 1.48 + mi * 1.6) * 0.065;
+                const mGlow = 0.88 + 0.16 * Math.sin(tSec * 2.4 + mi * 1.4);
+                return (
+                  <group key={`arch-amber-mishkat-${mi}`} position={[mx, 3.65, -0.45]} rotation={[0, 0, mSway]}>
+                    <mesh position={[0, -0.26, 0]}>
+                      <cylinderGeometry args={[0.013, 0.013, 0.52, 6]} />
+                      <meshStandardMaterial color={accentColor} metalness={0.86} roughness={0.22} />
+                    </mesh>
+                    <mesh position={[0, -0.62, 0]}>
+                      <sphereGeometry args={[0.145, 10, 8]} />
+                      <meshStandardMaterial
+                        color="#FDE68A"
+                        emissive="#F59E0B"
+                        emissiveIntensity={1.16 * mGlow}
+                        roughness={0.16}
+                      />
+                    </mesh>
+                    <mesh position={[0, -0.46, 0]}>
+                      <coneGeometry args={[0.11, 0.12, 6]} />
+                      <meshStandardMaterial color={accentColor} metalness={0.84} roughness={0.22} />
+                    </mesh>
+                  </group>
+                );
+              })}
               {/* Pass 30: Twin C∞ gilded sanctuary floor-channel light inlays flanking archway path */}
               {[-1.58, 1.58].map((fx, fi) => (
                 <mesh key={`arch-floor-rail-${fi}`} rotation={[-Math.PI / 2, 0, 0]} position={[fx, 0.02, 0.65]}>

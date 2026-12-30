@@ -908,6 +908,21 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                 pointerEvents: "none",
               }}
             />
+            {/* Pass 38: C∞ Andalusian amber-gold Shamsa focal cadence bar unifying active 3D subtitle word-sync */}
+            <div
+              aria-hidden="true"
+              style={{
+                width: 68,
+                height: 1.5,
+                margin: "0 auto 4px",
+                borderRadius: 999,
+                background:
+                  "linear-gradient(90deg, rgba(245,158,11,0) 0%, rgba(253,230,138,0.68) 50%, rgba(245,158,11,0) 100%)",
+                opacity: (0.38 + 0.22 * Math.sin(tSec * 2.0 + 0.7)).toFixed(3),
+                transform: `scaleX(${(0.78 + 0.22 * Math.sin(tSec * 1.6 + 0.9)).toFixed(3)})`,
+                pointerEvents: "none",
+              }}
+            />
             {/* Pass 30: C∞ flanking golden diamond cadence accents unifying active 3D subtitle pedestal */}
             {/* Pass 31: Synchronized dual-end golden filigree micro-beads flanking the active 3D Cyrillic subtitle focus pedestal */}
             {/* Pass 34: Synchronized C∞ golden calligraphic outer flank sparks framing active 3D Cyrillic subtitle focus */}

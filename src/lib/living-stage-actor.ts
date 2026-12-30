@@ -3941,6 +3941,61 @@ function renderSingleStageEventFg(
       ctx.stroke();
       ctx.restore();
     }
+  } else if (ev.kind === "shamsa_gold_leaf_rosette_rays") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 420 + 330;
+      const cy = floorY - 190;
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + tSec * 0.25;
+        ctx.strokeStyle = `rgba(255, 236, 152, ${(0.34 * env).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 18, cy + Math.sin(a) * 18);
+        ctx.lineTo(cx + Math.cos(a) * (58 + 56 * env), cy + Math.sin(a) * (58 + 56 * env));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "mishkat_amber_globe_radiance") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 420 + 330;
+      const cy = floorY - 235;
+      ctx.globalCompositeOperation = "screen";
+      const rg = ctx.createRadialGradient(cx, cy, 12, cx, cy, 130 + 68 * env);
+      rg.addColorStop(0, `rgba(255, 240, 178, ${(0.44 * env).toFixed(3)})`);
+      rg.addColorStop(0.55, `rgba(245, 158, 11, ${(0.22 * env).toFixed(3)})`);
+      rg.addColorStop(1, "rgba(245, 158, 11, 0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 130 + 68 * env, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else if (ev.kind === "astrolabe_zenith_star_arcs") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 420 + 330;
+      const cy = floorY - 170;
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 3; i++) {
+        const rr = 38 + i * 32 + env * 22;
+        ctx.strokeStyle = `rgba(253, 224, 132, ${(0.34 * env).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rr, -Math.PI * 0.85 + Math.sin(tSec * 0.9 + i) * 0.14, -Math.PI * 0.15 + Math.sin(tSec * 0.9 + i) * 0.14);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 }
 

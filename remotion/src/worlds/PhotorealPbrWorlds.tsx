@@ -724,6 +724,27 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 />
               </mesh>
             </group>
+            {/* Pass 38: Carved walnut astronomer astrolabe plinth with rotating gilded brass reticle ring */}
+            <group position={[-1.48, 0, isStudy ? -2.25 : -3.25]}>
+              <mesh position={[0, 0.42, 0]}>
+                <cylinderGeometry args={[0.13, 0.17, 0.84, 8]} />
+                <meshStandardMaterial color="#5C3A21" roughness={0.40} metalness={0.18} />
+              </mesh>
+              <mesh position={[0, 0.98, 0]} rotation={[0, tSec * 0.45, 0]}>
+                <torusGeometry args={[0.16, 0.022, 8, 16]} />
+                <meshStandardMaterial
+                  color="#F5C76B"
+                  emissive="#D99A2E"
+                  emissiveIntensity={0.46 + 0.16 * Math.sin(tSec * 2.1)}
+                  metalness={0.88}
+                  roughness={0.18}
+                />
+              </mesh>
+              <mesh position={[0, 0.98, 0]} rotation={[0, -tSec * 0.65, Math.PI / 4]}>
+                <torusGeometry args={[0.10, 0.014, 6, 12]} />
+                <meshStandardMaterial color="#FEF08A" metalness={0.90} roughness={0.16} />
+              </mesh>
+            </group>
             {/* Pass 30: Twin sculpted brass-capped sanctuary aisle threshold plinth finials with C∞ warm bounce */}
             {[-1.56, 1.56].map((px, pi) => (
               <mesh key={`pbr-aisle-finial-${pi}`} position={[px, 0.24, isStudy ? -1.85 : -2.65]}>

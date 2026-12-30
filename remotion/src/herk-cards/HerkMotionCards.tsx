@@ -335,6 +335,28 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 }}
               />
             ))}
+            {/* Pass 38: C∞ twin Andalusian amber-gold Shamsa micro-stars anchoring glass_quote horizon */}
+            {[
+              { left: 26, top: "50%" },
+              { right: 26, top: "50%" },
+            ].map((pos, si) => (
+              <div
+                key={`quote-shamsa-star-${si}`}
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  ...pos,
+                  width: 6,
+                  height: 6,
+                  borderRadius: 1.5,
+                  background: "#FDE68A",
+                  boxShadow: `0 0 8px rgba(245, 199, 107, ${(0.55 * sheenEnv + 0.25).toFixed(3)})`,
+                  transform: `translateY(-50%) rotate(45deg) scale(${(0.74 + 0.26 * sheenEnv).toFixed(3)})`,
+                  opacity: (0.48 + 0.30 * sheenEnv).toFixed(3),
+                  pointerEvents: "none",
+                }}
+              />
+            ))}
             {/* Pass 30: C∞ luminous corner filigree crown ticks framing glass_quote safe-zone silhouette */}
             {/* Pass 34: Symmetrical C∞ four-corner golden architectural filigree ticks balancing glass_quote card */}
             {[
