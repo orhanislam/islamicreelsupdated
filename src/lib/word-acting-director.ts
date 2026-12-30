@@ -112,7 +112,10 @@ export type ActorBeatKind =
   | "calibrate_mizan_scale_act"
   | "offer_barley_broth_act"
   | "open_qibla_box_act"
-  | "sweep_sahn_rain_act";
+  | "sweep_sahn_rain_act"
+  | "pour_mint_tea_act"
+  | "gild_kufic_folio_act"
+  | "draw_oasis_well_act";
 
 
 export type StageEventKind =
@@ -211,7 +214,10 @@ export type StageEventKind =
   | "mizan_equilibrium_gold_halo"
   | "barley_broth_hearth_wisps"
   | "qibla_compass_golden_meridian"
-  | "sahn_marble_rain_shimmer";
+  | "sahn_marble_rain_shimmer"
+  | "mint_tea_steam_arabesques"
+  | "kufic_gold_leaf_motes"
+  | "oasis_well_starlight_ripples";
 
 
 export interface WordActingBeat {
@@ -858,6 +864,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(мет.*мрамор|дъжд.*двор.*мет|мрамор.*сахн|сахн)/iu,
     actorKind: "sweep_sahn_rain_act",
     stageKind: "sahn_marble_rain_shimmer",
+    priority: 10,
+  },
+  {
+    re: /^(ментов.*чай|чайник.*мента|поднос.*мента|мента)/iu,
+    actorKind: "pour_mint_tea_act",
+    stageKind: "mint_tea_steam_arabesques",
+    priority: 10,
+  },
+  {
+    re: /^(златн.*лист.*куф|куф.*позлат|скриптор.*злат|позлат)/iu,
+    actorKind: "gild_kufic_folio_act",
+    stageKind: "kufic_gold_leaf_motes",
+    priority: 10,
+  },
+  {
+    re: /^(оазис.*кладен|кладен.*ведро|полумесец.*кладен|кладенец)/iu,
+    actorKind: "draw_oasis_well_act",
+    stageKind: "oasis_well_starlight_ripples",
     priority: 10,
   },
   {

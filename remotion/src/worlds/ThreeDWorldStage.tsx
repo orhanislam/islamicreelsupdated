@@ -459,7 +459,16 @@ const SceneContents: React.FC<{
                   depthWrite={false}
                 />
               </mesh>
-
+              {/* Pass 33: Low-poly counter-rotating gilded Kufic inner medallion ring deepening 3D archway focal floor */}
+              <mesh rotation={[-Math.PI / 2, 0, -tSec * 0.034]} position={[0, 0.034, 0.65]}>
+                <ringGeometry args={[0.52, 0.57, 8]} />
+                <meshBasicMaterial
+                  color="#FEF3C7"
+                  transparent
+                  opacity={0.14 + 0.04 * Math.sin(tSec * 2.0 + 1.1)}
+                  depthWrite={false}
+                />
+              </mesh>
             </group>
 
             {/* Flanking 3D Colonnade Pillars receding into depth + Pass 11/Pass 12 glowing brass pillar sconces */}

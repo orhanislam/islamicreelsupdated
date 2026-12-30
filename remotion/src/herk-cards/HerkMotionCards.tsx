@@ -586,6 +586,23 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                       pointerEvents: "none",
                     }}
                   />
+                  {/* Pass 33: C2-eased warm golden right-edge symmetry rail pin framing active steps_ladder card */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute",
+                      right: 6,
+                      top: "26%",
+                      bottom: "26%",
+                      width: 2.5,
+                      borderRadius: 999,
+                      background: `linear-gradient(180deg, transparent 0%, ${palette.accentSecondary} 50%, transparent 100%)`,
+                      transform: `scaleY(${(0.20 + 0.80 * litSmooth).toFixed(3)})`,
+                      transformOrigin: "center center",
+                      opacity: litSmooth * 0.72,
+                      pointerEvents: "none",
+                    }}
+                  />
                   {/* Pass 11: Deterministic C∞ specular golden shimmer across active steps_ladder card (0% wrap flash) */}
                   {/* Pass 12: Deterministic C∞ golden completion shimmer sweep across lit steps_ladder row (Pass 15 deduplicated single-pass sheen) */}
                   {litSmooth > 0.04 && (() => {

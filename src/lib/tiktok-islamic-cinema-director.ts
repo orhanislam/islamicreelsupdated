@@ -1955,6 +1955,12 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "stack_charity_date_baskets_dawn"
                         : /(кехлибар.*кандил|ножиц.*фитил|михраб.*фитил)/iu.test(cl.text)
                           ? "trim_amber_mihrab_qandil_wick"
+                        : /(златн.*лист.*куф|куф.*позлат|скриптор.*злат)/iu.test(cl.text)
+                          ? "gild_kufic_manuscript_desk"
+                        : /(фаджр.*тент|сенник.*двор|ленен.*сенник)/iu.test(cl.text)
+                          ? "hoist_fajr_shade_canopy"
+                        : /(пясъчник.*мангал|жарав.*мангал|запал.*мангал)/iu.test(cl.text)
+                          ? "kindle_sanctuary_hearth_brazier"
 
                           : /(минарет.*фенер|въже.*фенер|макара.*кандил)/iu.test(cl.text)
                       ? "hoist_minaret_courtyard_lantern"
@@ -2044,6 +2050,8 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "share_pomegranate_goblet_hospitality"
                       : /(ечемич.*чорб|топла.*чорб|имарет.*купа)/iu.test(cl.text)
                         ? "share_warm_barley_broth_hospitality"
+                      : /(ментов.*чай|чайник.*мента|поднос.*мента)/iu.test(cl.text)
+                        ? "share_mint_tea_hospitality"
 
                         : /(кардамон.*кафе|месингов.*дала|налива.*кахуа)/iu.test(cl.text)
                         ? "share_cardamom_qahwa_hospitality"

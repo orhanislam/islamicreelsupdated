@@ -3574,6 +3574,68 @@ function renderSingleStageEventFg(
 
       ctx.restore();
     }
+  } else if (ev.kind === "mint_tea_steam_arabesques") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const oy = floorY - 122;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 4; i++) {
+        const u = (((tSec * 0.56 + i * 0.25) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const wx = cx + (i - 1.5) * 34 + Math.sin(tSec * 2.1 + i * 1.4) * 14;
+        const wy = oy - u * 168;
+        ctx.strokeStyle = `rgba(167, 243, 208, ${(sU * sU * env * 0.62).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(wx, wy + 18);
+        ctx.quadraticCurveTo(wx + 12, wy, wx - 6, wy - 18);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "kufic_gold_leaf_motes") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 172;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 8; i++) {
+        const u = (((tSec * 0.48 + i * 0.125) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const mx = cx + Math.sin(tSec * 1.7 + i * 1.3) * 96;
+        const my = cy + 44 - u * 156;
+        ctx.fillStyle = `rgba(254, 240, 138, ${(sU * sU * env * 0.72).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.2 + (i % 3) * 1.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "oasis_well_starlight_ripples") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const oy = floorY - 18;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let r = 0; r < 4; r++) {
+        const ru = (((tSec * 0.46 + r * 0.25) % 1) + 1) % 1;
+        const rSin = Math.sin(ru * Math.PI);
+        ctx.strokeStyle = `rgba(186, 230, 253, ${(rSin * rSin * env * 0.60).toFixed(3)})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(cx, oy, 26 + ru * 134, 5 + ru * 20, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 }
 
