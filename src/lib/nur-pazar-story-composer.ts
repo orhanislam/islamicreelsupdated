@@ -3252,6 +3252,9 @@ export function composeUniqueNurPazarEpisode(params: {
     "orrery_celestial_meridian_iris",
     "sapphire_qandil_cobalt_veil",
     "mashrabiya_cedar_lattice_parting",
+    "jade_mishkat_arch_iris",
+    "amber_tasbih_meridian_veil",
+    "lapis_muhaqqaq_folio_unfurl",
     "dissolve",
   ];
 

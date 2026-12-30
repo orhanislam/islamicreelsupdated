@@ -502,6 +502,22 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                     opacity: Math.min(1, Math.max(0, rightEnter)) * 0.9,
                   }}
                 />
+                {/* Pass 42: C∞ jade-gold sanctuary micro-filigree top edge shimmer balancing comparison_split eternal card */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    top: 6,
+                    left: "50%",
+                    width: 88,
+                    height: 2,
+                    borderRadius: 999,
+                    background: `linear-gradient(90deg, transparent 0%, rgba(110, 231, 183, 0.72) 32%, ${palette.accent} 50%, rgba(110, 231, 183, 0.72) 68%, transparent 100%)`,
+                    transform: `translateX(-50%) scaleX(${(0.72 + 0.28 * splitSheenEnv).toFixed(3)})`,
+                    opacity: (0.45 + 0.28 * splitSheenEnv).toFixed(3),
+                    pointerEvents: "none",
+                  }}
+                />
               </div>
               {/* Pass 23: Centered sculpted golden fulcrum diamond unifying comparison_split contrast cards */}
               <div

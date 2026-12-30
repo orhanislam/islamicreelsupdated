@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "jade_mishkat_arch_iris" ||
+    transition === "amber_tasbih_meridian_veil" ||
+    transition === "lapis_muhaqqaq_folio_unfurl"
+  ) {
+    base = 0.967; // 58 intermediate frames @ 60fps for Pass 42 jade mishkat, amber tasbih & lapis folio optical transitions
+  } else if (
     transition === "shamsa_octagram_gold_iris" ||
     transition === "mishkat_amber_arch_unfurl" ||
     transition === "astrolabe_zenith_arc_veil" ||
