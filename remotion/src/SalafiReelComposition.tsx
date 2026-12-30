@@ -124,6 +124,7 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
       {/* Pass 33: Subtle C∞ chiaroscuro emerald-amber colonnade rim-contrast frame sharpening 3D/2D figure-ground separation */}
       {/* Pass 34: Unified single-pass multi-gradient sanctuary lighting compositor (eliminates multi-layer DOM overdraw while enriching contrast & warm amber-emerald depth) */}
       {/* Pass 37: Consolidated chiaroscuro rim-contrast + emerald-qandil zenith balance in single GPU-friendly compositor pass */}
+      {/* Pass 38: True single-pass sanctuary lighting compositor — folds Pass 33 chiaroscuro rim + adds C∞ Andalusian amber-lapis mishkat vault aura */}
       <AbsoluteFill
         style={{
           background: [
@@ -131,6 +132,7 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
             `radial-gradient(ellipse 78% 72% at 50% 48%, transparent 56%, rgba(5, 8, 16, ${(0.30 + 0.04 * Math.sin(tSec * 0.9)).toFixed(3)}) 100%)`,
             `radial-gradient(ellipse 64% 24% at 50% 18%, rgba(255, 232, 158, ${(0.075 + 0.022 * Math.sin(tSec * 1.15)).toFixed(3)}) 0%, transparent 72%)`,
             `radial-gradient(ellipse 68% 20% at 50% 38%, rgba(94, 234, 212, ${(0.032 + 0.010 * Math.sin(tSec * 1.16 + 0.6)).toFixed(3)}) 0%, transparent 74%)`,
+            `radial-gradient(ellipse 62% 22% at 50% 30%, rgba(251, 191, 114, ${(0.042 + 0.014 * Math.sin(tSec * 1.08 + 0.3)).toFixed(3)}) 0%, transparent 74%)`,
             `linear-gradient(124deg, transparent 24%, rgba(255, 232, 162, ${(0.048 + 0.018 * Math.sin(tSec * 0.95 + 0.5)).toFixed(3)}) 48%, transparent 72%)`,
             `radial-gradient(ellipse 68% 20% at 50% 66%, rgba(248, 214, 128, ${(0.068 + 0.020 * Math.sin(tSec * 1.25 + 0.9)).toFixed(3)}) 0%, transparent 74%)`,
             `radial-gradient(ellipse 74% 18% at 50% 68%, rgba(167, 243, 208, ${(0.040 + 0.014 * Math.sin(tSec * 1.12 + 0.6)).toFixed(3)}) 0%, transparent 76%)`,

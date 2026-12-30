@@ -195,11 +195,14 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "shamsa_octagram_gold_iris" ||
+    transition === "mishkat_amber_arch_unfurl" ||
+    transition === "astrolabe_zenith_arc_veil" ||
     transition === "orrery_celestial_meridian_iris" ||
     transition === "sapphire_qandil_cobalt_veil" ||
     transition === "mashrabiya_cedar_lattice_parting"
   ) {
-    base = 0.933; // 56 intermediate frames @ 60fps for Pass 40 orrery meridian iris, sapphire qandil cobalt veil & mashrabiya cedar lattice parting
+    base = 0.933; // 56 intermediate frames @ 60fps for Pass 40/41 optical transitions
   } else if (
     transition === "emerald_qandil_prism_iris" ||
     transition === "cedar_rosette_filigree_parting" ||

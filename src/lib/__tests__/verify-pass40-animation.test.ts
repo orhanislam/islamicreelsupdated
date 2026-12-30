@@ -283,7 +283,7 @@ async function run() {
     "symbolic_brass_meridian_orrery",
     "symbolic_sapphire_mihrab_qandil",
   ];
-  assert.equal(ALL_REAL_ACTIONS.length, 190, `Expected 190 total real actions, got ${ALL_REAL_ACTIONS.length}`);
+  assert.equal(ALL_REAL_ACTIONS.length, 194, `Expected 194 total real actions, got ${ALL_REAL_ACTIONS.length}`);
   assert.equal(mapToSymbolicEquivalent("share_pistachio_qatayef_brother"), "symbolic_brass_meridian_orrery");
   assert.equal(mapToSymbolicEquivalent("kindle_sapphire_qandil_pedestal"), "symbolic_sapphire_mihrab_qandil");
   for (const ra of pass40Real) {
@@ -301,8 +301,8 @@ async function run() {
   }
 
   // 6. Verify inventory & 100-beat density & Remotion Pass 40 guards
-  assert.equal(DAWAH_LIGHTING_MOODS.length, 108, `Expected 108 Dawah moods, got ${DAWAH_LIGHTING_MOODS.length}`);
-  assert.equal(ALL_CINEMA_TRANSITIONS.length, 173, `Expected 173 cinema transitions, got ${ALL_CINEMA_TRANSITIONS.length}`);
+  assert.equal(DAWAH_LIGHTING_MOODS.length, 110, `Expected 110 Dawah moods, got ${DAWAH_LIGHTING_MOODS.length}`);
+  assert.equal(ALL_CINEMA_TRANSITIONS.length, 176, `Expected 176 cinema transitions, got ${ALL_CINEMA_TRANSITIONS.length}`);
   const longScript200s = Array.from(
     { length: 105 },
     (_, idx) => `Месинговата меридианна сфера, сапфиреният михраб кандил, розовата вода и топлите катаифи с шамфъстък носят светлина номер ${idx + 1}.`,

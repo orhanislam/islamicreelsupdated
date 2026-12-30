@@ -91,6 +91,8 @@ export type NoorTransitionKind =
   | "clepsydra_sand_gold_iris"
   | "emerald_qandil_halo_bloom"
   | "cedar_mihrab_arch_curtain"
+  | "shamsa_gold_rosette_bloom"
+  | "mishkat_amber_dome_curtain"
   | "sapphire_qandil_star_prism"
   | "orrery_meridian_gold_iris";
 
@@ -105,10 +107,12 @@ export function resolveNoorTransitionDurationSec(
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (
+    kind === "shamsa_gold_rosette_bloom" ||
+    kind === "mishkat_amber_dome_curtain" ||
     kind === "sapphire_qandil_star_prism" ||
     kind === "orrery_meridian_gold_iris"
   ) {
-    base = 1.033; // 62 intermediate frames @ 60fps for Pass 40 sapphire qandil star prism & orrery meridian gold iris
+    base = 1.033; // 62 intermediate frames @ 60fps for Pass 38/40 shamsa gold rosette bloom & mishkat amber dome curtain
   } else if (
     kind === "turquoise_fanous_star_prism" ||
     kind === "clepsydra_sand_gold_iris" ||
@@ -117,7 +121,7 @@ export function resolveNoorTransitionDurationSec(
     kind === "emerald_qandil_halo_bloom" ||
     kind === "cedar_mihrab_arch_curtain"
   ) {
-    base = 1.000; // 60 intermediate frames @ 60fps for Pass 35 damascus turquoise rosette bloom & samovar amber arch curtain
+    base = 1.000; // 60 intermediate frames @ 60fps for Pass 35/37/39 optical transitions
   } else   if (
     kind === "damascus_fanous_rosette_bloom" ||
     kind === "sundial_meridian_arch_curtain" ||
@@ -306,6 +310,8 @@ export function pickTransitionKind(
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
       "sapphire_qandil_star_prism",
+      "shamsa_gold_rosette_bloom",
+      "mishkat_amber_dome_curtain",
       "turquoise_fanous_star_prism",
       "emerald_qandil_halo_bloom",
       "damascus_turquoise_rosette_bloom",
@@ -4258,6 +4264,98 @@ export function renderShotTransition(params: {
       ctx.lineWidth = 5.5;
       ctx.beginPath();
       ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "shamsa_gold_rosette_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const maxR = Math.hypot(W, H) * 0.68;
+    const rad = maxR * ease;
+    const rot = ease * 0.44;
+    const pulse = Math.sin(u * Math.PI);
+    const traceShamsaStar = (r: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? r : r * 0.68;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceShamsaStar(rad, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceShamsaStar(rad, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FFF8DC", pulse * 0.68);
+      ctx.lineWidth = 5.5;
+      traceShamsaStar(rad * 0.84, -rot * 0.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "mishkat_amber_dome_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.66 * ease;
+    const halfH = H * 0.66 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceMishkatDome = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.06);
+      ctx.bezierCurveTo(cx + hw * 0.92, cy - hh * 0.56, cx + hw * 1.06, cy + hh * 0.34, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.06, cy + hh * 0.34, cx - hw * 0.92, cy - hh * 0.56, cx, cy - hh * 1.06);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceMishkatDome(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F59E0B", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceMishkatDome(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FFF4CC", pulse * 0.66);
+      ctx.lineWidth = 5.5;
+      traceMishkatDome(halfW * 0.88, halfH * 0.88);
       ctx.stroke();
       ctx.restore();
     }

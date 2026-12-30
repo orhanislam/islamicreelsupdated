@@ -752,6 +752,9 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "clepsydra_golden_sand_iris" ||
     t === "turquoise_fanous_octagram_veil" ||
     t === "hibiscus_arch_crimson_curtain" ||
+    t === "shamsa_octagram_gold_iris" ||
+    t === "mishkat_amber_arch_unfurl" ||
+    t === "astrolabe_zenith_arc_veil" ||
     t === "orrery_celestial_meridian_iris" ||
     t === "sapphire_qandil_cobalt_veil" ||
     t === "mashrabiya_cedar_lattice_parting"
@@ -7255,6 +7258,117 @@ export function compositeExtendedCinemaTransition(params: {
         rimA,
         1.04,
       );
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "shamsa_octagram_gold_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const maxR = Math.hypot(W, H) * 0.68;
+    const rad = maxR * e;
+    const rot = e * 0.42;
+    const traceShamsa = (r: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? r : r * 0.68;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 1) {
+      ctx.save();
+      traceShamsa(rad, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.82;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => traceShamsa(Math.max(6, rad), rot), rimA, 1.10);
+      strokeOpticalGoldRim(() => traceShamsa(Math.max(6, rad * 0.82), -rot * 0.5), rimA * 0.54, 0.78);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "mishkat_amber_arch_unfurl") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.56 * e;
+    const halfH = H * 0.58 * e;
+    const traceMishkatArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.15);
+      ctx.bezierCurveTo(cx + hw * 0.92, cy - hh * 0.62, cx + hw * 1.05, cy + hh * 0.34, cx + hw * 0.86, cy + hh * 1.08);
+      ctx.lineTo(cx - hw * 0.86, cy + hh * 1.08);
+      ctx.bezierCurveTo(cx - hw * 1.05, cy + hh * 0.34, cx - hw * 0.92, cy - hh * 0.62, cx, cy - hh * 1.15);
+      ctx.closePath();
+    };
+    if (halfW > 1 && halfH > 1) {
+      ctx.save();
+      traceMishkatArch(halfW, halfH);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.82;
+    if (rimA > 0.01 && halfW > 2) {
+      strokeOpticalGoldRim(() => traceMishkatArch(Math.max(6, halfW), Math.max(6, halfH)), rimA, 1.12);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "astrolabe_zenith_arc_veil") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.68;
+    const rad = maxR * e;
+    if (rad > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.80;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(6, rad), 0, Math.PI * 2);
+      }, rimA, 1.08);
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(6, rad * 0.78), 0, Math.PI * 2);
+      }, rimA * 0.48, 0.72);
     }
     if (t > 0.96) {
       ctx.save();
