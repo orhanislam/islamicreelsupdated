@@ -578,6 +578,10 @@ export function pickTanzilWorldForScene(params: {
       hoist_qayrawan_chandelier_act: "tanzil_night_masjid",
       symbolic_qayrawan_teak_minbar_arch: "tanzil_palm_courtyard",
       symbolic_samarkand_brass_sextant: "tanzil_night_masjid",
+      share_medina_ajwa_sofra_brother: "tanzil_home_doorway",
+      hoist_medina_qandil_winch_act: "tanzil_night_masjid",
+      symbolic_konya_turquoise_star_arch: "tanzil_palm_courtyard",
+      symbolic_baghdad_brass_armillary: "tanzil_night_masjid",
 
 
     };

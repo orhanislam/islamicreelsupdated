@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "konya_turquoise_star_iris" ||
+    transition === "baghdad_armillary_meridian_veil" ||
+    transition === "iznik_cobalt_floral_cascade"
+  ) {
+    base = 1.200; // 72 intermediate frames @ 60fps for Pass 54 Konya turquoise star iris, Baghdad armillary meridian veil & Iznik cobalt floral cascade
+  } else if (
     transition === "samarkand_turquoise_sextant_iris" ||
     transition === "cairo_mamluk_amber_arch_veil" ||
     transition === "bukhara_gilded_shamsa_unfurl"

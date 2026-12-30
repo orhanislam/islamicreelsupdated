@@ -1943,12 +1943,18 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(обсерватор.*секстант|самарканд.*мрамор.*секстант|мрамор.*секстант)/iu.test(cl.text)
-                      ? "calibrate_samarkand_sextant_observatory"
-                      : /(кайруан.*полилей|бронз.*полилей|ажур.*полилей)/iu.test(cl.text)
-                        ? "hoist_qayrawan_chandelier_sanctuary"
-                        : /(кайруан.*минбар|тиков.*минбар|резб.*минбар)/iu.test(cl.text)
-                          ? "carve_qayrawan_minbar_workshop"
+                    ? /(армилярн.*сфер|байт.*хикма|багдад.*армиляр)/iu.test(cl.text)
+                      ? "align_baghdad_armillary_observatory"
+                      : /(медин.*кандил|полумесец.*кандил|пясъчник.*кандил)/iu.test(cl.text)
+                        ? "hoist_medina_crescent_qandil_sanctuary"
+                        : /(коня.*звезд|селджук.*арк|тюркоаз.*звезд)/iu.test(cl.text)
+                          ? "carve_konya_turquoise_star_workshop"
+                          : /(обсерватор.*секстант|самарканд.*мрамор.*секстант|мрамор.*секстант)/iu.test(cl.text)
+                            ? "calibrate_samarkand_sextant_observatory"
+                            : /(кайруан.*полилей|бронз.*полилей|ажур.*полилей)/iu.test(cl.text)
+                              ? "hoist_qayrawan_chandelier_sanctuary"
+                              : /(кайруан.*минбар|тиков.*минбар|резб.*минбар)/iu.test(cl.text)
+                                ? "carve_qayrawan_minbar_workshop"
                           : /(самарканд.*секстант|меридиан.*секстант|улуг.*бег.*секстант)/iu.test(cl.text)
                             ? "sight_samarkand_meridian_sextant"
                             : /(султан.*хасан.*кандил|мамлюк.*кандил|каирск.*кандил)/iu.test(cl.text)
@@ -2167,8 +2173,10 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(шамфъстък.*баклав|меден.*баклав|топла.*баклав|кардамон.*роз.*чай|дамаск.*самовар)/iu.test(cl.text)
-                        ? "share_pistachio_baklava_cardamom_hospitality"
+                      ? /(аджуа.*фурм|медин.*софр|сусам.*сладк|шафранов.*шербет|багдад.*ибрик)/iu.test(cl.text)
+                        ? "share_medina_ajwa_saffron_hospitality"
+                        : /(шамфъстък.*баклав|меден.*баклав|топла.*баклав|кардамон.*роз.*чай|дамаск.*самовар)/iu.test(cl.text)
+                          ? "share_pistachio_baklava_cardamom_hospitality"
                         : /(кайсиев.*софр|самарканд.*софр|сушен.*кайс.*шамфъстък)/iu.test(cl.text)
                           ? "share_samarkand_apricot_sofra_hospitality"
                           : /(смокинов.*макруд|кедров.*софр.*макруд|шамфъстък.*макруд)/iu.test(cl.text)

@@ -95,7 +95,6 @@ export type ActorBeatKind =
   | "lower_chandelier_act"
   | "measure_grain_sa_act"
   | "plumb_arch_mason_act"
-  | "align_astrolabe_act"
   | "kindle_brazier_act"
   | "water_sapling_act"
   | "kindle_ceramic_lamp_act"
@@ -124,7 +123,6 @@ export type ActorBeatKind =
   | "sweep_sahn_rain_act"
   | "pour_chamomile_ewer_act"
   | "gild_scriptorium_act"
-  | "align_sundial_act"
   | "pour_spearmint_tea_act"
   | "gild_kufic_folio_act"
   | "draw_oasis_well_act"
@@ -136,7 +134,6 @@ export type ActorBeatKind =
   | "kindle_turquoise_fanous_act"
   | "illuminate_shamsa_act"
   | "suspend_mishkat_act"
-  | "align_astrolabe_act"
   | "pour_rosewater_flagon_act"
   | "calibrate_brass_orrery_act"
   | "kindle_sapphire_qandil_act"
@@ -175,9 +172,10 @@ export type ActorBeatKind =
   | "offer_samarkand_sofra_act"
   | "carve_qayrawan_minbar_act"
   | "pour_damascus_cardamom_act"
-  | "calibrate_samarkand_sextant_act";
-
-
+  | "calibrate_samarkand_sextant_act"
+  | "carve_konya_star_act"
+  | "pour_baghdad_saffron_act"
+  | "align_baghdad_armillary_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -338,7 +336,10 @@ export type StageEventKind =
   | "samarkand_apricot_tea_steam_motes"
   | "qayrawan_minbar_cedar_light_motes"
   | "damascus_cardamom_rose_steam_veil"
-  | "samarkand_sextant_meridian_beam";
+  | "samarkand_sextant_meridian_beam"
+  | "konya_turquoise_star_caustic_motes"
+  | "baghdad_saffron_steam_veil"
+  | "medina_qandil_golden_shafts";
 
 
 
@@ -1397,6 +1398,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(коня.*звезд|селджук.*арк|тюркоаз.*звезд)/iu,
+    actorKind: "carve_konya_star_act",
+    stageKind: "konya_turquoise_star_caustic_motes",
+    priority: 10,
+  },
+  {
+    re: /^(багдад.*ибрик|шафран.*нар|шафранов.*шербет)/iu,
+    actorKind: "pour_baghdad_saffron_act",
+    stageKind: "baghdad_saffron_steam_veil",
+    priority: 10,
+  },
+  {
+    re: /^(армилярн.*сфер|байт.*хикма|медин.*кандил)/iu,
+    actorKind: "align_baghdad_armillary_act",
+    stageKind: "medina_qandil_golden_shafts",
+    priority: 10,
+  },
+  {
     re: /^(небе|облац|звезд|вселен|горе|възвиш)/iu,
     actorKind: "gaze_sky",
     stageKind: "celestial_crescent_halo",
@@ -1577,6 +1596,7 @@ function computeTargetsForBeat(
     case "pour_rosewater_mercy_act":
     case "pour_isfahan_quince_tea_act":
     case "pour_damascus_cardamom_act":
+    case "pour_baghdad_saffron_act":
     case "pour_mint_tea_act":
     case "pour_blossom_carafe_act":
     case "offer_barley_broth_act":
@@ -1641,6 +1661,8 @@ function computeTargetsForBeat(
     case "carry_heavy_burden":
     case "carve_qayrawan_minbar_act":
     case "calibrate_samarkand_sextant_act":
+    case "carve_konya_star_act":
+    case "align_baghdad_armillary_act":
     case "weave_amber_tasbih_act":
     case "gild_lapis_tile_act":
     case "inlay_pearl_rahle_act":
