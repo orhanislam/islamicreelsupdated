@@ -263,6 +263,7 @@ const Extruded3DTextMesh: React.FC<{
         />
       )}
 
+      {/* Pass 24: C2-eased warm optical underline shimmer bar (merged into single-pass underline above) */}
       {/* Pass 37: Consolidated single-pass active-word underline (removed duplicate overlapping bottom bar for razor-sharp Cyrillic readability) */}
 
       {/* Pass 15: C2-eased active-word luminous vertical specular halo crest for crisp 3D word-sync separation */}
@@ -415,6 +416,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             >
               {/* Pass 17: Sculpted golden diamond jewel ornament anchoring 3D title crown */}
               {/* Pass 42: C∞ jade-gold zenith crown micro-glint harmonizing top 3D title optical balance */}
+              {/* Pass 44: C∞ Cordoba alabaster-gold zenith crown micro-glint sharpening top 3D title legibility */}
               <div
                 style={{
                   position: "absolute",
@@ -424,7 +426,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                   height: 9,
                   borderRadius: 2,
                   background: "#FFFBE6",
-                  boxShadow: `0 0 12px ${palette.accent}, 0 0 20px ${palette.accentGlow}, 0 0 26px rgba(110, 231, 183, ${(0.28 + 0.16 * Math.sin(tSec * 2.1)).toFixed(3)})`,
+                  boxShadow: `0 0 12px ${palette.accent}, 0 0 20px ${palette.accentGlow}, 0 0 26px rgba(110, 231, 183, ${(0.24 + 0.14 * Math.sin(tSec * 2.1)).toFixed(3)}), 0 0 32px rgba(254, 243, 199, ${(0.26 + 0.14 * Math.cos(tSec * 1.8)).toFixed(3)})`,
                   transform: `translate(-50%, -50%) rotate(45deg) scale(${(0.85 + 0.15 * Math.sin(tSec * 2.2)).toFixed(3)})`,
                 }}
               />

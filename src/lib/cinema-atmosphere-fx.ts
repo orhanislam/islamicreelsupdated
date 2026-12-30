@@ -763,7 +763,10 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "lapis_muhaqqaq_folio_unfurl" ||
     t === "lapis_muqarnas_vault_iris" ||
     t === "samarkand_calligraphy_scroll_unfurl" ||
-    t === "qayrawan_lantern_arch_curtain"
+    t === "qayrawan_lantern_arch_curtain" ||
+    t === "cordoba_alabaster_arch_iris" ||
+    t === "marquetry_cedar_star_veil" ||
+    t === "saffron_quill_folio_sweep"
   );
 }
 
@@ -7800,6 +7803,158 @@ export function compositeExtendedCinemaTransition(params: {
       strokeOpticalGoldRim(() => {
         traceHorseshoeArch(hw * 0.86, hh * 0.86);
       }, rimA * 0.48, 0.70);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  // Pass 44 (60f @ 60fps): Cordoba Alabaster Arch Iris — double horseshoe voussoir arch aperture with warm alabaster-gold rim
+  if (transition === "cordoba_alabaster_arch_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const hw = W * 0.70 * e;
+    const hh = H * 0.70 * e;
+    const traceCordobaHorseshoe = (rx: number, ry: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - ry * 1.06);
+      ctx.bezierCurveTo(cx + rx * 1.04, cy - ry * 0.62, cx + rx * 1.12, cy + ry * 0.28, cx + rx * 0.62, cy + ry * 0.72);
+      ctx.lineTo(cx + rx * 0.62, cy + ry * 1.06);
+      ctx.lineTo(cx - rx * 0.62, cy + ry * 1.06);
+      ctx.lineTo(cx - rx * 0.62, cy + ry * 0.72);
+      ctx.bezierCurveTo(cx - rx * 1.12, cy + ry * 0.28, cx - rx * 1.04, cy - ry * 0.62, cx, cy - ry * 1.06);
+      ctx.closePath();
+    };
+    if (hw > 1 && hh > 1) {
+      ctx.save();
+      traceCordobaHorseshoe(hw, hh);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.86;
+    if (rimA > 0.01 && hw > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(254, 243, 199, ${(rimA * 0.50).toFixed(3)})`;
+      ctx.lineWidth = 16;
+      traceCordobaHorseshoe(hw, hh);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceCordobaHorseshoe(hw * 0.93, hh * 0.93), rimA, 1.08);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  // Pass 44 (60f @ 60fps): Marquetry Cedar Star Veil — rotating 8-fold Andalusian khatam star aperture with warm amber filigree
+  if (transition === "marquetry_cedar_star_veil") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const maxR = Math.hypot(W, H) * 0.68;
+    const rad = maxR * e;
+    const rot = e * 0.44;
+    const traceMarquetryStar = (r: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? r : r * 0.66;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 1) {
+      ctx.save();
+      traceMarquetryStar(rad, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.85;
+    if (rimA > 0.01 && rad > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(217, 119, 6, ${(rimA * 0.48).toFixed(3)})`;
+      ctx.lineWidth = 15;
+      traceMarquetryStar(rad, rot);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceMarquetryStar(rad * 0.90, -rot * 0.45), rimA, 1.04);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  // Pass 44 (60f @ 60fps): Saffron Quill Folio Sweep — curved calligraphic parchment sweep with luminous saffron sparks
+  if (transition === "saffron_quill_folio_sweep") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const sweepX = -W * 0.16 + e * W * 1.32;
+    const bow = W * 0.16 * smoothBell(t);
+    const traceQuillSweep = (sx: number) => {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(sx, 0);
+      ctx.bezierCurveTo(sx + bow * 1.2, H * 0.34, sx - bow * 0.45, H * 0.66, sx, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+    };
+    if (e > 0.002) {
+      ctx.save();
+      traceQuillSweep(sweepX);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.86;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(sweepX, 0);
+          ctx.bezierCurveTo(sweepX + bow * 1.2, H * 0.34, sweepX - bow * 0.45, H * 0.66, sweepX, H);
+        },
+        rimA,
+        1.08,
+      );
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let si = 0; si < 6; si++) {
+        const su = (si + 0.5) / 6;
+        const inv = 1 - su;
+        const sx =
+          inv * inv * inv * sweepX +
+          3 * inv * inv * su * (sweepX + bow * 1.2) +
+          3 * inv * su * su * (sweepX - bow * 0.45) +
+          su * su * su * sweepX;
+        const sy = su * H;
+        ctx.fillStyle = `rgba(253, 224, 132, ${(rimA * 0.74).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 4.8 + (si % 2) * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
     if (t > 0.96) {
       ctx.save();

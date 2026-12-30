@@ -534,6 +534,22 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                     pointerEvents: "none",
                   }}
                 />
+                {/* Pass 44: C∞ Cordoba alabaster-gold lower arch rim hairline grounding comparison_split typography */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    bottom: 6,
+                    left: "50%",
+                    width: 78,
+                    height: 1.5,
+                    borderRadius: 999,
+                    background: `linear-gradient(90deg, transparent 0%, rgba(254, 243, 199, 0.76) 35%, ${palette.accent} 50%, rgba(254, 243, 199, 0.76) 65%, transparent 100%)`,
+                    transform: `translateX(-50%) scaleX(${(0.74 + 0.26 * splitSheenEnv).toFixed(3)})`,
+                    opacity: (0.46 + 0.26 * splitSheenEnv).toFixed(3),
+                    pointerEvents: "none",
+                  }}
+                />
               </div>
               {/* Pass 23: Centered sculpted golden fulcrum diamond unifying comparison_split contrast cards */}
               <div

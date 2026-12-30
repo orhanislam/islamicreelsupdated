@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "cordoba_alabaster_arch_iris" ||
+    transition === "marquetry_cedar_star_veil" ||
+    transition === "saffron_quill_folio_sweep"
+  ) {
+    base = 1.000; // 60 intermediate frames @ 60fps for Pass 44 Cordoba alabaster arch iris, marquetry cedar star veil & saffron quill folio sweep
+  } else if (
     transition === "lapis_muqarnas_vault_iris" ||
     transition === "samarkand_calligraphy_scroll_unfurl" ||
     transition === "qayrawan_lantern_arch_curtain"
