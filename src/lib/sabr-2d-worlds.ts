@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "qandil_star_aperture_bloom" ||
+    transition === "ibrik_water_arc_curtain" ||
+    transition === "muqarnas_tiered_arch_part"
+  ) {
+    base = 0.700; // 42 intermediate frames @ 60fps for Pass 23 qandil star aperture, ibrik water arc & muqarnas tiered arch transitions
+  } else if (
     transition === "mihrab_muqarnas_prism_curtain" ||
     transition === "crescent_astrolabe_horizon_iris" ||
     transition === "sanctuary_qandil_gold_veil"

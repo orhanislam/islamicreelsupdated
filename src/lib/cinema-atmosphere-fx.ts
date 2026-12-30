@@ -700,7 +700,10 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "velvet_sanctuary_drape_part" ||
     t === "mihrab_muqarnas_prism_curtain" ||
     t === "crescent_astrolabe_horizon_iris" ||
-    t === "sanctuary_qandil_gold_veil"
+    t === "sanctuary_qandil_gold_veil" ||
+    t === "qandil_star_aperture_bloom" ||
+    t === "ibrik_water_arc_curtain" ||
+    t === "muqarnas_tiered_arch_part"
   );
 }
 
@@ -5138,6 +5141,132 @@ export function compositeExtendedCinemaTransition(params: {
         ctx.moveTo(0, cy + halfH);
         ctx.lineTo(W, cy + halfH);
       }, rimA, 1.0);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "qandil_star_aperture_bloom") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.58, H * 0.58);
+    const r = e * maxR;
+    const rot = e * Math.PI * 0.25;
+    const traceStar = (rad: number, angleOffset: number) => {
+      ctx.beginPath();
+      const spikes = 8;
+      for (let i = 0; i < spikes * 2; i++) {
+        const a = (i / (spikes * 2)) * Math.PI * 2 + angleOffset;
+        const rr = i % 2 === 0 ? rad : rad * 0.72;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 1) {
+      ctx.save();
+      traceStar(r, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.74;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => traceStar(Math.max(8, r), rot), rimA, 1.04);
+      strokeOpticalGoldRim(() => traceStar(Math.max(6, r * 0.84), -rot * 0.8), rimA * 0.52, 0.78);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "ibrik_water_arc_curtain") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const sweepY = e * (H * 1.12);
+    const bow = Math.sin(e * Math.PI) * W * 0.14;
+    if (sweepY > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(W, 0);
+      ctx.lineTo(W, sweepY - bow);
+      ctx.quadraticCurveTo(W * 0.5, sweepY + bow, 0, sweepY - bow);
+      ctx.closePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.74;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.moveTo(0, sweepY - bow);
+        ctx.quadraticCurveTo(W * 0.5, sweepY + bow, W, sweepY - bow);
+      }, rimA, 1.02);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "muqarnas_tiered_arch_part") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const tiers = 4;
+    const tierH = H / tiers;
+    const tierWidths: number[] = [];
+    for (let i = 0; i < tiers; i++) {
+      const tierLag = Math.abs(i - 1.5) * 0.14;
+      const localE = easeInOutCubic(clamp01((e * 1.24 - tierLag) / 0.92));
+      tierWidths.push(W * 0.54 * localE);
+    }
+    if (tierWidths.some((w) => w > 1)) {
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < tiers; i++) {
+        const w = tierWidths[i];
+        if (w > 0.5) {
+          ctx.rect(cx - w, i * tierH - 1, w * 2, tierH + 2);
+        }
+      }
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.72;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        for (const side of [-1, 1]) {
+          for (let i = 0; i < tiers; i++) {
+            const x = cx + side * tierWidths[i];
+            const y0 = i * tierH;
+            const y1 = (i + 1) * tierH;
+            if (i === 0) ctx.moveTo(x, y0);
+            else ctx.lineTo(x, y0);
+            ctx.lineTo(x, y1);
+          }
+        }
+      }, rimA, 0.98);
     }
     if (t > 0.96) {
       ctx.save();
