@@ -666,6 +666,24 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 roughness={0.22}
               />
             </mesh>
+            {/* Pass 34: Twin carved brass Andalusian sanctuary niche wall sconces with C∞ amber filament breath */}
+            {[-2.08, 2.08].map((sx, si) => (
+              <group key={`pbr-niche-sconce-${si}`} position={[sx, 1.72, isStudy ? -2.95 : -4.45]}>
+                <mesh position={[0, -0.10, 0]}>
+                  <cylinderGeometry args={[0.065, 0.045, 0.18, 6]} />
+                  <meshStandardMaterial color="#D4A64A" metalness={0.86} roughness={0.24} />
+                </mesh>
+                <mesh position={[0, 0.08, 0]}>
+                  <octahedronGeometry args={[0.105, 0]} />
+                  <meshStandardMaterial
+                    color="#FFF8DE"
+                    emissive="#F5C156"
+                    emissiveIntensity={(0.92 + 0.22 * Math.sin(tSec * 2.35 + si * 1.5)) * warmFlicker}
+                    roughness={0.18}
+                  />
+                </mesh>
+              </group>
+            ))}
             {/* Pass 30: Twin sculpted brass-capped sanctuary aisle threshold plinth finials with C∞ warm bounce */}
             {[-1.56, 1.56].map((px, pi) => (
               <mesh key={`pbr-aisle-finial-${pi}`} position={[px, 0.24, isStudy ? -1.85 : -2.65]}>

@@ -296,6 +296,24 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 pointerEvents: "none",
               }}
             />
+            {/* Pass 34: C2-eased bottom-center golden filigree keystone seal grounding glass_quote safe-zone silhouette */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                bottom: 8,
+                left: "50%",
+                width: 8,
+                height: 8,
+                borderRadius: 1.5,
+                background: "#FFF8DC",
+                border: `1.5px solid ${palette.accent}`,
+                boxShadow: `0 0 ${(10 + 6 * sheenEnv).toFixed(1)}px ${palette.accentGlow}`,
+                transform: `translateX(-50%) rotate(45deg) scale(${(0.76 + 0.24 * sheenEnv).toFixed(3)})`,
+                opacity: (0.58 + 0.28 * sheenEnv).toFixed(3),
+                pointerEvents: "none",
+              }}
+            />
             {/* Pass 30: C∞ luminous corner filigree crown ticks framing glass_quote safe-zone silhouette */}
             {/* Pass 34: Symmetrical C∞ four-corner golden architectural filigree ticks balancing glass_quote card */}
             {[

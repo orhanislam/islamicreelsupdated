@@ -117,6 +117,7 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
       {/* Pass 27: Subtle C∞ golden sanctuary corridor arch breath unifying 3D depth & 2D actor silhouette */}
       {/* Pass 27: Subtle C∞ upper-zenith skylight veil harmonizing 3D ceiling arch into top title safe zone */}
       {/* Pass 29: Subtle C∞ emerald-gold sanctuary horizon mist ribbon harmonizing lower 3D archway depth & 2D actor grounding */}
+      {/* Pass 34: Subtle C∞ sanctuary mid-horizon amber-emerald balance veil harmonizing 3D fanous depth & 2D silhouette */}
       {/* Pass 30: Subtle C∞ lower-arch golden ground-mist horizon feather unifying 3D floor & 2D actor shadow */}
       {/* Pass 31: Subtle C∞ warm amber-gold sanctuary arch-crest atmospheric glaze unifying 3D vault depth & 2D storyteller contrast */}
       {/* Pass 34: Unified single-pass multi-gradient sanctuary lighting compositor (eliminates 10-layer DOM overdraw while enriching contrast & warm amber-emerald depth) */}

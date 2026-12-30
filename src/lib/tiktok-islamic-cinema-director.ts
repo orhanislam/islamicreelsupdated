@@ -1949,7 +1949,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "hang_damascus_fanous_colonnade"
                         : /(слънчев.*часовник|гномон|травертин.*меридиан)/iu.test(cl.text)
                           ? "calibrate_travertine_sundial_meridian"
-                          : /(тръстик.*килим|тъче.*тръстик|тръстик.*постелк)/iu.test(cl.text)
+                          : /(бронзов.*фанус|звезден.*фанус|запал.*фанус)/iu.test(cl.text)
+                            ? "kindle_andalus_bronze_fanous"
+                            : /(вакъф.*свитък|кедров.*пулт|разгъва.*вакъф)/iu.test(cl.text)
+                              ? "unroll_waqf_sanctuary_scroll"
+                              : /(мирт.*двор|райхан.*двор|подрязва.*мирт)/iu.test(cl.text)
+                                ? "nurture_courtyard_myrtle_planter"
+                                : /(тръстик.*килим|тъче.*тръстик|тръстик.*постелк)/iu.test(cl.text)
                       ? "weave_sanctuary_reed_mat"
                       : /(калибрир.*мизан|златн.*мизан.*пиедест|везна.*справедл.*пиедест)/iu.test(cl.text)
                         ? "calibrate_sanctuary_mizan_scale"
@@ -2054,7 +2060,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(лайк.*чай|ибрик.*лайк|билков.*ибрик)/iu.test(cl.text)
                         ? "share_chamomile_ewer_hospitality"
-                        : /(бокал.*нар|сок.*нар.*поднос|рубинен.*бокал)/iu.test(cl.text)
+                        : /(шамфъстък.*баклав|ментов.*чай.*поднос|поднос.*шамфъстък)/iu.test(cl.text)
+                          ? "share_mint_tea_pistachio_hospitality"
+                          : /(бокал.*нар|сок.*нар.*поднос|рубинен.*бокал)/iu.test(cl.text)
                         ? "share_pomegranate_goblet_hospitality"
                       : /(ечемич.*чорб|топла.*чорб|имарет.*купа)/iu.test(cl.text)
                         ? "share_warm_barley_broth_hospitality"

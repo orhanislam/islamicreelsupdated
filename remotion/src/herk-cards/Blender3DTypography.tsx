@@ -856,6 +856,21 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
               });
             })()}
             {/* Pass 26: Subtle C∞ golden subtitle focus pedestal hairline grounding active 3D speech cue */}
+            {/* Pass 34: C∞ emerald-gold focal micro-halo cadence crest crowning active 3D subtitle pedestal */}
+            <div
+              aria-hidden="true"
+              style={{
+                width: 112,
+                height: 1.5,
+                margin: "6px auto 4px",
+                borderRadius: 999,
+                background:
+                  "linear-gradient(90deg, rgba(52,211,153,0) 0%, rgba(167,243,208,0.58) 50%, rgba(52,211,153,0) 100%)",
+                opacity: (0.38 + 0.20 * Math.sin(tSec * 1.9 + 0.5)).toFixed(3),
+                transform: `scaleX(${(0.80 + 0.20 * Math.sin(tSec * 1.5)).toFixed(3)})`,
+                pointerEvents: "none",
+              }}
+            />
             {/* Pass 30: C∞ flanking golden diamond cadence accents unifying active 3D subtitle pedestal */}
             {/* Pass 31: Synchronized dual-end golden filigree micro-beads flanking the active 3D Cyrillic subtitle focus pedestal */}
             {/* Pass 34: Synchronized C∞ golden calligraphic outer flank sparks framing active 3D Cyrillic subtitle focus */}

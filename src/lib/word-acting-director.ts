@@ -113,6 +113,9 @@ export type ActorBeatKind =
   | "inlay_pearl_rahle_act"
   | "pour_blossom_carafe_act"
   | "calibrate_mizan_scale_act"
+  | "kindle_fanous_act"
+  | "unroll_waqf_scroll_act"
+  | "nurture_myrtle_act"
   | "offer_barley_broth_act"
   | "open_qibla_box_act"
   | "sweep_sahn_rain_act"
@@ -218,6 +221,9 @@ export type StageEventKind =
   | "mother_of_pearl_star_glints"
   | "orange_blossom_basin_ripples"
   | "mizan_equilibrium_gold_halo"
+  | "fanous_starlight_filigree_rays"
+  | "waqf_scroll_emerald_gold_motes"
+  | "myrtle_courtyard_dew_shimmer"
   | "barley_broth_hearth_wisps"
   | "qibla_compass_golden_meridian"
   | "sahn_marble_rain_shimmer"
@@ -936,6 +942,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(слънчев.*часовник|гномон|травертин.*меридиан)/iu,
     actorKind: "align_sundial_act",
     stageKind: "sundial_meridian_sunbeam_arc",
+    priority: 10,
+  },
+  {
+    re: /^(фанус|бронзов.*фанус|звезден.*фанус)/iu,
+    actorKind: "kindle_fanous_act",
+    stageKind: "fanous_starlight_filigree_rays",
+    priority: 10,
+  },
+  {
+    re: /^(вакъф|кедров.*пулт|свитък.*вакъф)/iu,
+    actorKind: "unroll_waqf_scroll_act",
+    stageKind: "waqf_scroll_emerald_gold_motes",
+    priority: 10,
+  },
+  {
+    re: /^(мирт|райхан|миртов.*двор)/iu,
+    actorKind: "nurture_myrtle_act",
+    stageKind: "myrtle_courtyard_dew_shimmer",
     priority: 10,
   },
   {

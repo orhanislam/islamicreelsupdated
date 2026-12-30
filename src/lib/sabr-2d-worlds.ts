@@ -197,9 +197,12 @@ export function resolveTransitionDurationSec(
   if (
     transition === "damascus_fanous_lattice_iris" ||
     transition === "sundial_meridian_gold_wipe" ||
-    transition === "scriptorium_gold_leaf_curtain"
+    transition === "scriptorium_gold_leaf_curtain" ||
+    transition === "fanous_starlight_lattice_iris" ||
+    transition === "waqf_parchment_emerald_unfurl" ||
+    transition === "myrtle_courtyard_dew_veil"
   ) {
-    base = 0.867; // 52 intermediate frames @ 60fps for Pass 34 damascus fanous lattice iris, sundial meridian gold wipe & scriptorium gold leaf curtain
+    base = 0.867; // 52 intermediate frames @ 60fps for Pass 34/35 optical transitions
   } else if (
     transition === "amber_qandil_halo_curtain" ||
     transition === "qibla_meridian_gold_parting" ||

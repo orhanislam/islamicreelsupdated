@@ -3741,6 +3741,75 @@ function renderSingleStageEventFg(
       ctx.stroke();
       ctx.restore();
     }
+  } else if (ev.kind === "fanous_starlight_filigree_rays") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 420 + 330;
+      const cy = floorY - 175;
+      ctx.globalCompositeOperation = "screen";
+      const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, 134 * env + 42);
+      g.addColorStop(0, `rgba(255, 240, 178, ${(0.34 * env).toFixed(3)})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 134 * env + 42, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(252, 211, 77, ${(0.52 * env).toFixed(3)})`;
+      ctx.lineWidth = 2.4;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + tSec * 0.24;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 20, cy + Math.sin(a) * 20);
+        ctx.lineTo(cx + Math.cos(a) * (62 + 64 * env), cy + Math.sin(a) * (62 + 64 * env));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "waqf_scroll_emerald_gold_motes") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 420 + 330;
+      const cy = floorY - 150;
+      ctx.globalCompositeOperation = "screen";
+      for (let k = 0; k < 6; k++) {
+        const mu = (((tSec * 0.56 + k * 0.166) % 1) + 1) % 1;
+        const mSin = Math.sin(mu * Math.PI);
+        const mx = cx + (k - 2.5) * 32 + Math.sin(tSec * 1.9 + k * 1.3) * 14;
+        const my = cy - mu * 135;
+        ctx.fillStyle = k % 2 === 0
+          ? `rgba(110, 231, 183, ${(mSin * mSin * env * 0.78).toFixed(3)})`
+          : `rgba(255, 236, 168, ${(mSin * mSin * env * 0.78).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.8 + mSin * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "myrtle_courtyard_dew_shimmer") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 420 + 330;
+      const cy = floorY - 135;
+      ctx.globalCompositeOperation = "screen";
+      for (let k = 0; k < 6; k++) {
+        const du = (((tSec * 0.60 + k * 0.166) % 1) + 1) % 1;
+        const dSin = Math.sin(du * Math.PI);
+        const dx = cx + Math.cos(k * 1.1 + tSec * 0.7) * (36 + du * 52);
+        const dy = cy - du * 112;
+        ctx.fillStyle = `rgba(236, 253, 245, ${(dSin * dSin * env * 0.80).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 2.5 + dSin * 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 }
 

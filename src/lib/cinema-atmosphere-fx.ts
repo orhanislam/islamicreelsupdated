@@ -731,6 +731,9 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "mother_of_pearl_star_iris" ||
     t === "orange_blossom_ripple_veil" ||
     t === "mizan_arch_balance_curtain" ||
+    t === "fanous_starlight_lattice_iris" ||
+    t === "waqf_parchment_emerald_unfurl" ||
+    t === "myrtle_courtyard_dew_veil" ||
     t === "amber_qandil_halo_curtain" ||
     t === "qibla_meridian_gold_parting" ||
     t === "sahn_rain_ripple_iris" ||
@@ -6625,6 +6628,122 @@ export function compositeExtendedCinemaTransition(params: {
     const rimA = smoothBell(t) * 0.78;
     if (rimA > 0.01 && halfW > 5) {
       strokeOpticalGoldRim(() => traceFolio(halfW), rimA, 1.05);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "fanous_starlight_lattice_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.67;
+    const r = maxR * e;
+    const rot = e * 0.42;
+    const traceFanousStar = (rad: number, angleOff: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + angleOff;
+        const rr = i % 2 === 0 ? rad : rad * 0.68;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 1) {
+      ctx.save();
+      traceFanousStar(r, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.80;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => traceFanousStar(Math.max(6, r), rot), rimA, 1.08);
+      strokeOpticalGoldRim(() => traceFanousStar(Math.max(4, r * 0.82), -rot * 0.6), rimA * 0.52, 0.78);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "waqf_parchment_emerald_unfurl") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cy = H * 0.5;
+    const halfH = H * 0.56 * e;
+    const scrollCurve = Math.sin(e * Math.PI) * 44;
+    if (halfH > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, cy - halfH);
+      ctx.quadraticCurveTo(W * 0.5, cy - halfH - scrollCurve, W, cy - halfH);
+      ctx.lineTo(W, cy + halfH);
+      ctx.quadraticCurveTo(W * 0.5, cy + halfH + scrollCurve, 0, cy + halfH);
+      ctx.closePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.78;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.moveTo(0, cy - halfH);
+        ctx.quadraticCurveTo(W * 0.5, cy - halfH - scrollCurve, W, cy - halfH);
+        ctx.moveTo(0, cy + halfH);
+        ctx.quadraticCurveTo(W * 0.5, cy + halfH + scrollCurve, W, cy + halfH);
+      }, rimA, 1.06);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "myrtle_courtyard_dew_veil") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.51;
+    const hw = W * 0.67 * e;
+    const hh = H * 0.67 * e;
+    const traceMyrtleArch = (rw: number, rh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - rh);
+      ctx.bezierCurveTo(cx + rw * 0.92, cy - rh * 0.60, cx + rw * 1.08, cy + rh * 0.28, cx, cy + rh);
+      ctx.bezierCurveTo(cx - rw * 1.08, cy + rh * 0.28, cx - rw * 0.92, cy - rh * 0.60, cx, cy - rh);
+      ctx.closePath();
+    };
+    if (hw > 1 && hh > 1) {
+      ctx.save();
+      traceMyrtleArch(hw, hh);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.78;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => traceMyrtleArch(Math.max(6, hw), Math.max(6, hh)), rimA, 1.06);
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(6, Math.min(hw, hh) * 0.76), 0, Math.PI * 2);
+      }, rimA * 0.48, 0.76);
     }
     if (t > 0.96) {
       ctx.save();
