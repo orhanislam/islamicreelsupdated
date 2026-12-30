@@ -105,6 +105,8 @@ export type DawahLightingMoodId =
   | "seville_citrus_courtyard_fajr"
   | "cordoba_sabil_turquoise_gold"
   | "fez_kufic_parchment_amber"
+  | "cordoba_cypress_fajr_emerald"
+  | "damascus_dallah_amber_isha"
   | "kairouan_pearl_lantern_dusk"
   | "alhambra_blossom_marble_fajr";
 
@@ -235,6 +237,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "seville_citrus_courtyard_fajr",
   "cordoba_sabil_turquoise_gold",
   "fez_kufic_parchment_amber",
+  "cordoba_cypress_fajr_emerald",
+  "damascus_dallah_amber_isha",
   "kairouan_pearl_lantern_dusk",
   "alhambra_blossom_marble_fajr",
 ] as const;
@@ -1831,6 +1835,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.26,
     warmthShift: 0.22,
   },
+  cordoba_cypress_fajr_emerald: {
+    id: "cordoba_cypress_fajr_emerald",
+    labelBg: "Кордоба — Кипарисова Зора и Изумруд",
+    skyTopTint: "#071C1A",
+    skyBottomTint: "#1E6659",
+    accentGlow: "#E6FFF2",
+    shadowTint: "#030E0C",
+    fogColor: "rgba(110, 231, 183, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: -0.22,
+    warmthShift: 0.24,
+  },
+  damascus_dallah_amber_isha: {
+    id: "damascus_dallah_amber_isha",
+    labelBg: "Дамаск — Месингова Дала и Кехлибарена Иша",
+    skyTopTint: "#140D12",
+    skyBottomTint: "#8A542B",
+    accentGlow: "#FFE9B0",
+    shadowTint: "#0A0608",
+    fogColor: "rgba(255, 206, 128, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: 0.30,
+    warmthShift: 0.56,
+  },
   kairouan_pearl_lantern_dusk: {
     id: "kairouan_pearl_lantern_dusk",
     labelBg: "Кайруан — Седефен Фенер на Здрач",
@@ -2121,6 +2151,9 @@ export type CinemaTransitionId =
   | "qandil_filigree_halo_iris"
   | "kufic_scroll_ribbon_unfurl"
   | "sabil_arch_crystal_veil"
+  | "cypress_arch_emerald_veil"
+  | "dallah_crescent_steam_iris"
+  | "mizan_twin_beam_parting"
   | "mother_of_pearl_star_iris"
   | "orange_blossom_ripple_veil"
   | "mizan_arch_balance_curtain";
@@ -2266,6 +2299,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "qandil_filigree_halo_iris",
   "kufic_scroll_ribbon_unfurl",
   "sabil_arch_crystal_veil",
+  "cypress_arch_emerald_veil",
+  "dallah_crescent_steam_iris",
+  "mizan_twin_beam_parting",
   "mother_of_pearl_star_iris",
   "orange_blossom_ripple_veil",
   "mizan_arch_balance_curtain",

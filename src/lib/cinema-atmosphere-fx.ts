@@ -722,6 +722,9 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "qandil_filigree_halo_iris" ||
     t === "kufic_scroll_ribbon_unfurl" ||
     t === "sabil_arch_crystal_veil" ||
+    t === "cypress_arch_emerald_veil" ||
+    t === "dallah_crescent_steam_iris" ||
+    t === "mizan_twin_beam_parting" ||
     t === "mother_of_pearl_star_iris" ||
     t === "orange_blossom_ripple_veil" ||
     t === "mizan_arch_balance_curtain"
@@ -6036,6 +6039,128 @@ export function compositeExtendedCinemaTransition(params: {
     if (rimA > 0.01) {
       strokeOpticalGoldRim(() => traceGroveArch(Math.max(6, hw), Math.max(6, hh)), rimA, 1.05);
       strokeOpticalGoldRim(() => traceGroveArch(Math.max(4, hw * 0.89), Math.max(4, hh * 0.89)), rimA * 0.50, 0.78);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "cypress_arch_emerald_veil") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const hw = W * 0.68 * e;
+    const hh = H * 0.68 * e;
+    const traceCypressArch = (rw: number, rh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - rh);
+      ctx.bezierCurveTo(cx + rw * 0.62, cy - rh * 0.58, cx + rw * 0.98, cy + rh * 0.16, cx + rw * 0.74, cy + rh);
+      ctx.lineTo(cx - rw * 0.74, cy + rh);
+      ctx.bezierCurveTo(cx - rw * 0.98, cy + rh * 0.16, cx - rw * 0.62, cy - rh * 0.58, cx, cy - rh);
+      ctx.closePath();
+    };
+    if (hw > 1 && hh > 1) {
+      ctx.save();
+      traceCypressArch(hw, hh);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.78;
+    if (rimA > 0.01 && hw > 6) {
+      strokeOpticalGoldRim(() => traceCypressArch(hw, hh), rimA, 1.06);
+      strokeOpticalGoldRim(() => traceCypressArch(hw * 0.88, hh * 0.88), rimA * 0.48, 0.76);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "dallah_crescent_steam_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.64, H * 0.64);
+    const r = e * maxR;
+    const rot = e * Math.PI * 0.24;
+    const traceDallahRosette = (rad: number, angleOff: number) => {
+      ctx.beginPath();
+      const lobes = 14;
+      for (let i = 0; i < lobes * 2; i++) {
+        const a = (i / (lobes * 2)) * Math.PI * 2 + angleOff;
+        const rr = i % 2 === 0 ? rad : rad * 0.82;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 2) {
+      ctx.save();
+      traceDallahRosette(r, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.76;
+    if (rimA > 0.01 && r > 6) {
+      strokeOpticalGoldRim(() => traceDallahRosette(r, rot), rimA, 1.05);
+      strokeOpticalGoldRim(() => traceDallahRosette(r * 0.88, -rot * 0.45), rimA * 0.46, 0.75);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "mizan_twin_beam_parting") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.52 * e;
+    const skew = H * 0.06 * Math.sin(t * Math.PI);
+    const traceTwinPart = (hw: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - hw + skew * 0.4, 0);
+      ctx.lineTo(cx + hw - skew * 0.4, 0);
+      ctx.lineTo(cx + hw + skew * 0.4, H);
+      ctx.lineTo(cx - hw - skew * 0.4, H);
+      ctx.closePath();
+    };
+    if (halfW > 1) {
+      ctx.save();
+      traceTwinPart(halfW);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.78;
+    if (rimA > 0.01 && halfW > 4) {
+      strokeOpticalGoldRim(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(cx - halfW + skew * 0.4, 0);
+          ctx.lineTo(cx - halfW - skew * 0.4, H);
+          ctx.moveTo(cx + halfW - skew * 0.4, 0);
+          ctx.lineTo(cx + halfW + skew * 0.4, H);
+        },
+        rimA,
+        1.06,
+      );
     }
     if (t > 0.96) {
       ctx.save();

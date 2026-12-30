@@ -810,6 +810,35 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
+          {realAction === "symbolic_cypress_courtyard_dawn" && (() => {
+            const dawnP = easeInOut(clamp01(p / 0.76));
+            const sway = Math.sin(tSec * 1.7) * 7;
+            const h = 158 + dawnP * 86;
+            return (
+              <g transform={`translate(${cx}, ${groundY - 22})`}>
+                <ellipse cx={0} cy={-160} rx={115 + dawnP * 68} ry={115 + dawnP * 68} fill={rim} opacity={0.16 + dawnP * 0.22} />
+                <path d="M -54 -56 L 54 -56 L 40 16 L -40 16 Z" fill="#D4BC96" stroke={rim} strokeWidth={3} />
+                <path
+                  d={`M ${sway} ${-56 - h} C ${46 + sway * 0.5} ${-56 - h * 0.62}, 42 -80, 0 -56 C -42 -80, ${-46 + sway * 0.5} ${-56 - h * 0.62}, ${sway} ${-56 - h} Z`}
+                  fill="#065F46"
+                  stroke={rim}
+                  strokeWidth={2.8}
+                />
+              </g>
+            );
+          })()}
+          {realAction === "symbolic_brass_dallah_barakah_hearth" && (() => {
+            const warmP = easeInOut(clamp01(p / 0.74));
+            return (
+              <g transform={`translate(${cx}, ${groundY - 32})`}>
+                <ellipse cx={0} cy={-96} rx={108 + warmP * 72} ry={108 + warmP * 72} fill={rim} opacity={0.16 + warmP * 0.22} />
+                <ellipse cx={0} cy={0} rx={102} ry={20} fill="#92400E" stroke={rim} strokeWidth={3} />
+                <path d="M -26 -8 C -44 -62, -20 -114, -12 -140 L 12 -140 C 20 -114, 44 -62, 26 -8 Z" fill="#D97706" stroke={rim} strokeWidth={2.8} />
+                <path d="M 22 -80 Q 72 -122 84 -148" fill="none" stroke={rim} strokeWidth={3.2} strokeLinecap="round" />
+                <path d="M -14 -140 Q 0 -180 14 -140 Z" fill="#F59E0B" stroke={rim} strokeWidth={2.4} />
+              </g>
+            );
+          })()}
           {/* Pass 30: Symbolic Mizan Balance Sanctuary — golden horseshoe arch & balanced scales settling to luminous equilibrium */}
           {realAction === "symbolic_mizan_balance_sanctuary" && (() => {
             const equilP = easeInOut(clamp01((p - 0.10) / 0.76));
@@ -890,6 +919,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction !== "symbolic_pomegranate_courtyard_bloom" &&
             realAction !== "symbolic_kufic_vellum_scroll" &&
             realAction !== "symbolic_sabil_marble_arch_spring" &&
+            realAction !== "symbolic_cypress_courtyard_dawn" &&
+            realAction !== "symbolic_brass_dallah_barakah_hearth" &&
             realAction !== "symbolic_mizan_balance_sanctuary" &&
             realAction !== "symbolic_orange_blossom_fountain" && (
             <g>
@@ -966,6 +997,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     realAction === "share_honey_milk_goblet_brother" ||
     realAction === "share_hospitality_tea_brother" ||
     realAction === "share_hospitality_fig_platter_brother" ||
+    realAction === "share_cardamom_qahwa_brother" ||
     realAction === "share_pomegranate_goblet_brother"
   ) {
     showSecond = true;
@@ -1063,6 +1095,23 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
       robeFlare: 0.16 + reachU * 0.06,
     };
     rig = blendRig(RIG_IDLE, qandilRig, reachU);
+  } else if (realAction === "hoist_sanctuary_lantern_winch") {
+    curX = cx - 56;
+    curFacing = 1;
+    const hoistU = easeInOut(clamp01((p - 0.10) / 0.52));
+    const pull = Math.sin(hoistU * Math.PI * 2) * 0.12;
+    const winchRig: SvgPoseRig = {
+      ...RIG_IDLE,
+      pelvisDrop: 4 * Math.sin(hoistU * Math.PI),
+      torsoLean: -0.08 * hoistU,
+      headTilt: -0.22 * hoistU,
+      lShoulder: 0.92 * hoistU - pull,
+      lElbow: 0.44,
+      rShoulder: 1.24 * hoistU + pull,
+      rElbow: 0.34,
+      robeFlare: 0.16 + hoistU * 0.06,
+    };
+    rig = blendRig(RIG_IDLE, winchRig, hoistU);
   } else if (realAction === "reconcile_two_brothers") {
     showSecond = true;
     // Start facing each other from distance (avoid abrupt 1-frame 180° flip!) -> hesitant pause -> warm walk together -> embrace/handshake!
@@ -1558,6 +1607,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_honey_milk_goblet_brother" ||
           realAction === "share_hospitality_tea_brother" ||
           realAction === "share_hospitality_fig_platter_brother" ||
+          realAction === "share_cardamom_qahwa_brother" ||
           realAction === "share_pomegranate_goblet_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
@@ -1570,12 +1620,14 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_hospitality_lentil_brother" ||
             realAction === "share_hospitality_honey_milk_brother" ||
             realAction === "share_hospitality_tea_brother" ||
-            realAction === "share_hospitality_fig_platter_brother";
+            realAction === "share_hospitality_fig_platter_brother" ||
+            realAction === "share_cardamom_qahwa_brother";
           const isCopperLentil = realAction === "share_hospitality_lentil_brother";
           const isDatesMilk = realAction === "share_dates_milk_brother";
           const isHoneyMilk =
             realAction === "share_hospitality_honey_milk_brother" ||
-            realAction === "share_hospitality_tea_brother";
+            realAction === "share_hospitality_tea_brother" ||
+            realAction === "share_cardamom_qahwa_brother";
           const isHoneyGoblet =
             realAction === "share_honey_milk_goblet_brother" ||
             realAction === "share_pomegranate_goblet_brother";
@@ -1877,6 +1929,28 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
                   />
                 );
               })}
+            </g>
+          );
+        })()}
+
+        {/* Pass 29: Hoist Sanctuary Lantern Winch — carved limestone winch pillar & ascending brass minaret lantern */}
+        {realAction === "hoist_sanctuary_lantern_winch" && (() => {
+          const hoistU = easeInOut(clamp01((p - 0.22) / 0.56));
+          const sway = Math.sin(tSec * 1.9) * 5;
+          const postX = curX + curFacing * 112;
+          const lanX = postX + curFacing * 34 + sway;
+          const lanY = lerp(groundY - 196, groundY - 288, hoistU);
+          const flameBreath = 0.88 + 0.12 * Math.sin(tSec * 4.0);
+          return (
+            <g>
+              <rect x={postX - 11} y={groundY - 324} width={22} height={324} fill="#D6CFC0" stroke={rim} strokeWidth={2.2} />
+              <line x1={postX} y1={groundY - 318} x2={postX + curFacing * 40} y2={groundY - 318} stroke={rim} strokeWidth={3.0} />
+              <line x1={skMain.rHand.x} y1={skMain.rHand.y} x2={postX} y2={groundY - 166} stroke={rim} strokeWidth={2.4} />
+              <line x1={postX + curFacing * 34} y1={groundY - 318} x2={lanX} y2={lanY - 18} stroke={rim} strokeWidth={2.4} />
+              <circle cx={lanX} cy={lanY} r={46 + hoistU * 44} fill={rim} opacity={0.18 + hoistU * 0.22 * flameBreath} />
+              <rect x={lanX - 15} y={lanY - 14} width={30} height={32} rx={5} fill="#FEF08A" stroke={rim} strokeWidth={2.2} />
+              <path d={`M ${lanX - 18} ${lanY - 14} Q ${lanX} ${lanY - 34} ${lanX + 18} ${lanY - 14} Z`} fill="#D97706" stroke={rim} strokeWidth={2.2} />
+              <ellipse cx={lanX} cy={lanY + 2} rx={5 + 2 * hoistU} ry={(9 + 6 * hoistU) * flameBreath} fill="#FFFBEB" />
             </g>
           );
         })()}

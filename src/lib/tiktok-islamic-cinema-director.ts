@@ -1949,13 +1949,19 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "calibrate_sanctuary_mizan_scale"
                         : /(седеф.*рахле|инкруст.*седеф|орехов.*рахле.*седеф)/iu.test(cl.text)
                           ? "inlay_pearl_quran_rahle"
+                          : /(минарет.*фенер|въже.*фенер|макара.*кандил)/iu.test(cl.text)
+                      ? "hoist_minaret_courtyard_lantern"
+                      : /(коприн.*коран|дамаск.*коприн|покривк.*мусхаф)/iu.test(cl.text)
+                        ? "unfold_mushaf_emerald_cloth"
+                        : /(кипарис.*фиданк|полива.*кипарис|млад.*кипарис)/iu.test(cl.text)
+                          ? "nurture_courtyard_cypress_sapling"
                           : /(пясъчн.*розет|дяла.*розет|каменн.*розет)/iu.test(cl.text)
-                      ? "carve_sanctuary_sandstone_rosette"
-                      : /(кобалт.*кандил|керамич.*ламп|керамич.*кандил)/iu.test(cl.text)
-                        ? "kindle_glazed_ceramic_qandil"
-                        : /(цитрус.*фиданк|портокал.*дърв|полив.*цитрус)/iu.test(cl.text)
-                          ? "water_courtyard_citrus_sapling"
-                          : /(подряз.*фитил|маслинов.*кандил.*двор|висящ.*кандил)/iu.test(cl.text)
+                            ? "carve_sanctuary_sandstone_rosette"
+                            : /(кобалт.*кандил|керамич.*ламп|керамич.*кандил)/iu.test(cl.text)
+                              ? "kindle_glazed_ceramic_qandil"
+                              : /(цитрус.*фиданк|портокал.*дърв|полив.*цитрус)/iu.test(cl.text)
+                                ? "water_courtyard_citrus_sapling"
+                                : /(подряз.*фитил|маслинов.*кандил.*двор|висящ.*кандил)/iu.test(cl.text)
                       ? "tend_hanging_sanctuary_qandil"
                       : /(куфическ.*пергамент|калиграф.*маса|пише.*куфическ)/iu.test(cl.text)
                         ? "write_gilded_kufic_manuscript"
@@ -2029,9 +2035,11 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(бокал.*нар|сок.*нар.*поднос|рубинен.*бокал)/iu.test(cl.text)
                         ? "share_pomegranate_goblet_hospitality"
+                        : /(кардамон.*кафе|месингов.*дала|налива.*кахуа)/iu.test(cl.text)
+                        ? "share_cardamom_qahwa_hospitality"
                         : /(смокин.*орех|поднос.*смокин|топли.*смокин)/iu.test(cl.text)
-                        ? "share_fig_walnut_hospitality"
-                        : /(джинджифил.*чай|подправ.*чай|топъл.*чай.*поднос)/iu.test(cl.text)
+                          ? "share_fig_walnut_hospitality"
+                          : /(джинджифил.*чай|подправ.*чай|топъл.*чай.*поднос)/iu.test(cl.text)
                         ? "share_spiced_tea_hospitality"
                         : /(чаша.*мед.*мляко|сребър.*чаша.*мед|топло.*мляко.*мед)/iu.test(cl.text)
                           ? "share_warm_honey_milk_hospitality"
