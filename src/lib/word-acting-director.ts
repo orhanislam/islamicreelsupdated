@@ -85,7 +85,10 @@ export type ActorBeatKind =
   | "carve_cedar_arch_act"
   | "hang_qandil_act"
   | "pour_ibrik_act"
-  | "sculpt_muqarnas_act";
+  | "sculpt_muqarnas_act"
+  | "align_astrolabe_act"
+  | "kindle_brazier_act"
+  | "water_sapling_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -156,7 +159,10 @@ export type StageEventKind =
   | "muqarnas_celestial_gold_lattice"
   | "qandil_star_filigree_rays"
   | "ibrik_crystal_ripple_mist"
-  | "muqarnas_artisan_gold_dust";
+  | "muqarnas_artisan_gold_dust"
+  | "astrolabe_meridian_star_arcs"
+  | "brazier_amber_hearth_sparks"
+  | "pomegranate_blossom_dew_glint";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -670,6 +676,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(варовик|длето|дял|каменодел|дял.*мукарнас|камен.*мукарнас)/iu,
     actorKind: "sculpt_muqarnas_act",
     stageKind: "muqarnas_artisan_gold_dust",
+    priority: 10,
+  },
+  {
+    re: /^(диск.*астролаб|полир.*астролаб|меридиан.*астролаб|астролаб)/iu,
+    actorKind: "align_astrolabe_act",
+    stageKind: "astrolabe_meridian_star_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(маслинов.*мангал|разпал.*мангал|ажур.*мангал|жарава|огнищ)/iu,
+    actorKind: "kindle_brazier_act",
+    stageKind: "brazier_amber_hearth_sparks",
+    priority: 10,
+  },
+  {
+    re: /^(нар.*фиданк|полив.*нар|наров.*двор|глинен.*кана.*нар)/iu,
+    actorKind: "water_sapling_act",
+    stageKind: "pomegranate_blossom_dew_glint",
     priority: 10,
   },
   {

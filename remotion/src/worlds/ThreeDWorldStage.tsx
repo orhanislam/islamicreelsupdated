@@ -256,6 +256,21 @@ const SceneContents: React.FC<{
                   </group>
                 );
               })}
+              {/* Pass 24: C∞ breathing golden sanctuary colonnade floor reflection strips grounding 3D pillars */}
+              {[-1.9, 1.9].map((px, pi) => {
+                const stripOp = 0.085 + 0.03 * Math.sin(tSec * 1.9 + pi * 1.5);
+                return (
+                  <mesh key={`colonnade-floor-strip-${pi}`} rotation={[-Math.PI / 2, 0, 0]} position={[px, 0.014, 0.12]}>
+                    <planeGeometry args={[0.56, 2.3]} />
+                    <meshBasicMaterial
+                      color="#FFE8A6"
+                      transparent
+                      opacity={stripOp}
+                      depthWrite={false}
+                    />
+                  </mesh>
+                );
+              })}
               {/* 3D Arch Crown Torus */}
               <mesh position={[0, 4.3, 0]}>
                 <torusGeometry args={[1.9, 0.26, 12, 32, Math.PI]} />

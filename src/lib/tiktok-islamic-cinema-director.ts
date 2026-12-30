@@ -1943,7 +1943,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(звезд.*кандил|ажур.*кандил|шестоъгъл.*кандил)/iu.test(cl.text)
+                    ? /(диск.*астролаб|полир.*астролаб|меридиан.*астролаб)/iu.test(cl.text)
+                      ? "polish_courtyard_brass_astrolabe"
+                      : /(маслинов.*мангал|разпал.*мангал|ажур.*мангал)/iu.test(cl.text)
+                        ? "kindle_sanctuary_olive_brazier"
+                        : /(нар.*фиданк|полив.*нар|глинен.*кана.*нар)/iu.test(cl.text)
+                          ? "water_pomegranate_courtyard_sapling"
+                          : /(звезд.*кандил|ажур.*кандил|шестоъгъл.*кандил)/iu.test(cl.text)
                       ? "hang_archway_star_qandil"
                       : /(месингов.*ибрик|ибрик.*абдест|лива.*ибрик)/iu.test(cl.text)
                         ? "pour_brass_ibrik_ablution"
@@ -1991,7 +1997,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(топла.*лещ|купа.*лещ|медна.*купа.*лещ)/iu.test(cl.text)
+                      ? /(мляко.*мед|чаша.*мед|топло.*мляко.*мед)/iu.test(cl.text)
+                        ? "share_honey_milk_hospitality"
+                        : /(топла.*лещ|купа.*лещ|медна.*купа.*лещ)/iu.test(cl.text)
                         ? "share_lentil_bowl_hospitality"
                         : /(топъл.*ечемик|купа.*милостиня|горещ.*купа.*гост)/iu.test(cl.text)
                         ? "share_barley_bowl_hospitality"

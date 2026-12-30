@@ -241,6 +241,25 @@ const Extruded3DTextMesh: React.FC<{
         />
       )}
 
+      {/* Pass 24: C2-eased warm optical underline shimmer bar anchoring active spoken word legibility */}
+      {!isTitle && variant !== "arabic" && goldBlend > 0.05 && (
+        <span
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            left: "8%",
+            right: "8%",
+            bottom: -5.5,
+            height: 2.5,
+            borderRadius: 999,
+            background: `linear-gradient(90deg, transparent 0%, rgba(255, 224, 112, ${(0.88 * goldBlend).toFixed(3)}) 50%, transparent 100%)`,
+            transform: `translateZ(1.4px) scaleX(${(0.25 + 0.75 * goldBlend).toFixed(3)})`,
+            opacity: goldBlend * 0.9,
+            pointerEvents: "none",
+          }}
+        />
+      )}
+
       {/* Pass 15: C2-eased active-word luminous vertical specular halo crest for crisp 3D word-sync separation */}
       {!isTitle && variant !== "arabic" && goldBlend > 0.02 && (
         <span

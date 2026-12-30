@@ -553,6 +553,27 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               );
             })}
+            {/* Pass 24: Sculpted hanging sanctuary brass lantern pendants with deterministic C∞ warm amber breath */}
+            {[-1.42, 1.42].map((lx, li) => {
+              const pGlow = 0.95 + 0.24 * Math.sin(tSec * 2.4 + li * 1.6);
+              return (
+                <group key={`pbr-pendant-lamp-${li}`} position={[lx, 2.86, isStudy ? -2.85 : -4.25]}>
+                  <mesh position={[0, 0.34, 0]}>
+                    <cylinderGeometry args={[0.015, 0.015, 0.68, 6]} />
+                    <meshStandardMaterial color="#D4AF37" metalness={0.88} roughness={0.22} />
+                  </mesh>
+                  <mesh position={[0, -0.06, 0]}>
+                    <cylinderGeometry args={[0.088, 0.062, 0.24, 6]} />
+                    <meshStandardMaterial
+                      color="#FFF7DC"
+                      emissive="#F6C863"
+                      emissiveIntensity={pGlow * warmFlicker}
+                      roughness={0.18}
+                    />
+                  </mesh>
+                </group>
+              );
+            })}
             {/* Pass 15: Sculpted brass sanctuary wall sconces with deterministic C∞ warm flame breath */}
             {[-2.05, 2.05].map((wx, wi) => (
               <group key={`pbr-sconce-${wi}`} position={[wx, 2.18, isStudy ? -3.55 : -5.18]}>

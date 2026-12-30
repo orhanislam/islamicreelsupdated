@@ -122,6 +122,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "hang_archway_star_qandil",
   "pour_brass_ibrik_ablution",
   "sculpt_muqarnas_arch_stone",
+  "share_honey_milk_hospitality",
+  "polish_courtyard_brass_astrolabe",
+  "kindle_sanctuary_olive_brazier",
+  "water_pomegranate_courtyard_sapling",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [
