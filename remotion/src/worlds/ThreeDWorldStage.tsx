@@ -415,6 +415,30 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 47: Symmetrical low-poly pierced-bronze Qarawiyyin octagonal sanctuary fanous lanterns with C∞ gentle sway */}
+        {[-2.42, 2.42].map((qx4, qi4) => {
+          const qSway = Math.sin(tSec * 1.12 + qi4 * 1.8) * 0.052;
+          const qGlow = 0.85 + 0.15 * Math.sin(tSec * 2.45 + qi4 * 1.6);
+          return (
+            <group key={`pass47-qarawiyyin-fanous-${qi4}`} position={[qx4, 1.92, -5.35]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <coneGeometry args={[0.105, 0.125, 8]} />
+                <meshStandardMaterial color="#92400E" metalness={0.86} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.12, 0]} />
+                <meshStandardMaterial
+                  color="#2DD4BF"
+                  emissive="#0F766E"
+                  emissiveIntensity={0.95 * qGlow}
+                  metalness={0.30}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>

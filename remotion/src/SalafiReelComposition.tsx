@@ -150,6 +150,8 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
             `radial-gradient(ellipse 70% 20% at 50% 56%, rgba(110, 231, 183, ${(0.032 + 0.010 * Math.sin(tSec * 1.06 + 0.7)).toFixed(3)}) 0%, transparent 74%)`,
             /* Pass 45: Subtle C∞ Cordoba cedar-amber sanctuary clerestory warmth balancing 3D crescent qandil & 2D figure separation */
             `radial-gradient(ellipse 66% 18% at 50% 28%, rgba(245, 199, 107, ${(0.034 + 0.011 * Math.sin(tSec * 1.04 + 0.9)).toFixed(3)}) 0%, transparent 74%)`,
+            /* Pass 47: Subtle C∞ Fez Qarawiyyin turquoise-amber sanctuary vault balance sharpening 3D fanous & 2D silhouette depth */
+            `radial-gradient(ellipse 68% 19% at 50% 42%, rgba(45, 212, 191, ${(0.032 + 0.010 * Math.sin(tSec * 1.06 + 0.8)).toFixed(3)}) 0%, rgba(245, 199, 107, ${(0.018 + 0.006 * Math.cos(tSec * 0.94)).toFixed(3)}) 46%, transparent 76%)`,
           ].join(", "),
           pointerEvents: "none",
         }}
