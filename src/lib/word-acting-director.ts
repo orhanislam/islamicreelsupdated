@@ -140,6 +140,12 @@ export type ActorBeatKind =
   | "pour_rosewater_flagon_act"
   | "calibrate_brass_orrery_act"
   | "kindle_sapphire_qandil_act"
+  | "pour_pomegranate_syrup_act"
+  | "weave_amber_tasbih_act"
+  | "kindle_jade_mishkat_act"
+  | "gild_lapis_tile_act"
+  | "hoist_qayrawan_lamp_act"
+  | "align_armillary_act"
   | "present_saffron_dates_act"
   | "align_qibla_armillary_act"
   | "raise_emerald_fanous_act";
@@ -269,6 +275,12 @@ export type StageEventKind =
   | "rosewater_petal_mist_veils"
   | "orrery_celestial_meridian_arcs"
   | "sapphire_qandil_cobalt_rays"
+  | "pomegranate_ruby_mist_veils"
+  | "amber_tasbih_golden_constellation"
+  | "jade_mishkat_sanctuary_rays"
+  | "samarkand_lapis_star_shimmer"
+  | "qayrawan_chandelier_gold_rays"
+  | "armillary_meridian_zenith_rings"
   | "saffron_honey_warmth_motes"
   | "qibla_armillary_azimuth_arcs"
   | "emerald_fanous_sanctuary_rays";
@@ -975,21 +987,21 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
-    re: /^(шафран.*фурм|меджул.*шафран|поднася.*шафран.*фурм)/iu,
-    actorKind: "present_saffron_dates_act",
-    stageKind: "saffron_honey_warmth_motes",
+    re: /^(наров.*сироп|цвят.*нар.*шербет|кристал.*гараф.*нар|наров)/iu,
+    actorKind: "pour_pomegranate_syrup_act",
+    stageKind: "pomegranate_ruby_mist_veils",
     priority: 10,
   },
   {
-    re: /^(кибл.*армиляр|азимут.*кибл|настройва.*кибл.*сфер)/iu,
-    actorKind: "align_qibla_armillary_act",
-    stageKind: "qibla_armillary_azimuth_arcs",
+    re: /^(кехлибар.*тесбих|броениц.*кехлибар|ниж.*тесбих|тесбих)/iu,
+    actorKind: "weave_amber_tasbih_act",
+    stageKind: "amber_tasbih_golden_constellation",
     priority: 10,
   },
   {
-    re: /^(изумруд.*фанус|дворен.*изумруд.*фенер|окач.*изумруд.*фанус)/iu,
-    actorKind: "raise_emerald_fanous_act",
-    stageKind: "emerald_fanous_sanctuary_rays",
+    re: /^(нефрит.*мишкат|нефрит.*фенер|двор.*нефрит|нефрит)/iu,
+    actorKind: "kindle_jade_mishkat_act",
+    stageKind: "jade_mishkat_sanctuary_rays",
     priority: 10,
   },
   {
@@ -1128,6 +1140,42 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(астролаб|зенит|решетк.*звезд)/iu,
     actorKind: "align_astrolabe_act",
     stageKind: "astrolabe_zenith_star_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(лазур|самарканд|мозайк)/iu,
+    actorKind: "gild_lapis_tile_act",
+    stageKind: "samarkand_lapis_star_shimmer",
+    priority: 10,
+  },
+  {
+    re: /^(кайруан|полилей|лебедк)/iu,
+    actorKind: "hoist_qayrawan_lamp_act",
+    stageKind: "qayrawan_chandelier_gold_rays",
+    priority: 10,
+  },
+  {
+    re: /^(армилар|меридиан.*сфер|пръстен.*звезд)/iu,
+    actorKind: "align_armillary_act",
+    stageKind: "armillary_meridian_zenith_rings",
+    priority: 10,
+  },
+  {
+    re: /^(шафран.*фурм|меджул.*шафран|поднася.*шафран.*фурм)/iu,
+    actorKind: "present_saffron_dates_act",
+    stageKind: "saffron_honey_warmth_motes",
+    priority: 10,
+  },
+  {
+    re: /^(кибл.*армиляр|азимут.*кибл|настройва.*кибл.*сфер)/iu,
+    actorKind: "align_qibla_armillary_act",
+    stageKind: "qibla_armillary_azimuth_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(изумруд.*фанус|дворен.*изумруд.*фенер|окач.*изумруд.*фанус)/iu,
+    actorKind: "raise_emerald_fanous_act",
+    stageKind: "emerald_fanous_sanctuary_rays",
     priority: 10,
   },
   {

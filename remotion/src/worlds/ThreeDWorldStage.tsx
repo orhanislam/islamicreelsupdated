@@ -308,12 +308,42 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
-        {/* Pass 42: Symmetrical low-poly brass-and-emerald sanctuary courtyard fanous octagrams with C∞ gentle sway */}
+        {/* Pass 42: Low-poly suspended jade-and-gold courtyard mishkat arch rings with C∞ harmonic sway */}
+        {[-2.48, 2.48].map((jx, ji) => {
+          const jSway = Math.sin(tSec * 1.05 + ji * 1.9) * 0.22;
+          const jGlow = 0.86 + 0.14 * Math.sin(tSec * 2.5 + ji * 1.4);
+          return (
+            <group key={`pass42-jade-mishkat-ring-${ji}`} position={[jx, 1.82, -6.2]} rotation={[0.14, jSway, 0]}>
+              <mesh>
+                <torusGeometry args={[0.20, 0.020, 6, 16]} />
+                <meshStandardMaterial
+                  color="#F5C76B"
+                  emissive="#D99A2E"
+                  emissiveIntensity={0.58 * jGlow}
+                  metalness={0.86}
+                  roughness={0.22}
+                />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.078, 0]} />
+                <meshStandardMaterial
+                  color="#6EE7B7"
+                  emissive="#10B981"
+                  emissiveIntensity={0.94 * jGlow}
+                  metalness={0.36}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
+        {/* Pass 44: Symmetrical low-poly brass-and-emerald sanctuary courtyard fanous octagrams with C∞ gentle sway */}
         {[-1.56, 1.56].map((fx, fi) => {
           const swayZ = Math.sin(tSec * 1.05 + fi * 1.9) * 0.06;
           const fGlow = 0.85 + 0.15 * Math.sin(tSec * 2.5 + fi * 1.4);
           return (
-            <group key={`pass42-emerald-fanous-${fi}`} position={[fx, 1.72, -4.65]} rotation={[0, 0, swayZ]}>
+            <group key={`pass44-emerald-fanous-${fi}`} position={[fx, 1.72, -4.65]} rotation={[0, 0, swayZ]}>
               <mesh position={[0, 0.14, 0]}>
                 <coneGeometry args={[0.12, 0.14, 8]} />
                 <meshStandardMaterial color="#D9A441" metalness={0.86} roughness={0.22} />
@@ -673,6 +703,39 @@ const SceneContents: React.FC<{
                     <mesh position={[0, -0.46, 0]}>
                       <coneGeometry args={[0.11, 0.12, 6]} />
                       <meshStandardMaterial color={accentColor} metalness={0.84} roughness={0.22} />
+                    </mesh>
+                  </group>
+                );
+              })}
+              {/* Pass 41: Twin low-poly pierced-brass Qayrawan multi-tier sanctuary chandeliers with C∞ pendulum sway */}
+              {[-2.24, 2.24].map((qx, qi) => {
+                const qSway = Math.sin(tSec * 1.38 + qi * 1.7) * 0.055;
+                const qGlow = 0.86 + 0.16 * Math.sin(tSec * 2.25 + qi * 1.5);
+                return (
+                  <group key={`arch-qayrawan-chandelier-${qi}`} position={[qx, 3.72, -1.05]} rotation={[0, 0, qSway]}>
+                    <mesh position={[0, -0.28, 0]}>
+                      <cylinderGeometry args={[0.012, 0.012, 0.56, 6]} />
+                      <meshStandardMaterial color={accentColor} metalness={0.86} roughness={0.22} />
+                    </mesh>
+                    <mesh position={[0, -0.60, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                      <torusGeometry args={[0.16, 0.024, 6, 12]} />
+                      <meshStandardMaterial
+                        color="#F5C76B"
+                        emissive="#F59E0B"
+                        emissiveIntensity={0.96 * qGlow}
+                        metalness={0.86}
+                        roughness={0.20}
+                      />
+                    </mesh>
+                    <mesh position={[0, -0.74, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                      <torusGeometry args={[0.10, 0.018, 6, 10]} />
+                      <meshStandardMaterial
+                        color="#FEF08A"
+                        emissive="#F59E0B"
+                        emissiveIntensity={1.12 * qGlow}
+                        metalness={0.84}
+                        roughness={0.18}
+                      />
                     </mesh>
                   </group>
                 );

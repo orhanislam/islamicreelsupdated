@@ -383,6 +383,22 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 }}
               />
             ))}
+            {/* Pass 41: C∞ Samarkand lapis-gold lower arch keystone hairline balancing glass_quote crown */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                bottom: 18,
+                left: "50%",
+                width: 82,
+                height: 1.5,
+                borderRadius: 999,
+                background: `linear-gradient(90deg, transparent 0%, rgba(96, 165, 250, 0.62) 30%, ${palette.accent} 50%, rgba(96, 165, 250, 0.62) 70%, transparent 100%)`,
+                transform: `translateX(-50%) scaleX(${(0.72 + 0.28 * sheenEnv).toFixed(3)})`,
+                opacity: (0.44 + 0.28 * sheenEnv).toFixed(3),
+                pointerEvents: "none",
+              }}
+            />
             {/* Pass 30: C∞ luminous corner filigree crown ticks framing glass_quote safe-zone silhouette */}
             {/* Pass 34: Symmetrical C∞ four-corner golden architectural filigree ticks balancing glass_quote card */}
             {[
@@ -500,6 +516,22 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                     background: `linear-gradient(90deg, transparent 0%, ${palette.accent} 30%, #FFF9D6 50%, ${palette.accent} 70%, transparent 100%)`,
                     boxShadow: `0 0 10px ${palette.accentGlow}`,
                     opacity: Math.min(1, Math.max(0, rightEnter)) * 0.9,
+                  }}
+                />
+                {/* Pass 42: C∞ jade-gold sanctuary micro-filigree top edge shimmer balancing comparison_split eternal card */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    top: 6,
+                    left: "50%",
+                    width: 88,
+                    height: 2,
+                    borderRadius: 999,
+                    background: `linear-gradient(90deg, transparent 0%, rgba(110, 231, 183, 0.72) 32%, ${palette.accent} 50%, rgba(110, 231, 183, 0.72) 68%, transparent 100%)`,
+                    transform: `translateX(-50%) scaleX(${(0.72 + 0.28 * splitSheenEnv).toFixed(3)})`,
+                    opacity: (0.45 + 0.28 * splitSheenEnv).toFixed(3),
+                    pointerEvents: "none",
                   }}
                 />
               </div>
@@ -979,7 +1011,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                   pointerEvents: "none",
                 }}
               />
-              {/* Pass 42: C∞ emerald-gold sanctuary micro-compass diamond spark centering lower card horizon */}
+              {/* Pass 44: C∞ emerald-gold sanctuary micro-compass diamond spark centering lower card horizon */}
               <div
                 aria-hidden="true"
                 style={{

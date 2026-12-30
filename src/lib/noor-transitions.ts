@@ -95,6 +95,10 @@ export type NoorTransitionKind =
   | "mishkat_amber_dome_curtain"
   | "sapphire_qandil_star_prism"
   | "orrery_meridian_gold_iris"
+  | "jade_mishkat_emerald_prism"
+  | "lapis_folio_gold_curtain"
+  | "samarkand_lapis_star_bloom"
+  | "qayrawan_mihrab_amber_curtain"
   | "emerald_fanous_prism_bloom"
   | "qibla_armillary_meridian_sweep";
 
@@ -112,7 +116,17 @@ export function resolveNoorTransitionDurationSec(
     kind === "emerald_fanous_prism_bloom" ||
     kind === "qibla_armillary_meridian_sweep"
   ) {
-    base = 1.067; // 64 intermediate frames @ 60fps for Pass 42 emerald fanous prism bloom & Qibla armillary meridian sweep
+    base = 1.100; // 66 intermediate frames @ 60fps for Pass 44 emerald fanous prism bloom & Qibla armillary meridian sweep
+  } else if (
+    kind === "samarkand_lapis_star_bloom" ||
+    kind === "qayrawan_mihrab_amber_curtain"
+  ) {
+    base = 1.067; // 64 intermediate frames @ 60fps for Pass 41 samarkand lapis star bloom & qayrawan mihrab amber curtain
+  } else if (
+    kind === "jade_mishkat_emerald_prism" ||
+    kind === "lapis_folio_gold_curtain"
+  ) {
+    base = 1.067; // 64 intermediate frames @ 60fps for Pass 42 jade mishkat emerald prism & lapis folio gold curtain
   } else if (
     kind === "shamsa_gold_rosette_bloom" ||
     kind === "mishkat_amber_dome_curtain" ||
@@ -317,6 +331,10 @@ export function pickTransitionKind(
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
       "emerald_fanous_prism_bloom",
+      "samarkand_lapis_star_bloom",
+      "qayrawan_mihrab_amber_curtain",
+      "jade_mishkat_emerald_prism",
+      "lapis_folio_gold_curtain",
       "sapphire_qandil_star_prism",
       "shamsa_gold_rosette_bloom",
       "mishkat_amber_dome_curtain",
@@ -4466,6 +4484,195 @@ export function renderShotTransition(params: {
       ctx.lineWidth = 5.5;
       ctx.beginPath();
       ctx.ellipse(cx, cy, r * 0.86, r * 0.38, rot, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "jade_mishkat_emerald_prism") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const maxW = W * 0.62;
+    const maxH = H * 0.64;
+    const hw = ease * maxW;
+    const hh = ease * maxH;
+    const pulse = Math.sin(u * Math.PI);
+    const traceJadeArch = (rw: number, rh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - rh * 1.06);
+      ctx.quadraticCurveTo(cx + rw * 0.88, cy - rh * 0.48, cx + rw, cy + rh * 0.28);
+      ctx.lineTo(cx + rw, cy + rh * 1.04);
+      ctx.lineTo(cx - rw, cy + rh * 1.04);
+      ctx.lineTo(cx - rw, cy + rh * 0.28);
+      ctx.quadraticCurveTo(cx - rw * 0.88, cy - rh * 0.48, cx, cy - rh * 1.06);
+      ctx.closePath();
+    };
+    if (hw > 2 && hh > 2) {
+      ctx.save();
+      traceJadeArch(hw, hh);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && hw > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#34D399", pulse * 0.50);
+      ctx.lineWidth = 18;
+      traceJadeArch(hw, hh);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FEF08A", pulse * 0.66);
+      ctx.lineWidth = 5.5;
+      traceJadeArch(hw * 0.92, hh * 0.92);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "lapis_folio_gold_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const maxW = W * 0.56;
+    const maxH = H * 0.56;
+    const hw = ease * maxW;
+    const hh = ease * maxH;
+    const pulse = Math.sin(u * Math.PI);
+    const notch = hh * 0.14 * pulse;
+    const traceFolio = (rw: number, rh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - rw, cy - rh);
+      ctx.lineTo(cx, cy - rh + notch);
+      ctx.lineTo(cx + rw, cy - rh);
+      ctx.lineTo(cx + rw, cy + rh);
+      ctx.lineTo(cx, cy + rh - notch);
+      ctx.lineTo(cx - rw, cy + rh);
+      ctx.closePath();
+    };
+    if (hw > 2 && hh > 2) {
+      ctx.save();
+      traceFolio(hw, hh);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && hw > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#3B82F6", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceFolio(hw, hh);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FDE68A", pulse * 0.68);
+      ctx.lineWidth = 5.5;
+      traceFolio(hw * 0.92, hh * 0.92);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "samarkand_lapis_star_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const maxR = Math.hypot(W, H) * 0.68;
+    const rad = maxR * ease;
+    const rot = ease * 0.42;
+    const pulse = Math.sin(u * Math.PI);
+    const traceSamarkandStar = (r: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? r : r * 0.72;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceSamarkandStar(rad, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#60A5FA", pulse * 0.46);
+      ctx.lineWidth = 18;
+      traceSamarkandStar(rad, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FEF08A", pulse * 0.68);
+      ctx.lineWidth = 5.5;
+      traceSamarkandStar(rad * 0.84, -rot * 0.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "qayrawan_mihrab_amber_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.66 * ease;
+    const halfH = H * 0.66 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceQayrawanArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.06);
+      ctx.bezierCurveTo(cx + hw * 0.94, cy - hh * 0.54, cx + hw * 1.06, cy + hh * 0.34, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.06, cy + hh * 0.34, cx - hw * 0.94, cy - hh * 0.54, cx, cy - hh * 1.06);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceQayrawanArch(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceQayrawanArch(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FFF8DC", pulse * 0.66);
+      ctx.lineWidth = 5.5;
+      traceQayrawanArch(halfW * 0.88, halfH * 0.88);
       ctx.stroke();
       ctx.restore();
     }

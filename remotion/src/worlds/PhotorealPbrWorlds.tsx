@@ -767,6 +767,27 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 <meshStandardMaterial color="#FEF08A" metalness={0.90} roughness={0.16} />
               </mesh>
             </group>
+            {/* Pass 41: Turned walnut & brass celestial armillary sphere pedestal balancing sanctuary aisle symmetry */}
+            <group position={[1.48, 0, isStudy ? -2.25 : -3.25]}>
+              <mesh position={[0, 0.42, 0]}>
+                <cylinderGeometry args={[0.12, 0.16, 0.84, 8]} />
+                <meshStandardMaterial color="#5C3A21" roughness={0.40} metalness={0.18} />
+              </mesh>
+              <mesh position={[0, 1.00, 0]} rotation={[tSec * 0.35, tSec * 0.50, 0]}>
+                <torusGeometry args={[0.165, 0.020, 8, 16]} />
+                <meshStandardMaterial
+                  color="#F5C76B"
+                  emissive="#D99A2E"
+                  emissiveIntensity={0.48 + 0.16 * Math.sin(tSec * 2.0 + 0.8)}
+                  metalness={0.88}
+                  roughness={0.18}
+                />
+              </mesh>
+              <mesh position={[0, 1.00, 0]} rotation={[Math.PI / 2, -tSec * 0.58, 0.35]}>
+                <torusGeometry args={[0.115, 0.015, 6, 14]} />
+                <meshStandardMaterial color="#93C5FD" emissive="#3B82F6" emissiveIntensity={0.34} metalness={0.78} roughness={0.20} />
+              </mesh>
+            </group>
             {/* Pass 30: Twin sculpted brass-capped sanctuary aisle threshold plinth finials with C∞ warm bounce */}
             {[-1.56, 1.56].map((px, pi) => (
               <mesh key={`pbr-aisle-finial-${pi}`} position={[px, 0.24, isStudy ? -1.85 : -2.65]}>
@@ -925,9 +946,31 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
-            {/* Pass 42: Symmetrical PBR fluted marble & brass Qibla armillary pedestals framing sanctuary horizon */}
+            {/* Pass 42: Symmetrical PBR fluted marble & jade-glass courtyard mishkat pedestals framing sanctuary colonnade */}
+            {[-1.38, 1.38].map((jx, ji) => (
+              <group key={`pass42-jade-mishkat-pedestal-${ji}`} position={[jx, 0, isStudy ? -2.65 : -3.95]}>
+                <mesh position={[0, 0.26, 0]}>
+                  <cylinderGeometry args={[0.08, 0.11, 0.52, 8]} />
+                  <meshStandardMaterial map={marbleTex} roughness={0.32} metalness={0.12} />
+                </mesh>
+                <mesh position={[0, 0.64, 0]}>
+                  <cylinderGeometry args={[0.09, 0.072, 0.26, 8]} />
+                  <meshStandardMaterial
+                    color="#6EE7B7"
+                    emissive="#10B981"
+                    emissiveIntensity={(0.88 + 0.20 * Math.sin(tSec * 2.25 + ji * 1.6)) * warmFlicker}
+                    roughness={0.18}
+                  />
+                </mesh>
+                <mesh position={[0, 0.84, 0]}>
+                  <coneGeometry args={[0.105, 0.13, 8]} />
+                  <meshStandardMaterial color="#D9A441" metalness={0.86} roughness={0.22} />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 44: Symmetrical PBR fluted marble & brass Qibla armillary pedestals framing sanctuary horizon */}
             {[-2.04, 2.04].map((ax, ai) => (
-              <group key={`pass42-qibla-armillary-pedestal-${ai}`} position={[ax, 0, isStudy ? -2.25 : -3.45]}>
+              <group key={`pass44-qibla-armillary-pedestal-${ai}`} position={[ax, 0, isStudy ? -2.25 : -3.45]}>
                 <mesh position={[0, 0.30, 0]}>
                   <cylinderGeometry args={[0.08, 0.11, 0.60, 8]} />
                   <meshStandardMaterial map={marbleTex} roughness={0.32} metalness={0.14} />

@@ -125,6 +125,7 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
       {/* Pass 34: Unified single-pass multi-gradient sanctuary lighting compositor (eliminates multi-layer DOM overdraw while enriching contrast & warm amber-emerald depth) */}
       {/* Pass 37: Consolidated chiaroscuro rim-contrast + emerald-qandil zenith balance in single GPU-friendly compositor pass */}
       {/* Pass 38: True single-pass sanctuary lighting compositor — folds Pass 33 chiaroscuro rim + adds C∞ Andalusian amber-lapis mishkat vault aura */}
+      {/* Pass 41: Single-pass Samarkand lapis-gold clerestory vault depth accent (zero extra DOM layers) */}
       <AbsoluteFill
         style={{
           background: [
@@ -140,7 +141,10 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
             `radial-gradient(ellipse 68% 18% at 50% 50%, rgba(94, 234, 212, ${(0.032 + 0.010 * Math.sin(tSec * 1.08 + 0.8)).toFixed(3)}) 0%, transparent 74%)`,
             /* Pass 40: Subtle C∞ sapphire-gold sanctuary twilight vault balance sharpening 3D arch & 2D storyteller contrast */
             `radial-gradient(ellipse 72% 22% at 50% 34%, rgba(96, 165, 250, ${(0.034 + 0.011 * Math.sin(tSec * 1.02 + 0.5)).toFixed(3)}) 0%, transparent 74%)`,
-            /* Pass 42: Subtle C∞ Samarkand emerald-saffron sanctuary horizon luminescence harmonizing 3D fanous & 2D silhouette */
+            /* Pass 42: Subtle C∞ jade-gold sanctuary floor-arch caustic lift unifying 3D architecture & 2D silhouette depth */
+            `radial-gradient(ellipse 66% 18% at 50% 60%, rgba(52, 211, 153, ${(0.032 + 0.010 * Math.sin(tSec * 1.14 + 0.7)).toFixed(3)}) 0%, transparent 74%)`,
+            `radial-gradient(ellipse 66% 18% at 50% 24%, rgba(96, 165, 250, ${(0.028 + 0.010 * Math.sin(tSec * 1.02 + 1.2)).toFixed(3)}) 0%, transparent 74%)`,
+            /* Pass 44: Subtle C∞ Samarkand emerald-saffron sanctuary horizon luminescence harmonizing 3D fanous & 2D silhouette */
             `radial-gradient(ellipse 70% 20% at 50% 56%, rgba(110, 231, 183, ${(0.032 + 0.010 * Math.sin(tSec * 1.06 + 0.7)).toFixed(3)}) 0%, transparent 74%)`,
           ].join(", "),
           pointerEvents: "none",

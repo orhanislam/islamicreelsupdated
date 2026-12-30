@@ -129,6 +129,10 @@ export type DawahLightingMoodId =
   | "fez_cedar_clepsydra_duha"
   | "sapphire_mihrab_tahajjud_glow"
   | "andalusian_rosewater_fajr_mist"
+  | "granada_jade_mishkat_maghrib"
+  | "samarkand_lapis_folio_fajr"
+  | "samarkand_lapis_gold_duha"
+  | "qayrawan_cedar_amber_maghrib"
   | "samarkand_emerald_fanous_tahajjud"
   | "damascus_saffron_courtyard_duha";
 
@@ -284,6 +288,10 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "fez_cedar_clepsydra_duha",
   "sapphire_mihrab_tahajjud_glow",
   "andalusian_rosewater_fajr_mist",
+  "granada_jade_mishkat_maghrib",
+  "samarkand_lapis_folio_fajr",
+  "samarkand_lapis_gold_duha",
+  "qayrawan_cedar_amber_maghrib",
   "samarkand_emerald_fanous_tahajjud",
   "damascus_saffron_courtyard_duha",
 ] as const;
@@ -2167,6 +2175,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.28,
     warmthShift: 0.56,
   },
+  samarkand_lapis_gold_duha: {
+    id: "samarkand_lapis_gold_duha",
+    labelBg: "Самарканд — Лазурна Мозайка и Златен Духа",
+    skyTopTint: "#0D1B3E",
+    skyBottomTint: "#3B6CB7",
+    accentGlow: "#FDE68A",
+    shadowTint: "#060D1F",
+    fogColor: "rgba(147, 197, 253, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.26,
+    warmthShift: 0.44,
+  },
+  qayrawan_cedar_amber_maghrib: {
+    id: "qayrawan_cedar_amber_maghrib",
+    labelBg: "Кайруан — Кедров Полилей и Кехлибарен Магриб",
+    skyTopTint: "#1C1216",
+    skyBottomTint: "#9A5B2C",
+    accentGlow: "#FCD34D",
+    shadowTint: "#0D0708",
+    fogColor: "rgba(245, 158, 11, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: 0.30,
+    warmthShift: 0.62,
+  },
   walnut_roastery_warmth: {
     id: "walnut_roastery_warmth",
     labelBg: "Орехов Бар & Топъл Кехлибар",
@@ -2244,6 +2278,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     overlayAlpha: 0.19,
     sunAngleRad: 0.28,
     warmthShift: 0.34,
+  },
+  granada_jade_mishkat_maghrib: {
+    id: "granada_jade_mishkat_maghrib",
+    labelBg: "Гранада Нефритен Мишкат Магриб",
+    skyTopTint: "#06211C",
+    skyBottomTint: "#0E4F42",
+    accentGlow: "#F5D06B",
+    shadowTint: "#041411",
+    fogColor: "rgba(52, 211, 153, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: -0.26,
+    warmthShift: 0.14,
+  },
+  samarkand_lapis_folio_fajr: {
+    id: "samarkand_lapis_folio_fajr",
+    labelBg: "Самарканд Лазурен Фолио Фаджр",
+    skyTopTint: "#0B1638",
+    skyBottomTint: "#24438E",
+    accentGlow: "#FDE68A",
+    shadowTint: "#060C1E",
+    fogColor: "rgba(147, 197, 253, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.20,
+    sunAngleRad: 0.22,
+    warmthShift: -0.16,
   },
   samarkand_emerald_fanous_tahajjud: {
     id: "samarkand_emerald_fanous_tahajjud",
@@ -2519,6 +2579,12 @@ export type CinemaTransitionId =
   | "orrery_celestial_meridian_iris"
   | "sapphire_qandil_cobalt_veil"
   | "mashrabiya_cedar_lattice_parting"
+  | "jade_mishkat_arch_iris"
+  | "amber_tasbih_meridian_veil"
+  | "lapis_muhaqqaq_folio_unfurl"
+  | "lapis_muqarnas_vault_iris"
+  | "samarkand_calligraphy_scroll_unfurl"
+  | "qayrawan_lantern_arch_curtain"
   | "qibla_armillary_azimuth_iris"
   | "emerald_fanous_sanctuary_veil"
   | "iznik_octagram_tile_parting";
@@ -2701,6 +2767,12 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "orrery_celestial_meridian_iris",
   "sapphire_qandil_cobalt_veil",
   "mashrabiya_cedar_lattice_parting",
+  "jade_mishkat_arch_iris",
+  "amber_tasbih_meridian_veil",
+  "lapis_muhaqqaq_folio_unfurl",
+  "lapis_muqarnas_vault_iris",
+  "samarkand_calligraphy_scroll_unfurl",
+  "qayrawan_lantern_arch_curtain",
   "qibla_armillary_azimuth_iris",
   "emerald_fanous_sanctuary_veil",
   "iznik_octagram_tile_parting",
