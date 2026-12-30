@@ -608,6 +608,20 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                   transform: `translateY(${interpolate(enter, [0, 1], [16, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px)`,
                 }}
               >
+                {/* Pass 24: C2 spring-driven golden crown diamond crest framing kinetic_stat */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    width: 9,
+                    height: 9,
+                    margin: "0 auto 10px",
+                    borderRadius: 2,
+                    background: "#FFFBE6",
+                    border: `1.5px solid ${palette.accent}`,
+                    boxShadow: `0 0 14px ${palette.accentGlow}`,
+                    transform: `rotate(45deg) scale(${interpolate(enter, [0, 1], [0.2, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }).toFixed(3)})`,
+                  }}
+                />
                 {beat.headlineTop}
               </div>
               <div

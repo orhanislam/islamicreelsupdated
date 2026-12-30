@@ -553,6 +553,19 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               );
             })}
+            {/* Pass 24: Inlaid octagonal brass floor compass medallion with C∞ specular breath grounding PBR aisle */}
+            <mesh
+              rotation={[-Math.PI / 2, 0, Math.PI / 8 + Math.sin(tSec * 0.35) * 0.04]}
+              position={[0, 0.018, isStudy ? -1.85 : -2.65]}
+            >
+              <ringGeometry args={[0.42, 0.56, 8]} />
+              <meshBasicMaterial
+                color="#FDE68A"
+                transparent
+                opacity={(0.14 + 0.05 * Math.sin(tSec * 1.75)) * warmFlicker}
+                depthWrite={false}
+              />
+            </mesh>
             {/* Pass 15: Sculpted brass sanctuary wall sconces with deterministic C∞ warm flame breath */}
             {[-2.05, 2.05].map((wx, wi) => (
               <group key={`pbr-sconce-${wi}`} position={[wx, 2.18, isStudy ? -3.55 : -5.18]}>

@@ -703,7 +703,10 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "sanctuary_qandil_gold_veil" ||
     t === "qandil_star_aperture_bloom" ||
     t === "ibrik_water_arc_curtain" ||
-    t === "muqarnas_tiered_arch_part"
+    t === "muqarnas_tiered_arch_part" ||
+    t === "zellige_octagram_petal_iris" ||
+    t === "zamzam_arch_cascade_curtain" ||
+    t === "candelabra_tri_arch_reveal"
   );
 }
 
@@ -5267,6 +5270,131 @@ export function compositeExtendedCinemaTransition(params: {
           }
         }
       }, rimA, 0.98);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "zellige_octagram_petal_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.62, H * 0.62);
+    const r = e * maxR;
+    const rot = e * Math.PI * 0.25;
+    const traceOctagram = (rad: number, angOff: number) => {
+      ctx.beginPath();
+      const spikes = 8;
+      for (let i = 0; i < spikes * 2; i++) {
+        const a = (i / (spikes * 2)) * Math.PI * 2 + angOff;
+        const rr = i % 2 === 0 ? rad : rad * 0.72;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 1.5) {
+      ctx.save();
+      traceOctagram(r, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.74;
+    if (rimA > 0.01 && r > 4) {
+      strokeOpticalGoldRim(() => {
+        traceOctagram(r, rot);
+      }, rimA, 1.04);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "zamzam_arch_cascade_curtain") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const sweepY = e * (H + 220) - 80;
+    const bow = Math.sin(t * Math.PI) * 104;
+    if (sweepY > -60) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(W, 0);
+      ctx.lineTo(W, sweepY - bow * 0.65);
+      ctx.quadraticCurveTo(W * 0.75, sweepY + bow, W * 0.5, sweepY - bow * 0.25);
+      ctx.quadraticCurveTo(W * 0.25, sweepY + bow, 0, sweepY - bow * 0.65);
+      ctx.closePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.74;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.moveTo(0, sweepY - bow * 0.65);
+        ctx.quadraticCurveTo(W * 0.25, sweepY + bow, W * 0.5, sweepY - bow * 0.25);
+        ctx.quadraticCurveTo(W * 0.75, sweepY + bow, W, sweepY - bow * 0.65);
+      }, rimA, 1.0);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "candelabra_tri_arch_reveal") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const centers = [W * 0.18, W * 0.5, W * 0.82];
+    const halfWs = centers.map((_, i) => {
+      const lag = i === 1 ? 0 : 0.12;
+      const localE = easeInOutCubic(clamp01((e * 1.18 - lag) / 0.92));
+      return W * 0.24 * localE;
+    });
+    if (halfWs.some((hw) => hw > 1)) {
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < centers.length; i++) {
+        const hw = halfWs[i];
+        if (hw > 0.5) {
+          ctx.rect(centers[i] - hw, 0, hw * 2, H);
+        }
+      }
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.72;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        for (let i = 0; i < centers.length; i++) {
+          const hw = halfWs[i];
+          if (hw > 1) {
+            ctx.moveTo(centers[i] - hw, 0);
+            ctx.lineTo(centers[i] - hw, H);
+            ctx.moveTo(centers[i] + hw, 0);
+            ctx.lineTo(centers[i] + hw, H);
+          }
+        }
+      }, rimA, 0.96);
     }
     if (t > 0.96) {
       ctx.save();
