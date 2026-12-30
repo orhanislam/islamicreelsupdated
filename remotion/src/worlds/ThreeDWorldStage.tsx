@@ -337,6 +337,35 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
+        {/* Pass 44: Low-poly suspended Bukhara turquoise-and-gold octagonal dome crown lantern rings with C∞ harmonic sway */}
+        {[-2.86, 2.86].map((bx, bi) => {
+          const bSway = Math.sin(tSec * 0.98 + bi * 2.1) * 0.20;
+          const bGlow = 0.86 + 0.14 * Math.sin(tSec * 2.4 + bi * 1.5);
+          return (
+            <group key={`pass44-bukhara-dome-ring-${bi}`} position={[bx, 2.12, -6.9]} rotation={[0.12, bSway, 0]}>
+              <mesh>
+                <torusGeometry args={[0.21, 0.020, 6, 16]} />
+                <meshStandardMaterial
+                  color="#2DD4BF"
+                  emissive="#0D9488"
+                  emissiveIntensity={0.62 * bGlow}
+                  metalness={0.78}
+                  roughness={0.22}
+                />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.080, 0]} />
+                <meshStandardMaterial
+                  color="#FDE68A"
+                  emissive="#D97706"
+                  emissiveIntensity={0.92 * bGlow}
+                  metalness={0.42}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
 
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (

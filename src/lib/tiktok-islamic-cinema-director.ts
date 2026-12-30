@@ -2015,6 +2015,12 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                           ? "kindle_jade_courtyard_mishkat"
                         : /(мухаккак|лазур.*мусхаф|лазур.*фолио)/iu.test(cl.text)
                           ? "illuminate_lapis_muhaqqaq_folio"
+                        : /(бухар.*тюркоаз.*купол|полир.*купол.*полумесец|пясъчник.*шпил)/iu.test(cl.text)
+                          ? "polish_bukhara_turquoise_finial_sanctuary"
+                        : /(дамаск.*кехлибар.*кандил|издиг.*кехлибар.*кандил|орехов.*стойк.*кандил)/iu.test(cl.text)
+                          ? "hoist_damascus_amber_qandil_arch"
+                        : /(кордоб.*сулюс|позлат.*сулюс.*пано|кедр.*статив.*сулюс)/iu.test(cl.text)
+                          ? "inscribe_cordoba_thuluth_sanctuary"
 
                           : /(мабхара|благовон.*тамян|тамян.*жарав)/iu.test(cl.text)
                       ? "kindle_courtyard_brass_mabkhara"
@@ -2106,7 +2112,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(шафран.*мед.*самовар|самарканд.*самовар|смокин.*сусам)/iu.test(cl.text)
+                      ? /(меден.*сусам.*халв|халв.*сусам.*мед|кардамон.*роз.*дала|дала.*роз.*кафе)/iu.test(cl.text)
+                        ? "share_honey_halwa_dallah_hospitality"
+                        : /(шафран.*мед.*самовар|самарканд.*самовар|смокин.*сусам)/iu.test(cl.text)
                         ? "share_saffron_honey_figs_hospitality"
                         : /(маамул|смокин.*орех.*сладк|наров.*сироп)/iu.test(cl.text)
                         ? "share_fig_maamoul_pomegranate_hospitality"

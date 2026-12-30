@@ -202,6 +202,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "gild_lapis_mosaic_easel",
   "hoist_qayrawan_sanctuary_lamp",
   "align_walnut_armillary_meridian",
+  "share_honey_halwa_dallah_hospitality",
+  "polish_bukhara_turquoise_finial_sanctuary",
+  "hoist_damascus_amber_qandil_arch",
+  "inscribe_cordoba_thuluth_sanctuary",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [
