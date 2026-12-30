@@ -1943,7 +1943,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(гранад.*квадрант|кибла.*квадрант|месингов.*квадрант)/iu.test(cl.text)
+                    ? /(самарканд.*секстант|меридиан.*секстант|улуг.*секстант)/iu.test(cl.text)
+                      ? "calibrate_samarkand_sextant_observatory"
+                      : /(кайруан.*полилей|бронз.*полилей|ажур.*полилей)/iu.test(cl.text)
+                        ? "hoist_qayrawan_chandelier_sanctuary"
+                        : /(кайруан.*минбар|тиков.*минбар|резб.*минбар)/iu.test(cl.text)
+                          ? "carve_qayrawan_minbar_workshop"
+                          : /(гранад.*квадрант|кибла.*квадрант|месингов.*квадрант)/iu.test(cl.text)
                       ? "align_granada_qibla_quadrant_courtyard"
                       : /(алхамбр.*кандил|ажур.*кехлибар.*кандил|гранад.*кандил)/iu.test(cl.text)
                         ? "hoist_alhambra_amber_qandil_arch"
@@ -2142,7 +2148,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(орехов.*макруд|фурмов.*макруд|меден.*макруд|дюлев.*чай|шафран.*дюл)/iu.test(cl.text)
+                      ? /(шамфъстък.*баклав|меден.*баклав|топла.*баклав|кардамон.*роз.*чай|дамаск.*самовар)/iu.test(cl.text)
+                        ? "share_pistachio_baklava_cardamom_hospitality"
+                        : /(орехов.*макруд|фурмов.*макруд|меден.*макруд|дюлев.*чай|шафран.*дюл)/iu.test(cl.text)
                         ? "share_maqrud_quince_tea_hospitality"
                         : /(бадем.*бриуат|меден.*бриуат|орехов.*софр.*бриуат)/iu.test(cl.text)
                         ? "share_almond_briouat_sofra_hospitality"

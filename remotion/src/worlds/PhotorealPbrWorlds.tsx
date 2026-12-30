@@ -1105,6 +1105,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {/* Pass 50: Symmetrical PBR carved Samarkand marble & brass meridian sextant pedestals grounding sanctuary colonnade */}
+            {[-2.42, 2.42].map((sx0, si0) => (
+              <group key={`pass50-samarkand-sextant-${si0}`} position={[sx0, 0, isStudy ? -3.32 : -4.78]}>
+                <mesh position={[0, 0.30, 0]}>
+                  <cylinderGeometry args={[0.084, 0.112, 0.60, 8]} />
+                  <meshStandardMaterial color="#D8CFC2" roughness={0.38} metalness={0.08} />
+                </mesh>
+                <mesh position={[0, 0.64, 0]} rotation={[0, Math.sin(tSec * 0.74 + si0) * 0.38, 0]}>
+                  <torusGeometry args={[0.12, 0.017, 6, 12, Math.PI * 0.65]} />
+                  <meshStandardMaterial
+                    color="#D9A441"
+                    emissive="#60A5FA"
+                    emissiveIntensity={(0.36 + 0.14 * Math.sin(tSec * 2.1 + si0)) * warmFlicker}
+                    metalness={0.86}
+                    roughness={0.20}
+                  />
+                </mesh>
+              </group>
+            ))}
           </group>
         )}
 

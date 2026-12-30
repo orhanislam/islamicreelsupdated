@@ -3276,6 +3276,9 @@ export function composeUniqueNurPazarEpisode(params: {
     "alhambra_muqarnas_star_iris",
     "isfahan_turquoise_arch_veil",
     "andalusi_gold_folio_cascade",
+    "qayrawan_teak_rosette_iris",
+    "samarkand_meridian_arc_veil",
+    "bukhara_lapis_gilded_cascade",
 
     "dissolve",
   ];

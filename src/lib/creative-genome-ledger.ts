@@ -144,7 +144,9 @@ export type DawahLightingMoodId =
   | "cordoba_alabaster_twilight_gold"
   | "baghdad_observatory_amber_lapis"
   | "alhambra_amber_muqarnas"
-  | "isfahan_saffron_turquoise";
+  | "isfahan_saffron_turquoise"
+  | "qayrawan_honey_teak_sanctuary"
+  | "samarkand_lapis_meridian_twilight";
 
 
 
@@ -315,6 +317,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "baghdad_observatory_amber_lapis",
   "alhambra_amber_muqarnas",
   "isfahan_saffron_turquoise",
+  "qayrawan_honey_teak_sanctuary",
+  "samarkand_lapis_meridian_twilight",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -2482,6 +2486,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.22,
     warmthShift: 0.12,
   },
+  qayrawan_honey_teak_sanctuary: {
+    id: "qayrawan_honey_teak_sanctuary",
+    labelBg: "Кайруан Меден Тиков Минбар",
+    skyTopTint: "#1C120B",
+    skyBottomTint: "#8C4E22",
+    accentGlow: "#FDE68A",
+    shadowTint: "#110B07",
+    fogColor: "rgba(217, 155, 43, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.27,
+    warmthShift: 0.36,
+  },
+  samarkand_lapis_meridian_twilight: {
+    id: "samarkand_lapis_meridian_twilight",
+    labelBg: "Самарканд Лазурен Меридианен Здрач",
+    skyTopTint: "#08172E",
+    skyBottomTint: "#1B4B7A",
+    accentGlow: "#FEF08A",
+    shadowTint: "#050E1C",
+    fogColor: "rgba(96, 165, 250, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.20,
+    sunAngleRad: 0.22,
+    warmthShift: 0.18,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -2753,7 +2783,10 @@ export type CinemaTransitionId =
   | "saffron_quill_folio_sweep"
   | "alhambra_muqarnas_star_iris"
   | "isfahan_turquoise_arch_veil"
-  | "andalusi_gold_folio_cascade";
+  | "andalusi_gold_folio_cascade"
+  | "qayrawan_teak_rosette_iris"
+  | "samarkand_meridian_arc_veil"
+  | "bukhara_lapis_gilded_cascade";
 
 
 
@@ -2958,6 +2991,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "alhambra_muqarnas_star_iris",
   "isfahan_turquoise_arch_veil",
   "andalusi_gold_folio_cascade",
+  "qayrawan_teak_rosette_iris",
+  "samarkand_meridian_arc_veil",
+  "bukhara_lapis_gilded_cascade",
 ] as const;
 
 export interface ShotVisualDNA {

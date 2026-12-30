@@ -226,6 +226,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "inlay_alhambra_muqarnas_workshop",
   "align_granada_qibla_quadrant_courtyard",
   "hoist_alhambra_amber_qandil_arch",
+  "share_pistachio_baklava_cardamom_hospitality",
+  "carve_qayrawan_minbar_workshop",
+  "calibrate_samarkand_sextant_observatory",
+  "hoist_qayrawan_chandelier_sanctuary",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

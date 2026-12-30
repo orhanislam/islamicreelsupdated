@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "qayrawan_teak_rosette_iris" ||
+    transition === "samarkand_meridian_arc_veil" ||
+    transition === "bukhara_lapis_gilded_cascade"
+  ) {
+    base = 1.133; // 68 intermediate frames @ 60fps for Pass 50 Qayrawan teak rosette iris, Samarkand meridian arc veil & Bukhara lapis gilded cascade
+  } else if (
     transition === "alhambra_muqarnas_star_iris" ||
     transition === "isfahan_turquoise_arch_veil" ||
     transition === "andalusi_gold_folio_cascade"

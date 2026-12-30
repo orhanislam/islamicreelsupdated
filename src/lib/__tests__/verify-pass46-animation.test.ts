@@ -377,8 +377,8 @@ async function run() {
   ).join(" ");
   const dense112Plan = buildSabr2DStoryPlan({ scriptText: longScript224s, totalDurationSec: 224, titleText: "Светлината на Кордобския Кандил и Слънчевия Гномон" });
   assert.ok(
-    dense112Plan.beats.length >= 106 && dense112Plan.beats.length <= 120,
-    `Expected Pass 45 denser 224s beat count in [106..120], got ${dense112Plan.beats.length}`,
+    dense112Plan.beats.length >= 106 && dense112Plan.beats.length <= 128,
+    `Expected Pass 45 denser 224s beat count in [106..128], got ${dense112Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

@@ -368,7 +368,13 @@ export type Sabr2DActionId =
   | "align_granada_brass_qibla_quadrant"
   | "gild_andalusi_parchment_codex"
   | "hoist_alhambra_pierced_amber_qandil"
-  | "offer_warm_walnut_date_maqrud_sofra";
+  | "offer_warm_walnut_date_maqrud_sofra"
+  | "carve_qayrawan_teak_minbar_panel"
+  | "pour_damascus_cardamom_rose_samovar"
+  | "calibrate_samarkand_mural_sextant"
+  | "bind_bukhara_lapis_codex_folio"
+  | "hoist_qayrawan_pierced_bronze_chandelier"
+  | "offer_warm_pistachio_baklava_sofra";
 export type Sabr2DPropId =
   | "none"
   | "umbrella_briefcase"
@@ -709,7 +715,13 @@ export type Sabr2DPropId =
   | "marble_granada_quadrant_plinth"
   | "inlaid_walnut_andalusi_scriptorium"
   | "arched_granada_marble_qandil_hoist"
-  | "carved_cedar_maqrud_sofra";
+  | "carved_cedar_maqrud_sofra"
+  | "carved_teak_qayrawan_minbar_bench"
+  | "engraved_silver_damascus_samovar_stand"
+  | "marble_samarkand_sextant_plinth"
+  | "inlaid_walnut_bukhara_bindery_desk"
+  | "arched_sandstone_qayrawan_winch_frame"
+  | "carved_walnut_baklava_sofra";
 
 export interface Sabr2DActorDrawOptions {
   x: number;
@@ -1976,6 +1988,18 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
       return "arched_granada_marble_qandil_hoist";
     case "offer_warm_walnut_date_maqrud_sofra":
       return "carved_cedar_maqrud_sofra";
+    case "carve_qayrawan_teak_minbar_panel":
+      return "carved_teak_qayrawan_minbar_bench";
+    case "pour_damascus_cardamom_rose_samovar":
+      return "engraved_silver_damascus_samovar_stand";
+    case "calibrate_samarkand_mural_sextant":
+      return "marble_samarkand_sextant_plinth";
+    case "bind_bukhara_lapis_codex_folio":
+      return "inlaid_walnut_bukhara_bindery_desk";
+    case "hoist_qayrawan_pierced_bronze_chandelier":
+      return "arched_sandstone_qayrawan_winch_frame";
+    case "offer_warm_pistachio_baklava_sofra":
+      return "carved_walnut_baklava_sofra";
     case "wind_courtyard_sand_clepsydra":
       return "carved_cedar_sand_clepsydra";
     case "pour_hibiscus_courtyard_carafe":
@@ -16607,6 +16631,245 @@ function buildActionPose(
       break;
     }
 
+    // ------------------------------------------------------------------------
+    // 177. CARVE_QAYRAWAN_TEAK_MINBAR_PANEL: Lean over carved teak trestle bench -> guide curved gouge across Qayrawan minbar star-rosette panel
+    // ------------------------------------------------------------------------
+    case "carve_qayrawan_teak_minbar_panel": {
+      const settle = smootherstep(clamp01((beat - 0.04) / 0.26));
+      const carve = smootherstep(clamp01((beat - 0.28) / 0.58));
+      const stroke = Math.sin(carve * Math.PI * 2.5) * 9.5;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + settle * 10 + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-12, 13, settle), y: pelvisY },
+        lowerSpineAngle: lerp(0.03, 0.18, settle) + Math.sin(carve * Math.PI * 2) * 0.02 + breath * 0.012,
+        upperSpineAngle: lerp(0.05, 0.25, settle) + Math.sin(carve * Math.PI * 2) * 0.025 + breath * 0.014,
+        headAngle: lerp(0.06, 0.23, settle) + voice * 0.018,
+        backThighAngle: lerp(-0.06, 0.06, settle),
+        backShinAngle: lerp(-0.05, -0.16, settle),
+        frontThighAngle: lerp(0.09, 0.23, settle),
+        frontShinAngle: lerp(-0.06, -0.19, settle),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(25, 49, settle),
+          y: lerp(pelvisY - 36, pelvisY - 52, settle),
+        },
+        frontHandTarget: {
+          x: lerp(36, 66, settle) + stroke * 0.72,
+          y: lerp(pelvisY - 46, pelvisY - 64, settle) - Math.sin(carve * Math.PI) * 8,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: carve,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 178. POUR_DAMASCUS_CARDAMOM_ROSE_SAMOVAR: Draw steaming cardamom-rose infusion from tall chased silver Damascus samovar into crystal tulip glass
+    // ------------------------------------------------------------------------
+    case "pour_damascus_cardamom_rose_samovar": {
+      const approach = smootherstep(clamp01((beat - 0.05) / 0.28));
+      const pour = smootherstep(clamp01((beat - 0.30) / 0.54));
+      const tilt = Math.sin(pour * Math.PI) * 0.095;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + approach * 8 + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-11, 13, approach), y: pelvisY },
+        lowerSpineAngle: lerp(0.02, 0.14, approach) + tilt + breath * 0.012,
+        upperSpineAngle: lerp(0.04, 0.20, approach) + tilt + breath * 0.014,
+        headAngle: lerp(0.04, 0.17, approach) + tilt * 0.55 + voice * 0.018,
+        backThighAngle: lerp(-0.06, 0.05, approach),
+        backShinAngle: lerp(-0.05, -0.14, approach),
+        frontThighAngle: lerp(0.08, 0.21, approach),
+        frontShinAngle: lerp(-0.06, -0.17, approach),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(23, 47, approach),
+          y: lerp(pelvisY - 35, pelvisY - 52, approach),
+        },
+        frontHandTarget: {
+          x: lerp(35, 63, approach) + Math.sin(pour * Math.PI) * 9.0,
+          y: lerp(pelvisY - 45, pelvisY - 82, approach) - Math.sin(pour * Math.PI) * 10,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: pour,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 179. CALIBRATE_SAMARKAND_MURAL_SEXTANT: Sight along marble & brass Samarkand meridian sextant plinth and sweep alidade arm smoothly
+    // ------------------------------------------------------------------------
+    case "calibrate_samarkand_mural_sextant": {
+      const stance = smootherstep(clamp01((beat - 0.04) / 0.26));
+      const sweep = smootherstep(clamp01((beat - 0.28) / 0.58));
+      const arcPhase = Math.sin(sweep * Math.PI * 1.5);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + stance * 7 + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-12, 12, stance), y: pelvisY },
+        lowerSpineAngle: lerp(0.02, 0.12, stance) - arcPhase * 0.025 + breath * 0.012,
+        upperSpineAngle: lerp(0.04, 0.17, stance) - arcPhase * 0.03 + breath * 0.014,
+        headAngle: lerp(0.04, -0.06, stance) - arcPhase * 0.04 + voice * 0.018,
+        backThighAngle: lerp(-0.06, 0.04, stance),
+        backShinAngle: lerp(-0.05, -0.13, stance),
+        frontThighAngle: lerp(0.08, 0.19, stance),
+        frontShinAngle: lerp(-0.06, -0.16, stance),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(24, 50, stance),
+          y: lerp(pelvisY - 40, pelvisY - 62, stance),
+        },
+        frontHandTarget: {
+          x: lerp(34, 62, stance) + Math.sin(sweep * Math.PI) * 11,
+          y: lerp(pelvisY - 50, pelvisY - 94, stance) - arcPhase * 12,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: sweep,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 180. BIND_BUKHARA_LAPIS_CODEX_FOLIO: Stitch and gold-burnish lapis-blue codex spine on slanted walnut Bukhara bindery desk
+    // ------------------------------------------------------------------------
+    case "bind_bukhara_lapis_codex_folio": {
+      const lean = smootherstep(clamp01((beat - 0.04) / 0.28));
+      const bind = smootherstep(clamp01((beat - 0.30) / 0.56));
+      const glide = Math.sin(bind * Math.PI * 2.0) * 9.0;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + lean * 10 + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-12, 12, lean), y: pelvisY },
+        lowerSpineAngle: lerp(0.03, 0.18, lean) + breath * 0.012,
+        upperSpineAngle: lerp(0.05, 0.26, lean) + breath * 0.014,
+        headAngle: lerp(0.07, 0.25, lean) + voice * 0.018,
+        backThighAngle: lerp(-0.06, 0.05, lean),
+        backShinAngle: lerp(-0.05, -0.15, lean),
+        frontThighAngle: lerp(0.09, 0.22, lean),
+        frontShinAngle: lerp(-0.06, -0.18, lean),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(24, 48, lean),
+          y: lerp(pelvisY - 38, pelvisY - 56, lean),
+        },
+        frontHandTarget: {
+          x: lerp(36, 63, lean) + glide * 0.72,
+          y: lerp(pelvisY - 48, pelvisY - 68, lean) - Math.sin(bind * Math.PI) * 7.5,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: bind,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 181. HOIST_QAYRAWAN_PIERCED_BRONZE_CHANDELIER: Pull braided winch cord on arched sandstone frame to raise tiered pierced-bronze Qayrawan mosque chandelier
+    // ------------------------------------------------------------------------
+    case "hoist_qayrawan_pierced_bronze_chandelier": {
+      const grasp = smootherstep(clamp01((beat - 0.04) / 0.24));
+      const hoist = smootherstep(clamp01((beat - 0.26) / 0.58));
+      const pullCycle = Math.sin(hoist * Math.PI * 2.0) * 11;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + grasp * 6 + Math.sin(hoist * Math.PI) * 5 + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-10, 12, grasp), y: pelvisY },
+        lowerSpineAngle: lerp(0.02, -0.04, grasp) - Math.sin(hoist * Math.PI) * 0.05 + breath * 0.012,
+        upperSpineAngle: lerp(0.04, -0.06, grasp) - Math.sin(hoist * Math.PI) * 0.07 + breath * 0.014,
+        headAngle: lerp(0.02, -0.18, grasp) - Math.sin(hoist * Math.PI) * 0.06 + voice * 0.018,
+        backThighAngle: lerp(-0.06, 0.04, grasp),
+        backShinAngle: lerp(-0.05, -0.13, grasp),
+        frontThighAngle: lerp(0.08, 0.19, grasp),
+        frontShinAngle: lerp(-0.06, -0.16, grasp),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(26, 52, grasp),
+          y: lerp(pelvisY - 46, pelvisY - 82, grasp) - pullCycle * 0.65,
+        },
+        frontHandTarget: {
+          x: lerp(34, 56, grasp),
+          y: lerp(pelvisY - 62, pelvisY - 112, grasp) + pullCycle * 0.85,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: hoist,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 182. OFFER_WARM_PISTACHIO_BAKLAVA_SOFRA: Lift & extend chased brass platter of golden pistachio baklava over carved walnut sofra in warm hospitality
+    // ------------------------------------------------------------------------
+    case "offer_warm_pistachio_baklava_sofra": {
+      const lift = smootherstep(clamp01((beat - 0.05) / 0.28));
+      const extend = smootherstep(clamp01((beat - 0.30) / 0.54));
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + lift * 8 + extend * 3 + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-12, 13, lift) + extend * 5, y: pelvisY },
+        lowerSpineAngle: lerp(0.03, 0.13, lift) + extend * 0.05 + breath * 0.012,
+        upperSpineAngle: lerp(0.05, 0.18, lift) + extend * 0.06 + breath * 0.014,
+        headAngle: lerp(0.04, 0.14, lift) + extend * 0.04 + voice * 0.018,
+        backThighAngle: lerp(-0.06, 0.05, lift),
+        backShinAngle: lerp(-0.05, -0.14, lift),
+        frontThighAngle: lerp(0.08, 0.21, lift),
+        frontShinAngle: lerp(-0.06, -0.17, lift),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(26, 48, lift) + extend * 15,
+          y: lerp(pelvisY - 36, pelvisY - 59, lift) - extend * 6,
+        },
+        frontHandTarget: {
+          x: lerp(36, 63, lift) + extend * 17,
+          y: lerp(pelvisY - 38, pelvisY - 59, lift) - extend * 6,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: clamp01((beat - 0.08) / 0.84),
+      };
+      break;
+    }
+
     default: {
       const pelvis: Vec2 = { x: 0, y: -(THIGH_LEN + SHIN_LEN - 4) + breath * 1.1 };
       pose = {
@@ -24004,7 +24267,7 @@ function drawWovenSaffCarpetProp(
   const ow = Math.max(1.4, 2.0 * s);
   const isVoid = style === "void_glow";
   const unroll01 = clamp01(sk.mushafTurn01 ?? 0.5);
-  const startX = sk.pelvis.x + f * 22 * s;
+  const startX = sk.anchorX + f * 22 * s;
   const matLen = (24 + unroll01 * 116) * s;
   const endX = startX + f * matLen;
   const fy = sk.floorY - 2 * s;
@@ -24140,7 +24403,7 @@ function drawChainedMihrabLampProp(
   const ow = Math.max(1.4, 2.0 * s);
   const isVoid = style === "void_glow";
   const hook01 = clamp01(sk.mushafTurn01 ?? 0.5);
-  const anchorX = sk.pelvis.x + f * 92 * s;
+  const anchorX = sk.anchorX + f * 92 * s;
   const anchorTopY = sk.floorY - 332 * s;
   const hangY = sk.floorY - 246 * s;
   const lampX = lerp(sk.frontHand.x + f * 6 * s, anchorX, hook01);
@@ -24210,7 +24473,7 @@ function drawCarvedLimestoneTabletProp(
   const ow = Math.max(1.4, 2.0 * s);
   const isVoid = style === "void_glow";
   const carve01 = clamp01(sk.mushafTurn01 ?? 0.5);
-  const tx = sk.pelvis.x + f * 86 * s;
+  const tx = sk.anchorX + f * 86 * s;
   const fy = sk.floorY;
   const tabW = 54 * s;
   const tabH = 74 * s;
@@ -24286,7 +24549,7 @@ function drawStoneSaplingGuardProp(
   const ow = Math.max(1.4, 2.0 * s);
   const isVoid = style === "void_glow";
   const shelter01 = clamp01(sk.mushafTurn01 ?? 0.5);
-  const sx = sk.pelvis.x + f * 84 * s;
+  const sx = sk.anchorX + f * 84 * s;
   const fy = sk.floorY;
   // Wind sway calms smoothly as the stone windbreak guard is placed!
   const windBend = Math.sin(tSec * 3.8) * (1 - shelter01 * 0.78) * 9 * s;
@@ -24952,7 +25215,7 @@ function drawFoldedMihrabSajjadahProp(
   const fold01 = smootherstep(clamp01((prog - 0.14) / 0.44));
   const lift01 = smootherstep(clamp01((prog - 0.56) / 0.38));
 
-  const floorX = sk.pelvis.x + f * 58 * s;
+  const floorX = sk.anchorX + f * 58 * s;
   const floorY = sk.floorY - 3 * s;
   const handX = (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 6 * s;
   const handY = (sk.frontHand.y + sk.backHand.y) * 0.5 + 4 * s;
@@ -25099,7 +25362,7 @@ function drawLimestoneChiselPlinthProp(
   const prog = clamp01(sk.mushafTurn01);
   const carve01 = smootherstep(clamp01((prog - 0.12) / 0.72));
 
-  const px = sk.pelvis.x + f * 72 * s;
+  const px = sk.anchorX + f * 72 * s;
   const py = sk.floorY;
 
   ctx.save();
@@ -25170,7 +25433,7 @@ function drawTieredLanternStepsProp(
   const isVoid = style === "void_glow";
   const prog = clamp01(sk.mushafTurn01);
 
-  const baseX = sk.pelvis.x + f * 64 * s;
+  const baseX = sk.anchorX + f * 64 * s;
   const fy = sk.floorY;
 
   ctx.save();
@@ -25312,7 +25575,7 @@ function drawOctagonalMarbleBasinProp(
   const prog = clamp01(sk.mushafTurn01);
   const splash01 = Math.sin(clamp01(prog) * Math.PI);
 
-  const fx = sk.pelvis.x + f * 72 * s;
+  const fx = sk.anchorX + f * 72 * s;
   const fy = sk.floorY;
 
   ctx.save();
@@ -25784,7 +26047,7 @@ function drawFoldedSajjadahBundleProp(
   const lift01 = smootherstep(clamp01((prog - 0.52) / 0.48));
   const hx = (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 6 * s;
   const hy = (sk.frontHand.y + sk.backHand.y) * 0.5;
-  const rx = lerp(sk.pelvis.x + f * 48 * s, hx, lift01);
+  const rx = lerp(sk.anchorX + f * 48 * s, hx, lift01);
   const ry = lerp(sk.floorY - 6 * s, hy + 4 * s, lift01);
   const rugW = lerp(74, 34, fold01) * s;
   const rugH = lerp(11, 22, fold01) * s;
@@ -25839,7 +26102,7 @@ function drawCourtyardWaterSpoutProp(
   const isVoid = style === "void_glow";
   const prog = clamp01(sk.mushafTurn01 ?? 0.5);
   const pour01 = Math.sin(clamp01(prog / 0.78) * Math.PI);
-  const postX = sk.pelvis.x + f * 104 * s;
+  const postX = sk.anchorX + f * 104 * s;
   const floorY = sk.floorY;
 
   ctx.save();
@@ -25931,7 +26194,7 @@ function drawWoodenDhikrPlaqueProp(
   const mounted01 = smootherstep(clamp01((prog - 0.45) / 0.55));
   const handMidX = (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 6 * s;
   const handMidY = (sk.frontHand.y + sk.backHand.y) * 0.5 - 6 * s;
-  const wallX = sk.pelvis.x + f * 78 * s;
+  const wallX = sk.anchorX + f * 78 * s;
   const wallY = sk.floorY - 266 * s;
   const px = lerp(handMidX, wallX, mounted01);
   const py = lerp(handMidY, wallY, mounted01);
@@ -26000,7 +26263,7 @@ function drawFigCourtyardTrellisProp(
   const isVoid = style === "void_glow";
   const prog = clamp01(sk.mushafTurn01 ?? 0.5);
   const bloom01 = smootherstep(clamp01((prog - 0.40) / 0.55));
-  const baseX = sk.pelvis.x + f * 98 * s;
+  const baseX = sk.anchorX + f * 98 * s;
   const floorY = sk.floorY;
   const sway = Math.sin(tSec * 1.8) * 3.2 * s;
 
@@ -26155,7 +26418,7 @@ function drawInlaidCedarRahleProp(
   const prog = clamp01(sk.mushafTurn01 ?? 0.5);
   const set01 = smootherstep(clamp01(prog / 0.58));
   const open01 = smootherstep(clamp01((prog - 0.52) / 0.48));
-  const rx = sk.pelvis.x + f * 78 * s;
+  const rx = sk.anchorX + f * 78 * s;
   const floorY = sk.floorY;
 
   ctx.save();
@@ -26236,7 +26499,7 @@ function drawCarvedCedarMisbahaHookProp(
   const prog = clamp01(sk.mushafTurn01);
   const hang01 = smootherstep(clamp01((prog - 0.16) / 0.56));
 
-  const nx = sk.pelvis.x + f * 78 * s;
+  const nx = sk.anchorX + f * 78 * s;
   const ny = sk.floorY - 196 * s;
   const sway = Math.sin(tSec * 2.1) * 4.5 * s * hang01;
 
@@ -26376,8 +26639,8 @@ function drawPomegranateArchPrunerProp(
   const isVoid = style === "void_glow";
   const sway = Math.sin(tSec * 2.3) * 4.5 * s;
 
-  const postX = sk.pelvis.x + f * 108 * s;
-  const bx = sk.pelvis.x + f * 84 * s;
+  const postX = sk.anchorX + f * 108 * s;
+  const bx = sk.anchorX + f * 84 * s;
   const by = sk.floorY - 216 * s;
 
   ctx.save();
@@ -26449,7 +26712,7 @@ function drawEngravedBrassReticleProp(
   const prog = clamp01(sk.mushafTurn01);
   const spark01 = Math.sin(prog * Math.PI);
 
-  const px = sk.pelvis.x + f * 66 * s;
+  const px = sk.anchorX + f * 66 * s;
   const py = sk.floorY;
 
   ctx.save();
@@ -26634,7 +26897,7 @@ function drawCopperRosewaterEwerProp(
   const isVoid = style === "void_glow";
   const pour01 = smootherstep(clamp01(sk.mushafTurn01 ?? 0.5));
   const floorY = sk.floorY;
-  const bx = sk.pelvis.x + f * 96 * s;
+  const bx = sk.anchorX + f * 96 * s;
 
   ctx.save();
   // Carved marble courtyard basin grounded at floorY
@@ -26765,7 +27028,7 @@ function drawEmbroideredSaffRunnerProp(
   const isVoid = style === "void_glow";
   const roll01 = smootherstep(clamp01(sk.mushafTurn01 ?? 0.5));
   const floorY = sk.floorY;
-  const startX = sk.pelvis.x + f * 32 * s;
+  const startX = sk.anchorX + f * 32 * s;
   const runnerLen = lerp(24, 154, roll01) * s;
   const endX = startX + f * runnerLen;
 
@@ -26816,7 +27079,7 @@ function drawWovenPomegranateBasketProp(
   const isVoid = style === "void_glow";
   const gather01 = smootherstep(clamp01(sk.mushafTurn01 ?? 0.5));
   const floorY = sk.floorY;
-  const bx = sk.pelvis.x + f * 84 * s;
+  const bx = sk.anchorX + f * 84 * s;
   const boughY = floorY - 268 * s;
 
   ctx.save();
@@ -26855,7 +27118,7 @@ function drawWovenPomegranateBasketProp(
   ctx.stroke();
 
   // Woven wicker harvest basket resting near back hand/floor
-  const basketX = sk.pelvis.x + f * 62 * s;
+  const basketX = sk.anchorX + f * 62 * s;
   const basketY = floorY - 28 * s;
   ctx.fillStyle = isVoid ? "#D97706" : "#A16207";
   ctx.strokeStyle = isVoid ? "#FDE68A" : INK_COLOR;
@@ -26892,7 +27155,7 @@ function drawEngravedBrassTabletProp(
   const isVoid = style === "void_glow";
   const prog = smootherstep(clamp01(sk.mushafTurn01 ?? 0.5));
   const floorY = sk.floorY;
-  const tx = sk.pelvis.x + f * 86 * s;
+  const tx = sk.anchorX + f * 86 * s;
   // Align brass plaque center cleanly to the artisan's front hand height (zero floating gap!)
   const plaqueCenterY = sk.pelvis.y - 68 * s;
 
@@ -27102,7 +27365,7 @@ function drawCopperWateringEwerProp(
   const pourEnv = Math.sin(clamp01((prog - 0.10) / 0.64) * Math.PI);
   const bloom01 = smootherstep(clamp01((prog - 0.34) / 0.56));
 
-  const px = sk.pelvis.x + f * 78 * s;
+  const px = sk.anchorX + f * 78 * s;
   const py = sk.floorY;
 
   ctx.save();
@@ -27189,7 +27452,7 @@ function drawLoomShuttleSajjadahProp(
   const prog = clamp01(sk.mushafTurn01);
   const shimmer01 = smootherstep(clamp01((prog - 0.16) / 0.72));
 
-  const mx = sk.pelvis.x + f * 66 * s;
+  const mx = sk.anchorX + f * 66 * s;
   const my = sk.floorY;
 
   ctx.save();
@@ -27417,7 +27680,7 @@ function drawStoneTerraceSaplingProp(
   const grow01 = smootherstep(clamp01((prog - 0.14) / 0.72));
   const sway = Math.sin(tSec * 1.9) * 0.08 * grow01;
 
-  const tx = sk.pelvis.x + f * 68 * s;
+  const tx = sk.anchorX + f * 68 * s;
   const ty = sk.floorY;
 
   ctx.save();
@@ -27501,7 +27764,7 @@ function drawCarvedMihrabQandilProp(
   const lit01 = smootherstep(clamp01((prog - 0.18) / 0.45));
   const flicker = 0.88 + 0.12 * Math.sin(tSec * 5.2);
 
-  const ax = sk.pelvis.x + f * 76 * s;
+  const ax = sk.anchorX + f * 76 * s;
   const ay = sk.floorY;
   const lampY = ay - 168 * s;
 
@@ -27586,7 +27849,7 @@ function drawWovenEmeraldSaffRunnerProp(
   const unroll01 = smootherstep(clamp01((prog - 0.14) / 0.56));
   const shimmer = 0.78 + 0.22 * Math.sin(tSec * 2.4);
 
-  const startX = sk.pelvis.x + f * 20 * s;
+  const startX = sk.anchorX + f * 20 * s;
   const len = (24 + 92 * unroll01) * s;
   const endX = startX + f * len;
   const fy = sk.floorY - 2 * s;
@@ -27644,7 +27907,7 @@ function drawHammeredCopperIbrikBasinProp(
   const prog = clamp01(sk.mushafTurn01);
   const pour01 = Math.sin(clamp01((prog - 0.16) / 0.58) * Math.PI);
 
-  const bx = sk.pelvis.x + f * 72 * s;
+  const bx = sk.anchorX + f * 72 * s;
   const by = sk.floorY;
 
   ctx.save();
@@ -27722,7 +27985,7 @@ function drawCedarCodexLecternProp(
   const prog = clamp01(sk.mushafTurn01);
   const place01 = smootherstep(clamp01((prog - 0.18) / 0.52));
 
-  const lx = sk.pelvis.x + f * 64 * s;
+  const lx = sk.anchorX + f * 64 * s;
   const ly = sk.floorY;
 
   ctx.save();
@@ -27794,7 +28057,7 @@ function drawArchedStoneCisternPulleyProp(
   const prog = clamp01(sk.mushafTurn01);
   const lift01 = smootherstep(clamp01((prog - 0.14) / 0.62));
 
-  const wx = sk.pelvis.x + f * 82 * s;
+  const wx = sk.anchorX + f * 82 * s;
   const wy = sk.floorY;
 
   ctx.save();
@@ -27880,7 +28143,7 @@ function drawArchedJasmineTrellisProp(
   const bloom01 = smootherstep(clamp01((prog - 0.14) / 0.54));
   const sway = Math.sin(tSec * 1.9) * 3.5 * s;
 
-  const tx = sk.pelvis.x + f * 76 * s;
+  const tx = sk.anchorX + f * 76 * s;
   const ty = sk.floorY;
 
   ctx.save();
@@ -27966,7 +28229,7 @@ function drawStripedCourtyardCanopyProp(
   const unfurl01 = smootherstep(clamp01((prog - 0.08) / 0.72));
   const ripple = Math.sin(tSec * 2.4) * 3.6 * s * unfurl01;
 
-  const postX = sk.pelvis.x + f * 96 * s;
+  const postX = sk.anchorX + f * 96 * s;
   const postH = 395 * s;
   const topY = sk.floorY - postH;
   const spanW = lerp(24, 152, unfurl01) * s;
@@ -28137,7 +28400,7 @@ function drawTiedBurlapSadaqahSackProp(
   const stack01 = smootherstep(clamp01((prog - 0.16) / 0.56));
   const glow01 = smootherstep(clamp01((prog - 0.60) / 0.32));
 
-  const palletX = sk.pelvis.x + f * 72 * s;
+  const palletX = sk.anchorX + f * 72 * s;
   const palletY = sk.floorY;
 
   ctx.save();
@@ -28211,7 +28474,7 @@ function drawBrassMasonDividersProp(
   const prog = clamp01(sk.mushafTurn01);
   const trace01 = smootherstep(clamp01((prog - 0.14) / 0.68));
 
-  const slabX = sk.pelvis.x + f * 78 * s;
+  const slabX = sk.anchorX + f * 78 * s;
   const floorY = sk.floorY;
   const pedestalH = 98 * s;
   const slabTopY = floorY - pedestalH - 64 * s;
@@ -28302,7 +28565,7 @@ function drawCeramicBasinLampProp(
   const float01 = smootherstep(clamp01((prog - 0.34) / 0.42));
   const bob = Math.sin(tSec * 2.6) * 1.8 * s * float01;
 
-  const poolX = sk.pelvis.x + f * 88 * s;
+  const poolX = sk.anchorX + f * 88 * s;
   const poolY = sk.floorY;
 
   ctx.save();
@@ -28464,7 +28727,7 @@ function drawCedarMihrabLatticeProp(
   const prog = clamp01(sk.mushafTurn01);
   const shine = smootherstep(clamp01((prog - 0.16) / 0.72));
 
-  const px = sk.pelvis.x + f * 78 * s;
+  const px = sk.anchorX + f * 78 * s;
   const py = sk.floorY;
   const panelCenterY = sk.pelvis.y - 44 * s;
   const panelTopY = panelCenterY - 48 * s;
@@ -28549,7 +28812,7 @@ function drawBrassCourtyardSamovarProp(
   const prog = clamp01(sk.mushafTurn01);
   const pourEnv = Math.sin(clamp01((prog - 0.14) / 0.56) * Math.PI);
 
-  const tx = sk.pelvis.x + f * 78 * s;
+  const tx = sk.anchorX + f * 78 * s;
   const ty = sk.floorY;
   const tableTopY = sk.pelvis.y - 12 * s;
 
@@ -28642,7 +28905,7 @@ function drawIlluminatedLibraryCodexProp(
   const prog = clamp01(sk.mushafTurn01);
   const open01 = smootherstep(clamp01((prog - 0.10) / 0.65));
 
-  const tx = sk.pelvis.x + f * 74 * s;
+  const tx = sk.anchorX + f * 74 * s;
   const ty = sk.floorY;
   const deskY = sk.pelvis.y - 16 * s;
   const scrollW = lerp(22, 62, open01) * s;
@@ -28716,7 +28979,7 @@ function drawOctagonalMarbleShadirvanProp(
   const prog = clamp01(sk.mushafTurn01);
   const rippleP = smootherstep(clamp01((prog - 0.08) / 0.78));
 
-  const fx = sk.pelvis.x + f * 78 * s;
+  const fx = sk.anchorX + f * 78 * s;
   const fy = sk.floorY;
   const basinH = 74 * s;
   const waterY = fy - basinH + 2 * s;
@@ -28847,7 +29110,7 @@ function drawTiedLinenSadaqahParcelProp(
   const prog = clamp01(sk.mushafTurn01);
   const lift01 = smootherstep(clamp01((prog - 0.56) / 0.34));
 
-  const groundX = sk.pelvis.x + f * 66 * s;
+  const groundX = sk.anchorX + f * 66 * s;
   const groundY = sk.floorY - 18 * s;
   const handMidX = (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 8 * s;
   const handMidY = (sk.frontHand.y + sk.backHand.y) * 0.5 + 8 * s;
@@ -28911,7 +29174,7 @@ function drawEmbroideredMihrabBannerProp(
   const unfurl01 = smootherstep(clamp01((prog - 0.14) / 0.54));
   const sway = Math.sin(tSec * 2.1) * 4.2 * s * unfurl01;
 
-  const bx = sk.pelvis.x + f * 78 * s;
+  const bx = sk.anchorX + f * 78 * s;
   const topY = sk.floorY - 224 * s;
   const bannerH = (26 + unfurl01 * 124) * s;
 
@@ -28990,7 +29253,7 @@ function drawChasedZamzamPitcherProp(
 
   const px = sk.frontHand.x + f * 12 * s;
   const py = sk.frontHand.y + 4 * s;
-  const cupX = sk.pelvis.x + f * 78 * s;
+  const cupX = sk.anchorX + f * 78 * s;
   const cupY = sk.floorY - 56 * s;
 
   ctx.save();
@@ -29068,7 +29331,7 @@ function drawCedarMinbarWorkbenchProp(
   const prog = clamp01(sk.mushafTurn01);
   const work01 = Math.sin(clamp01((prog - 0.14) / 0.62) * Math.PI);
 
-  const bx = sk.pelvis.x + f * 72 * s;
+  const bx = sk.anchorX + f * 72 * s;
   const by = sk.floorY;
 
   ctx.save();
@@ -29149,7 +29412,7 @@ function drawFlutedBrassCourtyardBrazierProp(
   const lit01 = smootherstep(clamp01((prog - 0.20) / 0.44));
   const flicker = 0.86 + 0.14 * Math.sin(tSec * 5.2);
 
-  const bx = sk.pelvis.x + f * 76 * s;
+  const bx = sk.anchorX + f * 76 * s;
   const by = sk.floorY;
 
   ctx.save();
@@ -29237,7 +29500,7 @@ function drawTerracottaOliveGraftPlanterProp(
   const grow01 = smootherstep(clamp01((prog - 0.16) / 0.56));
   const sway = Math.sin(tSec * 1.8) * 3.0 * s;
 
-  const px = sk.pelvis.x + f * 72 * s;
+  const px = sk.anchorX + f * 72 * s;
   const py = sk.floorY;
   const plinthH = 44 * s;
   const urnTopY = py - plinthH - 42 * s;
@@ -29308,7 +29571,7 @@ function drawInlaidMarbleQiblaPedestalProp(
   const prog = clamp01(sk.mushafTurn01);
   const align01 = smootherstep(clamp01((prog - 0.18) / 0.54));
 
-  const px = sk.pelvis.x + f * 76 * s;
+  const px = sk.anchorX + f * 76 * s;
   const py = sk.floorY;
   const topY = py - 88 * s;
 
@@ -29377,7 +29640,7 @@ function drawCopperImaretSoupLadleProp(
   const prog = clamp01(sk.mushafTurn01);
   const pour01 = smootherstep(clamp01((prog - 0.44) / 0.36));
 
-  const cx = sk.pelvis.x + f * 66 * s;
+  const cx = sk.anchorX + f * 66 * s;
   const cy = sk.floorY;
   const hearthTopY = cy - 92 * s;
   const potRimY = hearthTopY - 38 * s;
@@ -29496,7 +29759,7 @@ function drawAlJazariClepsydraBasinProp(
   const isVoid = style === "void_glow";
   const prog = clamp01(sk.mushafTurn01);
 
-  const cx = sk.pelvis.x + f * 68 * s;
+  const cx = sk.anchorX + f * 68 * s;
   const cy = sk.floorY;
   const pedTopY = cy - 92 * s;
   const basinTopY = pedTopY - 20 * s;
@@ -29590,7 +29853,7 @@ function drawCarvedCedarRosettePanelProp(
   const prog = clamp01(sk.mushafTurn01);
   const reveal01 = smootherstep(clamp01((prog - 0.16) / 0.68));
 
-  const px = sk.pelvis.x + f * 68 * s;
+  const px = sk.anchorX + f * 68 * s;
   const py = sk.floorY;
   const panelTopY = py - 210 * s;
 
@@ -29678,7 +29941,7 @@ function drawGildedTapestryShuttleFrameProp(
   const loomBaseY = sk.floorY - 92 * s;
   const wovenH = lerp(22, 82, smootherstep(prog)) * s;
 
-  const lx = sk.pelvis.x + f * 66 * s;
+  const lx = sk.anchorX + f * 66 * s;
   const ly = sk.floorY;
 
   ctx.save();
@@ -29762,7 +30025,7 @@ function drawStoneOliveOilCruetProp(
   const prog = clamp01(sk.mushafTurn01);
   const flowEnv = Math.sin(clamp01((prog - 0.18) / 0.62) * Math.PI);
 
-  const px = sk.pelvis.x + f * 68 * s;
+  const px = sk.anchorX + f * 68 * s;
   const py = sk.floorY;
   const basinTopY = py - 108 * s;
 
@@ -29839,7 +30102,7 @@ function drawBrassIftarHospitalityTrayProp(
   const prog = clamp01(sk.mushafTurn01);
   const placed01 = smootherstep(clamp01((prog - 0.30) / 0.34));
 
-  const ledgeX = sk.pelvis.x + f * 66 * s;
+  const ledgeX = sk.anchorX + f * 66 * s;
   const ledgeY = sk.floorY - 108 * s;
   const handMidX = (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 8 * s;
   const handMidY = (sk.frontHand.y + sk.backHand.y) * 0.5 + 2 * s;
@@ -29925,7 +30188,7 @@ function drawCarvedCedarMashrabiyaPanelProp(
   const isVoid = style === "void_glow";
   const prog = clamp01(sk.mushafTurn01);
   const shine = smootherstep(clamp01((prog - 0.16) / 0.68));
-  const px = sk.pelvis.x + f * 66 * s;
+  const px = sk.anchorX + f * 66 * s;
   const floorY = sk.floorY;
 
   ctx.save();
@@ -30004,7 +30267,7 @@ function drawLeatherCourtyardSabilSkinProp(
   const isVoid = style === "void_glow";
   const prog = clamp01(sk.mushafTurn01);
   const hang01 = smootherstep(clamp01((prog - 0.24) / 0.46));
-  const tx = sk.pelvis.x + f * 66 * s;
+  const tx = sk.anchorX + f * 66 * s;
   const floorY = sk.floorY;
 
   ctx.save();
@@ -30147,7 +30410,7 @@ function drawSteppedLimestoneLanternRowProp(
 
   ctx.save();
   for (let i = 0; i < 3; i++) {
-    const lx = sk.pelvis.x + f * (46 + i * 32) * s;
+    const lx = sk.anchorX + f * (46 + i * 32) * s;
     const h = (26 + i * 6) * s;
     const lit = smootherstep(clamp01((prog - (0.14 + i * 0.18)) / 0.28));
     if (lit > 0.05) {
@@ -30194,7 +30457,7 @@ function drawCarvedWalnutScrollDeskProp(
   const isVoid = style === "void_glow";
   const prog = clamp01(sk.mushafTurn01);
   const unfurl = smootherstep(clamp01((prog - 0.16) / 0.56));
-  const dx = sk.pelvis.x + f * 64 * s;
+  const dx = sk.anchorX + f * 64 * s;
   const floorY = sk.floorY;
   const deskY = floorY - 158 * s;
 
@@ -30269,7 +30532,7 @@ function drawWovenPalmShadeFrameProp(
   const isVoid = style === "void_glow";
   const prog = clamp01(sk.mushafTurn01);
   const raise01 = smootherstep(clamp01((prog - 0.12) / 0.52));
-  const cx = sk.pelvis.x + f * 58 * s;
+  const cx = sk.anchorX + f * 58 * s;
   const floorY = sk.floorY;
   const canopyY = lerp(floorY - 122 * s, floorY - 166 * s, raise01) + Math.sin(tSec * 1.9) * 2 * s;
 
@@ -30326,7 +30589,7 @@ function drawBrassMihrabCandelabraProp(
   const prog = clamp01(sk.mushafTurn01);
   const shine01 = smootherstep(clamp01((prog - 0.20) / 0.65));
 
-  const cx = sk.pelvis.x + f * 72 * s;
+  const cx = sk.anchorX + f * 72 * s;
   const baseY = sk.floorY;
   const topY = baseY - 208 * s;
 
@@ -30570,7 +30833,7 @@ function drawStoneBrassQiblaDialProp(
   const prog = clamp01(sk.mushafTurn01);
   const align01 = smootherstep(clamp01((prog - 0.34) / 0.52));
 
-  const dx = sk.pelvis.x + f * 72 * s;
+  const dx = sk.anchorX + f * 72 * s;
   const baseY = sk.floorY;
   const topY = baseY - 122 * s;
 
@@ -30632,7 +30895,7 @@ function drawEmeraldSanctuaryCurtainProp(
   const prog = clamp01(sk.mushafTurn01);
   const part01 = smootherstep(clamp01((prog - 0.18) / 0.58));
 
-  const anchorX = sk.pelvis.x + f * 78 * s;
+  const anchorX = sk.anchorX + f * 78 * s;
   const topY = sk.floorY - 318 * s;
   const botY = sk.floorY - 10 * s;
   const pullX = lerp(anchorX, sk.frontHand.x + f * 8 * s, part01 * 0.80);
@@ -30840,7 +31103,7 @@ function drawBrassCourtyardStandingTorchProp(
   const ignite01 = smootherstep(clamp01((sk.mushafTurn01 - 0.16) / 0.52));
   const flicker = 0.88 + 0.12 * Math.sin(tSec * 5.4) + 0.05 * Math.sin(tSec * 9.1);
 
-  const tx = sk.pelvis.x + f * 78 * s;
+  const tx = sk.anchorX + f * 78 * s;
   const baseY = sk.floorY;
   const cupY = sk.floorY - 178 * s;
 
@@ -31006,7 +31269,7 @@ function drawCarvedCedarArchBeamProp(
   const isVoid = style === "void_glow";
   const carve01 = smootherstep(clamp01(sk.mushafTurn01));
 
-  const bx = sk.pelvis.x + f * 66 * s;
+  const bx = sk.anchorX + f * 66 * s;
   const beamY = sk.floorY - 102 * s;
 
   ctx.save();
@@ -31071,7 +31334,7 @@ function drawJasmineRoseCourtyardTrellisProp(
   const bloom01 = smootherstep(clamp01(sk.mushafTurn01));
   const sway = Math.sin(tSec * 2.1) * 3.5 * s;
 
-  const tx = sk.pelvis.x + f * 76 * s;
+  const tx = sk.anchorX + f * 76 * s;
   const baseY = sk.floorY;
 
   ctx.save();
@@ -31201,7 +31464,7 @@ function drawCarvedBrassIbrikEwerProp(
 
   const ex = sk.frontHand.x + f * 12 * s;
   const ey = sk.frontHand.y - 2 * s;
-  const basinX = sk.pelvis.x + f * 86 * s;
+  const basinX = sk.anchorX + f * 86 * s;
   const basinY = sk.floorY - 12 * s;
 
   ctx.save();
@@ -31292,7 +31555,7 @@ function drawGildedEmeraldMihrabRunnerProp(
   const isVoid = style === "void_glow";
   const roll01 = clamp01(sk.mushafTurn01);
 
-  const startX = sk.pelvis.x + f * 30 * s;
+  const startX = sk.anchorX + f * 30 * s;
   const floorY = sk.floorY - 3 * s;
   const len = (24 + roll01 * 124) * s;
   const endX = startX + f * len;
@@ -31370,7 +31633,7 @@ function drawPiercedStarBrassQandilProp(
   const swing = Math.sin(tSec * 2.6) * 0.11 * (0.4 + 0.6 * hook01);
   const flame = 0.86 + 0.14 * Math.sin(tSec * 4.8);
 
-  const bracketX = sk.pelvis.x + f * 72 * s;
+  const bracketX = sk.anchorX + f * 72 * s;
   const bracketY = sk.floorY - 292 * s;
   const handAttachX = sk.frontHand.x + f * 8 * s;
   const handAttachY = sk.frontHand.y + 4 * s;
@@ -31468,7 +31731,7 @@ function drawCarvedMuqarnasStoneBlockProp(
   const isVoid = style === "void_glow";
   const work01 = clamp01(sk.mushafTurn01);
 
-  const bx = sk.pelvis.x + f * 78 * s;
+  const bx = sk.anchorX + f * 78 * s;
   const floorY = sk.floorY;
 
   ctx.save();
@@ -31548,7 +31811,7 @@ function drawStoneCourtyardFigTrellisProp(
   const isVoid = style === "void_glow";
   const sway = Math.sin(tSec * 2.1) * 4.5 * s;
 
-  const tx = sk.pelvis.x + f * 84 * s;
+  const tx = sk.anchorX + f * 84 * s;
   const floorY = sk.floorY;
 
   ctx.save();
@@ -32200,7 +32463,7 @@ function drawWarmSadaqahBreadBasketProp(
   const isVoid = style === "void_glow";
   const prog = clamp01(sk.mushafTurn01);
   const warm01 = smootherstep(clamp01((prog - 0.16) / 0.64));
-  const tx = sk.pelvis.x + f * 64 * s;
+  const tx = sk.anchorX + f * 64 * s;
   const baseY = sk.floorY;
   const topY = baseY - 126 * s;
 
@@ -32275,7 +32538,7 @@ function drawFestoonBrassLanternCordProp(
   const isVoid = style === "void_glow";
   const prog = clamp01(sk.mushafTurn01);
   const lit01 = smootherstep(clamp01((prog - 0.18) / 0.62));
-  const cx = sk.pelvis.x + f * 64 * s;
+  const cx = sk.anchorX + f * 64 * s;
   const yCord = sk.floorY - 236 * s;
 
   ctx.save();
@@ -32344,7 +32607,7 @@ function drawTurquoiseZelligeTileTrayProp(
   const isVoid = style === "void_glow";
   const prog = clamp01(sk.mushafTurn01);
   const seat01 = smootherstep(clamp01((prog - 0.22) / 0.56));
-  const px = sk.pelvis.x + f * 76 * s;
+  const px = sk.anchorX + f * 76 * s;
   const baseY = sk.floorY;
 
   ctx.save();
@@ -32405,7 +32668,7 @@ function drawWovenEmeraldSajjadahRollProp(
   const isVoid = style === "void_glow";
   const prog = clamp01(sk.mushafTurn01);
   const unroll01 = smootherstep(clamp01((prog - 0.16) / 0.56));
-  const startX = sk.pelvis.x + f * 32 * s;
+  const startX = sk.anchorX + f * 32 * s;
   const rugLen = (24 + unroll01 * 112) * s;
   const endX = startX + f * rugLen;
   const floorY = sk.floorY - 3 * s;
@@ -32460,7 +32723,7 @@ function drawSilverRosewaterEwerBasinProp(
   const pour01 = Math.sin(clamp01((prog - 0.22) / 0.54) * Math.PI);
   const ex = sk.frontHand.x + f * 6 * s;
   const ey = sk.frontHand.y - 4 * s;
-  const bx = sk.pelvis.x + f * 86 * s;
+  const bx = sk.anchorX + f * 86 * s;
   const by = sk.floorY - 46 * s;
 
   ctx.save();
@@ -32634,7 +32897,7 @@ function drawBrassSadaqahGrainMeasureProp(
   const isVoid = style === "void_glow";
   const prog = clamp01(sk.mushafTurn01);
   const pour01 = Math.sin(clamp01((prog - 0.22) / 0.54) * Math.PI);
-  const sx = sk.pelvis.x + f * 78 * s;
+  const sx = sk.anchorX + f * 78 * s;
   const sy = sk.floorY - 26 * s;
   const mx = sk.frontHand.x + f * 8 * s;
   const my = sk.frontHand.y - 4 * s;
@@ -32838,7 +33101,7 @@ function drawTerracottaCourtyardWateringJarProp(
   const pour01 = Math.sin(clamp01((prog - 0.20) / 0.56) * Math.PI);
   const jx = sk.frontHand.x + f * 4 * s;
   const jy = sk.frontHand.y + 2 * s;
-  const bx = sk.pelvis.x + f * 84 * s;
+  const bx = sk.anchorX + f * 84 * s;
   const by = sk.floorY - 8 * s;
 
   ctx.save();
@@ -33449,7 +33712,7 @@ function drawWalnutCalligraphySlantedDeskProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const dx = sk.pelvis.x + f * 58 * s;
+  const dx = sk.anchorX + f * 58 * s;
   const dy = sk.pelvis.y - 34 * s;
   const fy = sk.floorY;
   const inkShimmer = 0.65 + 0.35 * Math.sin(tSec * 2.8);
@@ -33526,7 +33789,7 @@ function drawCarvedCedarCarpetLoomFrameProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const lx = sk.pelvis.x + f * 60 * s;
+  const lx = sk.anchorX + f * 60 * s;
   const ly = sk.pelvis.y - 54 * s;
   const fy = sk.floorY;
   const glint = 0.68 + 0.32 * Math.sin(tSec * 2.5);
@@ -33590,7 +33853,7 @@ function drawEngravedMarbleQiblaPedestalProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const px = sk.pelvis.x + f * 62 * s;
+  const px = sk.anchorX + f * 62 * s;
   const py = sk.pelvis.y - 16 * s;
   const fy = sk.floorY;
   const needleRot = Math.sin(tSec * 1.6) * 0.14;
@@ -34681,7 +34944,7 @@ function drawReedPrayerMatLoomFrameProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const baseX = sk.pelvis.x + f * 62 * s;
+  const baseX = sk.anchorX + f * 62 * s;
   const floorY = sk.floorY;
   const loomTopY = floorY - 58 * s;
 
@@ -34741,7 +35004,7 @@ function drawFlutedSilverBlossomBasinProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const bx = sk.pelvis.x + f * 96 * s;
+  const bx = sk.anchorX + f * 96 * s;
   const floorY = sk.floorY;
   const rimY = floorY - 72 * s;
 
@@ -34836,7 +35099,7 @@ function drawCarvedCedarCurtainArchProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const ax = sk.pelvis.x + f * 74 * s;
+  const ax = sk.anchorX + f * 74 * s;
   const floorY = sk.floorY;
   const rodY = floorY - 210 * s;
 
@@ -34890,7 +35153,7 @@ function drawPedestalBrassMizanScaleProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const mx = sk.pelvis.x + f * 78 * s;
+  const mx = sk.anchorX + f * 78 * s;
   const floorY = sk.floorY;
   const pivotY = floorY - 148 * s;
   const tilt = Math.sin(tSec * 1.9) * (0.045 + 0.03 * Math.cos(tSec * 0.75));
@@ -34967,7 +35230,7 @@ function drawWalnutMotherOfPearlRahleProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const rx = sk.pelvis.x + f * 66 * s;
+  const rx = sk.anchorX + f * 66 * s;
   const floorY = sk.floorY;
   const plinthTopY = floorY - 78 * s;
   const rahleTopY = plinthTopY - 68 * s;
@@ -35094,7 +35357,7 @@ function drawCarvedLimestoneSabilFountainBellProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const baseX = sk.pelvis.x + f * 68 * s;
+  const baseX = sk.anchorX + f * 68 * s;
   const sway = Math.sin(tSec * 3.4) * 3.4 * s;
 
   ctx.save();
@@ -35165,7 +35428,7 @@ function drawWovenPalmIftarBasketStandProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const standX = sk.pelvis.x + f * 66 * s;
+  const standX = sk.anchorX + f * 66 * s;
   const hx = (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 10 * s;
   const hy = (sk.frontHand.y + sk.backHand.y) * 0.5;
 
@@ -35234,7 +35497,7 @@ function drawHangingAmberMihrabQandilRackProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const rackX = sk.pelvis.x + f * 74 * s;
+  const rackX = sk.anchorX + f * 74 * s;
   const lampX = rackX - f * 12 * s + Math.sin(tSec * 2.1) * 2.2 * s;
   const lampY = fy - 172 * s;
   const flicker = 0.90 + 0.10 * Math.sin(tSec * 4.6);
@@ -35298,7 +35561,7 @@ function drawCarvedMarbleCourtyardChannelBroomProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const chanX = sk.pelvis.x + f * 96 * s;
+  const chanX = sk.anchorX + f * 96 * s;
 
   ctx.save();
   // Grounded carved marble courtyard drain channel directly beneath the sweeping broom head
@@ -35365,7 +35628,7 @@ function drawMotherOfPearlQiblaPedestalProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const pedX = sk.pelvis.x + f * 64 * s;
+  const pedX = sk.anchorX + f * 64 * s;
   const boxY = fy - 134 * s;
 
   ctx.save();
@@ -35510,7 +35773,7 @@ function drawCarvedCedarMabkharaPedestalProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const px = sk.pelvis.x + f * 72 * s;
+  const px = sk.anchorX + f * 72 * s;
 
   ctx.save();
   ctx.fillStyle = isVoid ? "rgba(255, 244, 210, 0.14)" : "rgba(7, 10, 18, 0.28)";
@@ -35581,7 +35844,7 @@ function drawInlaidMarbleAzimuthPlinthProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const px = sk.pelvis.x + f * 74 * s;
+  const px = sk.anchorX + f * 74 * s;
 
   ctx.save();
   ctx.fillStyle = isVoid ? "rgba(255, 248, 224, 0.14)" : "rgba(7, 10, 18, 0.28)";
@@ -35631,7 +35894,7 @@ function drawCedarSajjadahChestBenchProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const px = sk.pelvis.x + f * 72 * s;
+  const px = sk.anchorX + f * 72 * s;
 
   ctx.save();
   ctx.fillStyle = isVoid ? "rgba(255, 248, 224, 0.14)" : "rgba(7, 10, 18, 0.28)";
@@ -35687,7 +35950,7 @@ function drawEngravedMoroccanTeaTableProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const tx = sk.pelvis.x + f * 78 * s;
+  const tx = sk.anchorX + f * 78 * s;
 
   ctx.save();
   ctx.fillStyle = isVoid ? "rgba(255, 248, 224, 0.14)" : "rgba(7, 10, 18, 0.28)";
@@ -35773,7 +36036,7 @@ function drawSandstoneOliveTerracePlanterProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const px = sk.pelvis.x + f * 78 * s;
+  const px = sk.anchorX + f * 78 * s;
 
   ctx.save();
   ctx.fillStyle = isVoid ? "rgba(255, 248, 224, 0.14)" : "rgba(7, 10, 18, 0.28)";
@@ -35900,7 +36163,7 @@ function drawPedestalBrassMeridianOrreryProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const ox = sk.pelvis.x + f * 70 * s;
+  const ox = sk.anchorX + f * 70 * s;
   const plinthTopY = fy - 154 * s;
   const orbY = plinthTopY - 36 * s;
   const spin = Math.sin(tSec * 1.45) * 0.45;
@@ -35979,7 +36242,7 @@ function drawMarbleRosewaterFlagonStandProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const bx = sk.pelvis.x + f * 78 * s;
+  const bx = sk.anchorX + f * 78 * s;
   const basinY = fy - 142 * s;
   const hx = sk.frontHand.x + f * 8 * s;
   const hy = sk.frontHand.y - 2 * s;
@@ -36052,7 +36315,7 @@ function drawCarvedCedarMashrabiyaEaselProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const ex = sk.pelvis.x + f * 76 * s;
+  const ex = sk.anchorX + f * 76 * s;
   const panelCy = fy - 186 * s;
   const glow = 0.82 + 0.18 * Math.sin(tSec * 2.4);
 
@@ -36121,7 +36384,7 @@ function drawWalnutNaskhCalligraphyDeskProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const dx = sk.pelvis.x + f * 72 * s;
+  const dx = sk.anchorX + f * 72 * s;
   const deskY = fy - 166 * s;
   const glow = 0.85 + 0.15 * Math.sin(tSec * 2.6);
 
@@ -36191,7 +36454,7 @@ function drawLimestoneSapphireQandilPedestalProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const fx = sk.pelvis.x + f * 82 * s;
+  const fx = sk.anchorX + f * 82 * s;
   const pedTopY = fy - 168 * s;
   const lampY = pedTopY - 26 * s;
   const glow = 0.84 + 0.16 * Math.sin(tSec * 3.0);
@@ -36352,7 +36615,7 @@ function drawCarvedWalnutDallahBrazierStandProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const floorY = sk.floorY;
-  const standX = sk.pelvis.x + f * 68 * s;
+  const standX = sk.anchorX + f * 68 * s;
   // Waist-high carved walnut brazier stand so brass dallah pours closely into finjan
   const tableTopY = Math.min(floorY - 118 * s, sk.frontHand.y + 42 * s);
 
@@ -36452,7 +36715,7 @@ function drawFlutedSandstoneFinialWorkbenchProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const floorY = sk.floorY;
-  const benchX = sk.pelvis.x + f * 66 * s;
+  const benchX = sk.anchorX + f * 66 * s;
   // Ergonomically aligned so the turquoise finial orb sits right at the actor's polishing hands
   const benchTopY = Math.min(floorY - 128 * s, (sk.frontHand.y + sk.backHand.y) * 0.5 + 22 * s);
 
@@ -36530,7 +36793,7 @@ function drawTiltedCedarThuluthEaselProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const floorY = sk.floorY;
-  const easelX = sk.pelvis.x + f * 66 * s;
+  const easelX = sk.anchorX + f * 66 * s;
   // Panel centered right at the actor's writing qalam hand height
   const panelCy = Math.min(floorY - 156 * s, sk.frontHand.y + 4 * s);
   const easelApexY = panelCy - 44 * s;
@@ -36592,7 +36855,7 @@ function drawArchedWalnutQandilHoistStandProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const floorY = sk.floorY;
-  const postX = sk.pelvis.x + f * 72 * s;
+  const postX = sk.anchorX + f * 72 * s;
   // Tall arched sanctuary hoist post rising cleanly ABOVE the actor's raised hands
   const topY = Math.min(floorY - 252 * s, sk.frontHand.y - 46 * s);
   const qandilY = topY + (74 - 16 * (0.5 + 0.5 * Math.sin(tSec * 2.2))) * s;
@@ -36671,7 +36934,7 @@ function drawGlazedTurquoiseCitrusPlanterProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const floorY = sk.floorY;
-  const potX = sk.pelvis.x + f * 68 * s;
+  const potX = sk.anchorX + f * 68 * s;
 
   ctx.save();
   // Glazed turquoise ceramic courtyard planter grounded flush on floorY
@@ -36761,7 +37024,7 @@ function drawEngravedBrassHospitalitySofraProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const floorY = sk.floorY;
-  const standX = sk.pelvis.x + f * 62 * s;
+  const standX = sk.anchorX + f * 62 * s;
   const cx = (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 15 * s;
   const cy = (sk.frontHand.y + sk.backHand.y) * 0.5 - 2 * s;
 
@@ -38146,7 +38409,7 @@ function drawWalnutGildingScriptoriumDeskProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const dx = sk.pelvis.x + f * 74 * s;
+  const dx = sk.anchorX + f * 74 * s;
   const topY = fy - 138 * s;
 
   ctx.save();
@@ -38233,7 +38496,7 @@ function drawArchedIronCourtyardBracketProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const postX = sk.pelvis.x + f * 86 * s;
+  const postX = sk.anchorX + f * 86 * s;
   const lanX = (sk.frontHand.x + postX - f * 16 * s) * 0.5 + Math.sin(tSec * 2.2) * 3.5 * s;
   const lanY = Math.min(sk.frontHand.y + 16 * s, fy - 134 * s);
 
@@ -38314,7 +38577,7 @@ function drawInlaidBrassHospitalityTableProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const tx = sk.pelvis.x + f * 78 * s;
+  const tx = sk.anchorX + f * 78 * s;
   const topY = fy - 104 * s;
   const ex = sk.frontHand.x + f * 8 * s;
   const ey = sk.frontHand.y - 2 * s;
@@ -38389,7 +38652,7 @@ function drawLimestoneMyrtleCourtyardPlanterProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const px = sk.pelvis.x + f * 82 * s;
+  const px = sk.anchorX + f * 82 * s;
   const sway = Math.sin(tSec * 2.0) * 3.5 * s;
 
   ctx.save();
@@ -38463,7 +38726,7 @@ function drawCarvedTravertineSundialPedestalProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const px = sk.pelvis.x + f * 76 * s;
+  const px = sk.anchorX + f * 76 * s;
   const dialY = fy - 134 * s;
 
   ctx.save();
@@ -38597,7 +38860,7 @@ function drawFlutedBrassRosewaterPedestalProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const px = sk.pelvis.x + f * 68 * s;
+  const px = sk.anchorX + f * 68 * s;
   const floorY = sk.floorY;
   const basinTopY = floorY - 144 * s;
 
@@ -38672,7 +38935,7 @@ function drawTallPiercedBronzeFanousStandProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const fx = sk.pelvis.x + f * 70 * s;
+  const fx = sk.anchorX + f * 70 * s;
   const floorY = sk.floorY;
   const plinthTopY = floorY - 106 * s;
   const lanternMidY = plinthTopY - 46 * s;
@@ -38737,7 +39000,7 @@ function drawInlaidCedarWaqfLecternProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const lx = sk.pelvis.x + f * 66 * s;
+  const lx = sk.anchorX + f * 66 * s;
   const floorY = sk.floorY;
   const deskY = floorY - 158 * s;
 
@@ -38797,7 +39060,7 @@ function drawTerracottaMyrtleCourtyardPlanterProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const mx = sk.pelvis.x + f * 68 * s;
+  const mx = sk.anchorX + f * 68 * s;
   const floorY = sk.floorY;
   const potTopY = floorY - 106 * s;
   const sway = Math.sin(tSec * 2.1) * 2.4 * s;
@@ -38866,7 +39129,7 @@ function drawCarvedWalnutTasbihPedestalProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const tx = sk.pelvis.x + f * 64 * s;
+  const tx = sk.anchorX + f * 64 * s;
   const floorY = sk.floorY;
   const tableTopY = floorY - 154 * s;
 
@@ -38993,7 +39256,7 @@ function drawCarvedLimestoneOasisWellheadProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const wellX = sk.pelvis.x + f * 96 * s;
+  const wellX = sk.anchorX + f * 96 * s;
   const pulleyY = fy - 232 * s;
   const pullY = Math.min(fy - 94 * s, Math.max(fy - 186 * s, sk.frontHand.y + 42 * s));
 
@@ -39077,7 +39340,7 @@ function drawWalnutScriptoriumGildingDeskProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const deskX = sk.pelvis.x + f * 78 * s;
+  const deskX = sk.anchorX + f * 78 * s;
   const topY = Math.min(fy - 168 * s, sk.frontHand.y + 12 * s);
 
   ctx.save();
@@ -39145,7 +39408,7 @@ function drawTimberCourtyardShadeFrameProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const postX = sk.pelvis.x + f * 88 * s;
+  const postX = sk.anchorX + f * 88 * s;
   const topPostY = fy - 404 * s; // Stands tall cleanly ABOVE the actor's kufi cap with crisp breathing room!
   const breeze = Math.sin(tSec * 2.1) * 4.5 * s;
 
@@ -39199,7 +39462,7 @@ function drawLowBrassCourtyardTeaTrayProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const trayX = sk.pelvis.x + f * 90 * s;
+  const trayX = sk.anchorX + f * 90 * s;
   const trayY = fy - 62 * s;
   const px = sk.frontHand.x + f * 8 * s;
   const py = sk.frontHand.y;
@@ -39280,7 +39543,7 @@ function drawCarvedSandstoneCourtyardBrazierProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const bx = sk.pelvis.x + f * 92 * s;
+  const bx = sk.anchorX + f * 92 * s;
   const bowlY = fy - 132 * s; // Waist-level sanctuary pedestal brazier cleanly reachable by the taper
   const emberPulse = 0.78 + 0.22 * Math.sin(tSec * 3.2);
 
@@ -39430,7 +39693,7 @@ function drawCarvedCedarSandClepsydraProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const cx = sk.pelvis.x + f * 84 * s;
+  const cx = sk.anchorX + f * 84 * s;
   const midY = Math.min(fy - 170 * s, (sk.frontHand.y + sk.backHand.y) * 0.5);
   const sandPulse = 0.78 + 0.22 * Math.sin(tSec * 2.8);
 
@@ -39517,7 +39780,7 @@ function drawChasedCopperHibiscusCarafeTableProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const tableX = sk.pelvis.x + f * 90 * s;
+  const tableX = sk.anchorX + f * 90 * s;
   const tableY = fy - 64 * s;
   const px = sk.frontHand.x + f * 8 * s;
   const py = sk.frontHand.y;
@@ -39597,7 +39860,7 @@ function drawTimberMihrabPlumbFrameProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const postX = sk.pelvis.x + f * 96 * s;
+  const postX = sk.anchorX + f * 96 * s;
   const topY = fy - 388 * s; // Stands cleanly above the actor's kufi cap
   const plumbX = postX - f * 24 * s;
   const bobY = fy - 136 * s + Math.sin(tSec * 2.1) * 3 * s;
@@ -39653,7 +39916,7 @@ function drawInlaidWalnutSanctuaryRahleProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const rx = sk.pelvis.x + f * 82 * s;
+  const rx = sk.anchorX + f * 82 * s;
   const topY = Math.min(fy - 146 * s, sk.frontHand.y + 18 * s);
   const shimmer = 0.74 + 0.26 * Math.sin(tSec * 2.9);
 
@@ -39718,7 +39981,7 @@ function drawPedestalTurquoiseMosaicFanousProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const fx = sk.pelvis.x + f * 92 * s;
+  const fx = sk.anchorX + f * 92 * s;
   const lampY = fy - 154 * s;
   const glowPulse = 0.80 + 0.20 * Math.sin(tSec * 3.1);
 
@@ -43138,6 +43401,485 @@ function drawCarvedCedarMaqrudSofraProp(
   ctx.restore();
 }
 
+/**
+ * Pass 50 Prop 1: Zero-slide carved teak Qayrawan minbar workbench with pierced octagram panel & curling wood-shaving motes (`carve_qayrawan_teak_minbar_panel`).
+ */
+function drawCarvedTeakQayrawanMinbarBenchProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const floorY = sk.floorY;
+  const bx = sk.anchorX + f * 74 * s;
+  const benchY = floorY - 154 * s;
+  const carveProg = clamp01(sk.mushafTurn01 ?? 0.5);
+
+  ctx.save();
+  // Ground shadow anchored strictly at sk.anchorX
+  ctx.fillStyle = isVoid ? "rgba(245, 199, 107, 0.14)" : "rgba(7, 12, 22, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(bx, floorY, 44 * s, 6.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Heavy teak trestle workbench
+  ctx.fillStyle = isVoid ? "rgba(116, 72, 38, 0.80)" : "#5C371E";
+  ctx.strokeStyle = isVoid ? "rgba(255, 246, 224, 0.88)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.78);
+  ctx.fillRect(bx - 36 * s, benchY, 72 * s, 11 * s);
+  ctx.strokeRect(bx - 36 * s, benchY, 72 * s, 11 * s);
+  ctx.fillRect(bx - 28 * s, benchY + 11 * s, 8 * s, 143 * s);
+  ctx.strokeRect(bx - 28 * s, benchY + 11 * s, 8 * s, 143 * s);
+  ctx.fillRect(bx + 20 * s, benchY + 11 * s, 8 * s, 143 * s);
+  ctx.strokeRect(bx + 20 * s, benchY + 11 * s, 8 * s, 143 * s);
+  ctx.fillRect(bx - 20 * s, floorY - 46 * s, 40 * s, 6 * s);
+  ctx.strokeRect(bx - 20 * s, floorY - 46 * s, 40 * s, 6 * s);
+
+  // Upright carved Qayrawan minbar teak rosette panel clamped to bench
+  const panelY = benchY - 58 * s;
+  ctx.fillStyle = isVoid ? "rgba(148, 92, 48, 0.88)" : "#7A4A27";
+  ctx.fillRect(bx - 26 * s, panelY, 52 * s, 58 * s);
+  ctx.strokeRect(bx - 26 * s, panelY, 52 * s, 58 * s);
+
+  // Pierced 8-point Qayrawan geometric star inlay
+  const starCx = bx;
+  const starCy = panelY + 29 * s;
+  const starR = 16 * s;
+  ctx.strokeStyle = isVoid ? "rgba(254, 240, 138, 0.94)" : "#F5C76B";
+  ctx.lineWidth = Math.max(1.4, 2.0 * s);
+  for (let rot = 0; rot < 2; rot++) {
+    ctx.save();
+    ctx.translate(starCx, starCy);
+    ctx.rotate((rot * Math.PI) / 4);
+    ctx.strokeRect(-starR * 0.72, -starR * 0.72, starR * 1.44, starR * 1.44);
+    ctx.restore();
+  }
+  ctx.fillStyle = isVoid ? "rgba(254, 243, 199, 0.88)" : "#FDE68A";
+  ctx.beginPath();
+  ctx.arc(starCx, starCy, (4.2 + carveProg * 1.4) * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Curved steel carving gouge held in front hand
+  const hx = sk.frontHand.x;
+  const hy = sk.frontHand.y;
+  ctx.strokeStyle = isVoid ? "rgba(226, 232, 240, 0.95)" : "#CBD5E1";
+  ctx.lineWidth = Math.max(2.0, 2.8 * s);
+  ctx.beginPath();
+  ctx.moveTo(hx - f * 8 * s, hy - 3 * s);
+  ctx.lineTo(hx + f * 16 * s, hy + 4 * s);
+  ctx.stroke();
+
+  // C∞ warm golden cedar shaving dust motes
+  for (let i = 0; i < 3; i++) {
+    const mu = (((tSec * 0.82 + i * 0.333) % 1) + 1) % 1;
+    const ms = Math.sin(mu * Math.PI);
+    const mx = starCx + (i - 1) * 11 * s + Math.sin(tSec * 2.4 + i * 1.7) * 5 * s;
+    const my = starCy - 6 * s - mu * 26 * s;
+    ctx.fillStyle = `rgba(253, 224, 132, ${(ms * ms * 0.76).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(mx, my, (1.4 + ms * 1.5) * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * Pass 50 Prop 2: Zero-slide engraved silver Damascus cardamom-rose samovar on carved cedar stand with pouring arc & crystal tulip glass (`pour_damascus_cardamom_rose_samovar`).
+ */
+function drawEngravedSilverDamascusSamovarStandProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const floorY = sk.floorY;
+  const standX = sk.anchorX + f * 76 * s;
+  const tableY = floorY - 152 * s;
+  const pourProg = clamp01(sk.mushafTurn01 ?? 0.5);
+  const pourArc = Math.sin(pourProg * Math.PI);
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(245, 199, 107, 0.14)" : "rgba(7, 12, 22, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(standX, floorY, 38 * s, 6 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Carved Damascus octagonal cedar stand
+  ctx.fillStyle = isVoid ? "rgba(112, 68, 38, 0.78)" : "#623920";
+  ctx.strokeStyle = isVoid ? "rgba(255, 246, 224, 0.86)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.1, ow * 0.75);
+  ctx.fillRect(standX - 30 * s, tableY, 60 * s, 9 * s);
+  ctx.strokeRect(standX - 30 * s, tableY, 60 * s, 9 * s);
+  ctx.fillRect(standX - 22 * s, tableY + 9 * s, 7 * s, 143 * s);
+  ctx.strokeRect(standX - 22 * s, tableY + 9 * s, 7 * s, 143 * s);
+  ctx.fillRect(standX + 15 * s, tableY + 9 * s, 7 * s, 143 * s);
+  ctx.strokeRect(standX + 15 * s, tableY + 9 * s, 7 * s, 143 * s);
+
+  // Tall chased silver Damascus samovar body
+  const samX = standX + f * 10 * s;
+  ctx.fillStyle = isVoid ? "rgba(226, 232, 240, 0.90)" : "#CBD5E1";
+  ctx.beginPath();
+  ctx.ellipse(samX, tableY - 34 * s, 16 * s, 26 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // Golden chased collar & finial crown
+  ctx.fillStyle = isVoid ? "rgba(245, 199, 107, 0.92)" : "#D9A441";
+  ctx.fillRect(samX - 9 * s, tableY - 65 * s, 18 * s, 8 * s);
+  ctx.strokeRect(samX - 9 * s, tableY - 65 * s, 18 * s, 8 * s);
+  ctx.beginPath();
+  ctx.arc(samX, tableY - 69 * s, 4.5 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Crystal tulip glass resting on brass saucer
+  const cupX = standX - f * 16 * s;
+  const cupY = tableY - 12 * s;
+  ctx.fillStyle = isVoid ? "rgba(251, 191, 36, 0.85)" : "#D97706";
+  ctx.beginPath();
+  ctx.moveTo(cupX - 6 * s, cupY - 8 * s);
+  ctx.lineTo(cupX + 6 * s, cupY - 8 * s);
+  ctx.lineTo(cupX + 4.5 * s, tableY);
+  ctx.lineTo(cupX - 4.5 * s, tableY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Glowing amber cardamom-rose tea stream from spigot to tulip glass
+  if (pourArc > 0.06) {
+    const tapX = samX - f * 15 * s;
+    const tapY = tableY - 30 * s;
+    ctx.strokeStyle = `rgba(251, 191, 36, ${(0.88 * pourArc).toFixed(3)})`;
+    ctx.lineWidth = Math.max(1.8, (2.2 + pourArc * 1.4) * s);
+    ctx.beginPath();
+    ctx.moveTo(tapX, tapY);
+    ctx.quadraticCurveTo((tapX + cupX) * 0.5, tapY + 6 * s, cupX, cupY - 4 * s);
+    ctx.stroke();
+  }
+
+  // C∞ delicate cardamom-rose steam ribbons
+  for (let i = 0; i < 3; i++) {
+    const su = (((tSec * 0.68 + i * 0.333) % 1) + 1) % 1;
+    const ss = Math.sin(su * Math.PI);
+    const sx = cupX + Math.sin(tSec * 2.2 + i * 1.6) * 4 * s;
+    const sy = cupY - 12 * s - su * 34 * s;
+    ctx.fillStyle = `rgba(254, 243, 199, ${(ss * ss * 0.66).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, (1.6 + ss * 1.8) * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * Pass 50 Prop 3: Zero-slide carved Samarkand marble & brass mural sextant plinth with sweeping alidade arm (`calibrate_samarkand_mural_sextant`).
+ */
+function drawMarbleSamarkandSextantPlinthProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const floorY = sk.floorY;
+  const px = sk.anchorX + f * 78 * s;
+  const plinthTopY = floorY - 172 * s;
+  const sweepProg = clamp01(sk.mushafTurn01 ?? 0.5);
+  const alidadeAngle = -0.78 + Math.sin(sweepProg * Math.PI * 1.5) * 0.44;
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(56, 189, 248, 0.14)" : "rgba(7, 12, 22, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(px, floorY, 38 * s, 6 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Carved Samarkand travertine-marble observatory plinth
+  ctx.fillStyle = isVoid ? "rgba(203, 213, 225, 0.80)" : "#D8CFC2";
+  ctx.strokeStyle = isVoid ? "rgba(255, 248, 220, 0.90)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.76);
+  ctx.fillRect(px - 22 * s, plinthTopY, 44 * s, 172 * s);
+  ctx.strokeRect(px - 22 * s, plinthTopY, 44 * s, 172 * s);
+  // Turquoise Samarkand tile band inlaid in plinth
+  ctx.fillStyle = isVoid ? "rgba(45, 212, 191, 0.86)" : "#0F766E";
+  ctx.fillRect(px - 18 * s, plinthTopY + 18 * s, 36 * s, 10 * s);
+  ctx.strokeRect(px - 18 * s, plinthTopY + 18 * s, 36 * s, 10 * s);
+
+  // Brass graduated mural sextant arc rising above plinth
+  const arcCx = px;
+  const arcCy = plinthTopY - 4 * s;
+  const arcR = 44 * s;
+  ctx.strokeStyle = isVoid ? "rgba(253, 224, 132, 0.96)" : "#D9A441";
+  ctx.lineWidth = Math.max(3.2, 4.4 * s);
+  ctx.beginPath();
+  ctx.arc(arcCx, arcCy, arcR, Math.PI * 1.08, Math.PI * 1.92);
+  ctx.stroke();
+
+  // Sweeping brass alidade sighting arm
+  const armEndX = arcCx + Math.cos(Math.PI * 1.5 + alidadeAngle) * (arcR + 8 * s);
+  const armEndY = arcCy + Math.sin(Math.PI * 1.5 + alidadeAngle) * (arcR + 8 * s);
+  ctx.strokeStyle = isVoid ? "rgba(254, 249, 195, 0.98)" : "#F5C76B";
+  ctx.lineWidth = Math.max(2.0, 2.8 * s);
+  ctx.beginPath();
+  ctx.moveTo(arcCx, arcCy);
+  ctx.lineTo(armEndX, armEndY);
+  ctx.stroke();
+
+  // Luminous golden meridian sight shimmer at alidade tip
+  const glow = 0.55 + 0.45 * Math.sin(tSec * 2.6);
+  const halo = ctx.createRadialGradient(armEndX, armEndY, 1.5 * s, armEndX, armEndY, 20 * s);
+  halo.addColorStop(0, `rgba(254, 240, 138, ${(0.58 * glow).toFixed(3)})`);
+  halo.addColorStop(1, "rgba(254, 240, 138, 0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(armEndX, armEndY, 20 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Pass 50 Prop 4: Zero-slide inlaid walnut Bukhara scriptorium bindery desk with lapis-blue gilded codex folio (`bind_bukhara_lapis_codex_folio`).
+ */
+function drawInlaidWalnutBukharaBinderyDeskProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const floorY = sk.floorY;
+  const dx = sk.anchorX + f * 74 * s;
+  const deskY = floorY - 172 * s;
+  const bindProg = clamp01(sk.mushafTurn01 ?? 0.5);
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(96, 165, 250, 0.14)" : "rgba(7, 12, 22, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(dx, floorY, 42 * s, 6 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Slanted walnut Bukhara bookbindery desk
+  ctx.fillStyle = isVoid ? "rgba(104, 62, 34, 0.80)" : "#56321B";
+  ctx.strokeStyle = isVoid ? "rgba(255, 246, 224, 0.88)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.76);
+  ctx.fillRect(dx - 26 * s, deskY + 12 * s, 7 * s, 160 * s);
+  ctx.strokeRect(dx - 26 * s, deskY + 12 * s, 7 * s, 160 * s);
+  ctx.fillRect(dx + 19 * s, deskY + 12 * s, 7 * s, 160 * s);
+  ctx.strokeRect(dx + 19 * s, deskY + 12 * s, 7 * s, 160 * s);
+
+  ctx.beginPath();
+  ctx.moveTo(dx - 34 * s, deskY + 14 * s);
+  ctx.lineTo(dx + 34 * s, deskY - 6 * s);
+  ctx.lineTo(dx + 36 * s, deskY + 4 * s);
+  ctx.lineTo(dx - 32 * s, deskY + 22 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Lapis-lazuli & gold-stamped Bukhara codex resting on slanted desktop
+  ctx.fillStyle = isVoid ? "rgba(37, 99, 235, 0.90)" : "#1D4ED8";
+  ctx.beginPath();
+  ctx.moveTo(dx - 22 * s, deskY + 8 * s);
+  ctx.lineTo(dx + 22 * s, deskY - 4 * s);
+  ctx.lineTo(dx + 26 * s, deskY - 18 * s);
+  ctx.lineTo(dx - 18 * s, deskY - 6 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Gilded spine tooling glow moving smoothly with bindProg
+  const glintX = lerp(dx - 14 * s, dx + 18 * s, bindProg);
+  const glintY = lerp(deskY + 1 * s, deskY - 9 * s, bindProg);
+  const gHalo = ctx.createRadialGradient(glintX, glintY, 1.5 * s, glintX, glintY, 18 * s);
+  gHalo.addColorStop(0, `rgba(254, 240, 138, ${(0.62 + 0.22 * Math.sin(tSec * 2.8)).toFixed(3)})`);
+  gHalo.addColorStop(1, "rgba(254, 240, 138, 0)");
+  ctx.fillStyle = gHalo;
+  ctx.beginPath();
+  ctx.arc(glintX, glintY, 18 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Pass 50 Prop 5: Zero-slide arched sandstone Qayrawan winch frame hoisting a tiered pierced-bronze sanctuary chandelier (`hoist_qayrawan_pierced_bronze_chandelier`).
+ */
+function drawArchedSandstoneQayrawanWinchFrameProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const floorY = sk.floorY;
+  const postX = sk.anchorX + f * 92 * s;
+  const topY = floorY - 284 * s;
+  const hoistProg = clamp01(sk.mushafTurn01 ?? 0.5);
+  const sway = Math.sin(tSec * 1.9) * 4.5 * s;
+  const chanX = postX - f * 24 * s + sway;
+  const chanY = lerp(floorY - 172 * s, floorY - 234 * s, hoistProg);
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(245, 199, 107, 0.14)" : "rgba(7, 12, 22, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(postX, floorY, 34 * s, 5.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Floor-grounded carved sandstone sanctuary stanchion & curved bronze jib arm
+  ctx.fillStyle = isVoid ? "rgba(180, 152, 114, 0.80)" : "#B99972";
+  ctx.strokeStyle = isVoid ? "rgba(255, 246, 224, 0.88)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.78);
+  ctx.fillRect(postX - 9 * s, topY, 18 * s, 284 * s);
+  ctx.strokeRect(postX - 9 * s, topY, 18 * s, 284 * s);
+  ctx.beginPath();
+  ctx.moveTo(postX, topY + 12 * s);
+  ctx.quadraticCurveTo(postX - f * 18 * s, topY - 12 * s, postX - f * 30 * s, topY + 10 * s);
+  ctx.stroke();
+
+  // Braided suspension chain & pulley cord into actor's hands
+  ctx.strokeStyle = isVoid ? "rgba(253, 224, 132, 0.90)" : "#D9A441";
+  ctx.lineWidth = Math.max(1.6, 2.2 * s);
+  ctx.beginPath();
+  ctx.moveTo(postX - f * 24 * s, topY + 6 * s);
+  ctx.lineTo(chanX, chanY - 14 * s);
+  ctx.moveTo(postX - f * 6 * s, topY + 14 * s);
+  ctx.lineTo(sk.frontHand.x, sk.frontHand.y);
+  ctx.stroke();
+
+  // Warm sanctuary radiance halo around tiered bronze chandelier
+  const glow = 0.86 + 0.14 * Math.sin(tSec * 2.8);
+  const halo = ctx.createRadialGradient(chanX, chanY + 4 * s, 3 * s, chanX, chanY + 4 * s, 46 * s);
+  halo.addColorStop(0, `rgba(254, 240, 138, ${(0.52 * glow).toFixed(3)})`);
+  halo.addColorStop(0.55, `rgba(245, 158, 11, ${(0.22 * glow).toFixed(3)})`);
+  halo.addColorStop(1, "rgba(245, 158, 11, 0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(chanX, chanY + 4 * s, 46 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Two-tier pierced-bronze Qayrawan mosque chandelier rings & glowing oil cups
+  ctx.fillStyle = isVoid ? "rgba(217, 155, 43, 0.92)" : "#B47B22";
+  ctx.strokeStyle = isVoid ? "rgba(255, 250, 236, 0.94)" : INK_COLOR;
+  ctx.beginPath();
+  ctx.ellipse(chanX, chanY - 2 * s, 16 * s, 5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(chanX, chanY + 10 * s, 24 * s, 6.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#FEF9C3";
+  for (const ox of [-16, -6, 6, 16]) {
+    ctx.beginPath();
+    ctx.arc(chanX + ox * s, chanY + 6 * s, 2.8 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * Pass 50 Prop 6: Zero-slide carved walnut hospitality sofra with chased brass platter of golden pistachio baklava (`offer_warm_pistachio_baklava_sofra`).
+ */
+function drawCarvedWalnutBaklavaSofraProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const floorY = sk.floorY;
+  const standX = sk.anchorX + f * 66 * s;
+  const cx = (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 15 * s;
+  const cy = (sk.frontHand.y + sk.backHand.y) * 0.5 - 2 * s;
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(245, 199, 107, 0.14)" : "rgba(7, 12, 22, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(standX, floorY, 36 * s, 6 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Floor-grounded carved walnut octagonal sofra
+  ctx.fillStyle = isVoid ? "rgba(110, 66, 36, 0.78)" : "#5C361E";
+  ctx.strokeStyle = isVoid ? "rgba(255, 246, 224, 0.86)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.1, ow * 0.74);
+  ctx.fillRect(standX - 28 * s, floorY - 62 * s, 56 * s, 8 * s);
+  ctx.strokeRect(standX - 28 * s, floorY - 62 * s, 56 * s, 8 * s);
+  ctx.fillRect(standX - 21 * s, floorY - 54 * s, 6 * s, 54 * s);
+  ctx.strokeRect(standX - 21 * s, floorY - 54 * s, 6 * s, 54 * s);
+  ctx.fillRect(standX + 15 * s, floorY - 54 * s, 6 * s, 54 * s);
+  ctx.strokeRect(standX + 15 * s, floorY - 54 * s, 6 * s, 54 * s);
+
+  // Warm hospitality golden barakah aura
+  const halo = ctx.createRadialGradient(cx, cy - 4 * s, 2 * s, cx, cy - 4 * s, 36 * s);
+  halo.addColorStop(0, isVoid ? "rgba(253, 224, 132, 0.44)" : "rgba(245, 199, 107, 0.30)");
+  halo.addColorStop(1, "rgba(245, 199, 107, 0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(cx, cy - 4 * s, 36 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Chased brass hospitality platter with golden diamond pistachio baklava pieces
+  ctx.fillStyle = isVoid ? "rgba(245, 199, 107, 0.92)" : "#D9A441";
+  ctx.strokeStyle = isVoid ? "rgba(255, 250, 236, 0.95)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.76);
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 2 * s, 29 * s, 7.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  for (const [dx, dy] of [
+    [-11, -3],
+    [0, -6],
+    [11, -3],
+  ] as const) {
+    ctx.fillStyle = isVoid ? "rgba(245, 158, 11, 0.94)" : "#D97706";
+    ctx.beginPath();
+    ctx.moveTo(cx + dx * s, cy + (dy - 5) * s);
+    ctx.lineTo(cx + (dx + 6.5) * s, cy + dy * s);
+    ctx.lineTo(cx + dx * s, cy + (dy + 4.5) * s);
+    ctx.lineTo(cx + (dx - 6.5) * s, cy + dy * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Crushed emerald pistachio crown sprinkle
+    ctx.fillStyle = isVoid ? "rgba(110, 231, 183, 0.95)" : "#10B981";
+    ctx.beginPath();
+    ctx.arc(cx + dx * s, cy + (dy - 1) * s, 2.2 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // C∞ warm honey-pistachio aroma motes
+  for (let i = 0; i < 3; i++) {
+    const wu = (((tSec * 0.74 + i * 0.333) % 1) + 1) % 1;
+    const wSin = Math.sin(wu * Math.PI);
+    const wx = cx + (i - 1) * 9 * s + Math.sin(tSec * 2.1 + i * 1.4) * 3.5 * s;
+    const wy = cy - 12 * s - wu * 30 * s;
+    ctx.fillStyle = `rgba(254, 243, 199, ${(wSin * wSin * 0.78).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(wx, wy, (1.5 + wSin * 1.6) * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 // ============================================================================
 // FLOWING CEL-SHADED ISLAMIC THOBE & DRAPED SLEEVE GARMENT SYSTEM
 // ============================================================================
@@ -45155,6 +45897,24 @@ function drawVoidGlowActor(
   if (prop === "carved_cedar_maqrud_sofra") {
     drawCarvedCedarMaqrudSofraProp(ctx, sk, opts.tSec, "void_glow");
   }
+  if (prop === "carved_teak_qayrawan_minbar_bench") {
+    drawCarvedTeakQayrawanMinbarBenchProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "engraved_silver_damascus_samovar_stand") {
+    drawEngravedSilverDamascusSamovarStandProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "marble_samarkand_sextant_plinth") {
+    drawMarbleSamarkandSextantPlinthProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "inlaid_walnut_bukhara_bindery_desk") {
+    drawInlaidWalnutBukharaBinderyDeskProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "arched_sandstone_qayrawan_winch_frame") {
+    drawArchedSandstoneQayrawanWinchFrameProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "carved_walnut_baklava_sofra") {
+    drawCarvedWalnutBaklavaSofraProp(ctx, sk, opts.tSec, "void_glow");
+  }
   if (prop === "etched_brass_zamzam_flask") {
     drawEtchedBrassZamzamFlaskProp(ctx, sk, opts.tSec, "void_glow");
   }
@@ -46511,6 +47271,24 @@ function drawCelOutlinedActor(
   }
   if (prop === "carved_cedar_maqrud_sofra") {
     drawCarvedCedarMaqrudSofraProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "carved_teak_qayrawan_minbar_bench") {
+    drawCarvedTeakQayrawanMinbarBenchProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "engraved_silver_damascus_samovar_stand") {
+    drawEngravedSilverDamascusSamovarStandProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "marble_samarkand_sextant_plinth") {
+    drawMarbleSamarkandSextantPlinthProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "inlaid_walnut_bukhara_bindery_desk") {
+    drawInlaidWalnutBukharaBinderyDeskProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "arched_sandstone_qayrawan_winch_frame") {
+    drawArchedSandstoneQayrawanWinchFrameProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "carved_walnut_baklava_sofra") {
+    drawCarvedWalnutBaklavaSofraProp(ctx, sk, opts.tSec, "cel_outlined");
   }
   if (prop === "etched_brass_zamzam_flask") {
     drawEtchedBrassZamzamFlaskProp(ctx, sk, opts.tSec, "cel_outlined");
