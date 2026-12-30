@@ -121,6 +121,8 @@ export type DawahLightingMoodId =
   | "damascus_fanous_amber_tahajjud"
   | "fez_scriptorium_gold_leaf_dawn"
   | "oasis_well_starlight_indigo"
+  | "fez_cedar_atelier_golden_asr"
+  | "qayrawan_emerald_qandil_isha"
   | "cordoba_turquoise_fanous_isha"
   | "fez_cedar_clepsydra_duha";
 
@@ -268,6 +270,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "damascus_fanous_amber_tahajjud",
   "fez_scriptorium_gold_leaf_dawn",
   "oasis_well_starlight_indigo",
+  "fez_cedar_atelier_golden_asr",
+  "qayrawan_emerald_qandil_isha",
   "cordoba_turquoise_fanous_isha",
   "fez_cedar_clepsydra_duha",
 ] as const;
@@ -2073,6 +2077,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.22,
     warmthShift: 0.12,
   },
+  fez_cedar_atelier_golden_asr: {
+    id: "fez_cedar_atelier_golden_asr",
+    labelBg: "Фес — Кедрово Ателие и Златен Асър",
+    skyTopTint: "#1A120A",
+    skyBottomTint: "#9E6A30",
+    accentGlow: "#FDE68A",
+    shadowTint: "#0C0804",
+    fogColor: "rgba(251, 191, 36, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: 0.31,
+    warmthShift: 0.58,
+  },
+  qayrawan_emerald_qandil_isha: {
+    id: "qayrawan_emerald_qandil_isha",
+    labelBg: "Кайруан — Изумруден Кандил и Нощна Иша",
+    skyTopTint: "#06181A",
+    skyBottomTint: "#1E524B",
+    accentGlow: "#A7F3D0",
+    shadowTint: "#030B0D",
+    fogColor: "rgba(52, 211, 153, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: -0.25,
+    warmthShift: 0.22,
+  },
   cordoba_turquoise_fanous_isha: {
     id: "cordoba_turquoise_fanous_isha",
     labelBg: "Кордоба — Тюркоазен Фанус и Нощно Сияние",
@@ -2387,6 +2417,9 @@ export type CinemaTransitionId =
   | "kufic_gold_leaf_shimmer_veil"
   | "oasis_well_starlight_iris"
   | "brazier_ember_arch_parting"
+  | "emerald_qandil_prism_iris"
+  | "cedar_rosette_filigree_parting"
+  | "wudu_crystal_ripple_curtain"
   | "clepsydra_golden_sand_iris"
   | "turquoise_fanous_octagram_veil"
   | "hibiscus_arch_crimson_curtain";
@@ -2557,6 +2590,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "kufic_gold_leaf_shimmer_veil",
   "oasis_well_starlight_iris",
   "brazier_ember_arch_parting",
+  "emerald_qandil_prism_iris",
+  "cedar_rosette_filigree_parting",
+  "wudu_crystal_ripple_curtain",
   "clepsydra_golden_sand_iris",
   "turquoise_fanous_octagram_veil",
   "hibiscus_arch_crimson_curtain",

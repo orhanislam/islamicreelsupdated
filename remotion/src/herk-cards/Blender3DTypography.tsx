@@ -263,24 +263,7 @@ const Extruded3DTextMesh: React.FC<{
         />
       )}
 
-      {/* Pass 24: C2-eased warm optical underline shimmer bar anchoring active spoken word legibility */}
-      {!isTitle && variant !== "arabic" && goldBlend > 0.05 && (
-        <span
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            left: "8%",
-            right: "8%",
-            bottom: -5.5,
-            height: 2.5,
-            borderRadius: 999,
-            background: `linear-gradient(90deg, transparent 0%, rgba(255, 224, 112, ${(0.88 * goldBlend).toFixed(3)}) 50%, transparent 100%)`,
-            transform: `translateZ(1.4px) scaleX(${(0.25 + 0.75 * goldBlend).toFixed(3)})`,
-            opacity: goldBlend * 0.9,
-            pointerEvents: "none",
-          }}
-        />
-      )}
+      {/* Pass 37: Consolidated single-pass active-word underline (removed duplicate overlapping bottom bar for razor-sharp Cyrillic readability) */}
 
       {/* Pass 15: C2-eased active-word luminous vertical specular halo crest for crisp 3D word-sync separation */}
       {!isTitle && variant !== "arabic" && goldBlend > 0.02 && (
@@ -635,6 +618,18 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                       borderRadius: 999,
                       background: `linear-gradient(270deg, ${palette.accent} 0%, transparent 100%)`,
                       opacity: (0.68 + 0.24 * Math.sin(tSec * 2.2 + 0.5)).toFixed(3),
+                    }}
+                  />
+                  {/* Pass 37: Symmetrical left inner zenith jewel dot mirroring right-flank calligraphic bar ornament */}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 5,
+                      height: 5,
+                      borderRadius: 999,
+                      background: "#FFFDF2",
+                      boxShadow: `0 0 10px ${palette.accentGlow}`,
+                      opacity: (0.72 + 0.24 * Math.sin(tSec * 2.4)).toFixed(3),
                     }}
                   />
                   <div

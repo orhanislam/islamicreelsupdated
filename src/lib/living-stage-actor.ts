@@ -3872,6 +3872,78 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "cardamom_saffron_steam_curls") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const oy = floorY - 42;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 4; i++) {
+        const su = (((tSec * 0.42 + i * 0.25) % 1) + 1) % 1;
+        const sSin = Math.sin(su * Math.PI);
+        const sx = cx + (i - 1.5) * 32 + Math.sin(tSec * 1.85 + i * 1.4) * 15 + wind01 * 11 * su;
+        const sy = oy - 22 - su * 215;
+        ctx.strokeStyle = `rgba(253, 224, 138, ${(sSin * sSin * env * 0.66).toFixed(3)})`;
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 18);
+        ctx.quadraticCurveTo(sx + 13, sy, sx - 8, sy - 18);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "cedar_rosette_gold_shavings") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const oy = floorY - 58;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let k = 0; k < 7; k++) {
+        const ku = (((tSec * 0.38 + k * 0.142) % 1) + 1) % 1;
+        const kSin = Math.sin(ku * Math.PI);
+        const kx = cx + (k - 3) * 36 + Math.sin(tSec * 1.65 + k * 1.2) * 18;
+        const ky = oy - 18 - ku * 205;
+        ctx.fillStyle = `rgba(251, 191, 36, ${(kSin * kSin * env * 0.78).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(kx, ky, 4.4 * kSin + 1.1, 2.0 * kSin + 0.6, tSec * 1.2 + k, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "wudu_fountain_crystal_droplets") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const oy = floorY - 22;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let r = 0; r < 4; r++) {
+        const ru = (((tSec * 0.44 + r * 0.25) % 1) + 1) % 1;
+        const rSin = Math.sin(ru * Math.PI);
+        ctx.strokeStyle = `rgba(103, 232, 249, ${(rSin * rSin * env * 0.62).toFixed(3)})`;
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.ellipse(cx, oy, 24 + ru * 140, 4.5 + ru * 19, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let d = 0; d < 5; d++) {
+        const du = (((tSec * 0.52 + d * 0.2) % 1) + 1) % 1;
+        const dSin = Math.sin(du * Math.PI);
+        const dx = cx + (d - 2) * 28 + Math.sin(tSec * 1.5 + d) * 10;
+        const dy = oy - 16 - du * 148;
+        ctx.fillStyle = `rgba(207, 250, 254, ${(dSin * dSin * env * 0.74).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 2.2 + dSin * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   } else if (ev.kind === "thuluth_gilded_ink_motes") {
     const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
     const env = bell * bell;

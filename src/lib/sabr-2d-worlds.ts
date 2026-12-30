@@ -195,6 +195,9 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "emerald_qandil_prism_iris" ||
+    transition === "cedar_rosette_filigree_parting" ||
+    transition === "wudu_crystal_ripple_curtain" ||
     transition === "clepsydra_golden_sand_iris" ||
     transition === "turquoise_fanous_octagram_veil" ||
     transition === "hibiscus_arch_crimson_curtain" ||
@@ -202,7 +205,7 @@ export function resolveTransitionDurationSec(
     transition === "thuluth_gilded_folio_unfurl" ||
     transition === "sundial_meridian_sweep_veil"
   ) {
-    base = 0.900; // 54 intermediate frames @ 60fps for Pass 35-38 optical transitions
+    base = 0.900; // 54 intermediate frames @ 60fps for Pass 35-39 optical transitions
   } else if (
     transition === "damascus_fanous_lattice_iris" ||
     transition === "sundial_meridian_gold_wipe" ||

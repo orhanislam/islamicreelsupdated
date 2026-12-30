@@ -256,6 +256,29 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
+        {/* Pass 37: Low-poly suspended emerald-brass sanctuary qandils with gentle C∞ pendulum breath */}
+        {[-1.95, 1.95].map((qx, qi) => {
+          const swayZ = Math.sin(tSec * 1.18 + qi * 1.6) * 0.045;
+          const qGlow = 0.88 + 0.14 * Math.sin(tSec * 2.5 + qi * 1.3);
+          return (
+            <group key={`pass37-emerald-qandil-${qi}`} position={[qx, 1.65, -4.8]} rotation={[0, 0, swayZ]}>
+              <mesh position={[0, -0.34, 0]}>
+                <cylinderGeometry args={[0.014, 0.014, 0.68, 5]} />
+                <meshStandardMaterial color="#D97706" metalness={0.84} roughness={0.22} />
+              </mesh>
+              <mesh position={[0, -0.78, 0]}>
+                <octahedronGeometry args={[0.16, 0]} />
+                <meshStandardMaterial
+                  color="#34D399"
+                  emissive="#10B981"
+                  emissiveIntensity={0.95 * qGlow}
+                  metalness={0.35}
+                  roughness={0.22}
+                />
+              </mesh>
+            </group>
+          );
+        })}
 
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (

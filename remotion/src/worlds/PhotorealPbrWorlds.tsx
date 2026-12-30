@@ -863,6 +863,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {/* Pass 37: PBR carved cedar & brass sanctuary floor sconces with emerald-gold lantern cores */}
+            {[-1.28, 1.28].map((cxS, ci) => (
+              <group key={`pass37-cedar-sconce-${ci}`} position={[cxS, 0, isStudy ? -2.05 : -3.15]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.075, 0.105, 0.56, 6]} />
+                  <meshStandardMaterial color="#6B3A1E" roughness={0.46} metalness={0.14} />
+                </mesh>
+                <mesh position={[0, 0.64, 0]}>
+                  <octahedronGeometry args={[0.095, 0]} />
+                  <meshStandardMaterial
+                    color="#A7F3D0"
+                    emissive="#10B981"
+                    emissiveIntensity={(0.82 + 0.18 * Math.sin(tSec * 2.1 + ci * 1.6)) * warmFlicker}
+                    metalness={0.45}
+                    roughness={0.18}
+                  />
+                </mesh>
+              </group>
+            ))}
           </group>
         )}
 
