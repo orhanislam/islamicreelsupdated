@@ -1943,12 +1943,19 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(седеф.*кибл|кутия.*компас|кибл.*кутия)/iu.test(cl.text)
+                    ? /(тръстик.*килим|тъче.*тръстик|тръстик.*постелк)/iu.test(cl.text)
+                      ? "weave_sanctuary_reed_mat"
+                      : /(калибрир.*мизан|златн.*мизан.*пиедест|везна.*справедл.*пиедест)/iu.test(cl.text)
+                        ? "calibrate_sanctuary_mizan_scale"
+                        : /(седеф.*рахле|инкруст.*седеф|орехов.*рахле.*седеф)/iu.test(cl.text)
+                          ? "inlay_pearl_quran_rahle"
+                    : /(седеф.*кибл|кутия.*компас|кибл.*кутия)/iu.test(cl.text)
                       ? "open_inlaid_qibla_compass_box"
                       : /(кошниц.*фурм|ифтар.*кошниц|кедр.*кошниц)/iu.test(cl.text)
                         ? "stack_charity_date_baskets_dawn"
                         : /(кехлибар.*кандил|ножиц.*фитил|михраб.*фитил)/iu.test(cl.text)
                           ? "trim_amber_mihrab_qandil_wick"
+
                           : /(минарет.*фенер|въже.*фенер|макара.*кандил)/iu.test(cl.text)
                       ? "hoist_minaret_courtyard_lantern"
                       : /(коприн.*коран|дамаск.*коприн|покривк.*мусхаф)/iu.test(cl.text)
@@ -2033,8 +2040,11 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(ечемич.*чорб|топла.*чорб|имарет.*купа)/iu.test(cl.text)
+                      ? /(бокал.*нар|сок.*нар.*поднос|рубинен.*бокал)/iu.test(cl.text)
+                        ? "share_pomegranate_goblet_hospitality"
+                      : /(ечемич.*чорб|топла.*чорб|имарет.*купа)/iu.test(cl.text)
                         ? "share_warm_barley_broth_hospitality"
+
                         : /(кардамон.*кафе|месингов.*дала|налива.*кахуа)/iu.test(cl.text)
                         ? "share_cardamom_qahwa_hospitality"
                         : /(смокин.*орех|поднос.*смокин|топли.*смокин)/iu.test(cl.text)

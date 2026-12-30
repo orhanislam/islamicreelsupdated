@@ -203,9 +203,12 @@ export function resolveTransitionDurationSec(
   } else if (
     transition === "cypress_arch_emerald_veil" ||
     transition === "dallah_crescent_steam_iris" ||
-    transition === "mizan_twin_beam_parting"
+    transition === "mizan_twin_beam_parting" ||
+    transition === "mother_of_pearl_star_iris" ||
+    transition === "orange_blossom_ripple_veil" ||
+    transition === "mizan_arch_balance_curtain"
   ) {
-    base = 0.800; // 48 intermediate frames @ 60fps for Pass 29 cypress arch emerald veil, dallah crescent steam iris & mizan twin beam parting
+    base = 0.800; // 48 intermediate frames @ 60fps for Pass 29/30/31 optical transitions
   } else if (
     transition === "rosette_octagram_aperture_bloom" ||
     transition === "ceramic_qandil_cobalt_veil" ||

@@ -486,10 +486,15 @@ export function pickTanzilWorldForScene(params: {
       hoist_sanctuary_lantern_winch: "tanzil_night_masjid",
       symbolic_cypress_courtyard_dawn: "tanzil_palm_courtyard",
       symbolic_brass_dallah_barakah_hearth: "tanzil_home_doorway",
+      share_pomegranate_goblet_brother: "tanzil_home_doorway",
+      inlay_mother_of_pearl_rahle_craft: "tanzil_night_masjid",
+      symbolic_mizan_balance_sanctuary: "tanzil_night_masjid",
+      symbolic_orange_blossom_fountain: "tanzil_palm_courtyard",
       share_barley_broth_brother: "tanzil_home_doorway",
       open_inlaid_qibla_compass_pedestal: "tanzil_night_masjid",
       symbolic_amber_mihrab_qandil_bloom: "tanzil_night_masjid",
       symbolic_marble_sahn_rain_ripples: "tanzil_palm_courtyard",
+
     };
     matched = actionToWorld[realAction] || null;
   }
