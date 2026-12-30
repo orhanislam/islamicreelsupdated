@@ -349,6 +349,12 @@ const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
   "restore_kufic_mosaic_tile",
   "unfurl_traveler_sajjadah_rug",
   "pour_rosewater_guest_basin",
+  "lower_brass_sanctuary_chandelier",
+  "measure_charity_saffron_grain",
+  "draft_muqarnas_plumb_arch",
+  "unbind_scroll_library_ribbon",
+  "water_courtyard_pomegranate_roots",
+  "pass_warm_honey_milk_goblet",
   "polish_brass_astrolabe_disc",
   "sweep_sanctuary_marble_steps",
   "kindle_olive_wood_brazier",
@@ -361,6 +367,12 @@ const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
   "carve_sandstone_arch_rosette",
   "water_courtyard_citrus_sapling",
   "offer_warm_fig_walnut_platter",
+  "trim_courtyard_olive_lamp_wick",
+  "inscribe_kufic_parchment_folio",
+  "weave_emerald_mihrab_tassel",
+  "inspect_marble_qibla_compass",
+  "fill_copper_sabil_water_cup",
+  "share_warm_spiced_ginger_tea",
 ];
 
 // 1. All 144 Sabr 2D actions: zero inverted elbows/knees & exact facing=-1 mirror symmetry

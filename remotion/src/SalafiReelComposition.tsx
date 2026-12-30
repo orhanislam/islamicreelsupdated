@@ -133,10 +133,26 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
         }}
       />
 
+      {/* Pass 26: Subtle C∞ diagonal sanctuary colonnade light-shaft veil unifying mid-stage depth */}
+      <AbsoluteFill
+        style={{
+          background: `linear-gradient(124deg, transparent 24%, rgba(255, 232, 162, ${(0.048 + 0.018 * Math.sin(tSec * 0.95 + 0.5)).toFixed(3)}) 48%, transparent 72%)`,
+          pointerEvents: "none",
+        }}
+      />
+
       {/* Pass 24: Subtle C∞ lower-sanctuary floor-lift radiance framing 2D silhouette & subtitle separation */}
       <AbsoluteFill
         style={{
           background: `radial-gradient(ellipse 74% 22% at 50% 74%, rgba(248, 214, 128, ${(0.065 + 0.022 * Math.sin(tSec * 1.35 + 1.1)).toFixed(3)}) 0%, transparent 74%)`,
+          pointerEvents: "none",
+        }}
+      />
+
+      {/* Pass 27: Subtle C∞ golden sanctuary corridor arch breath unifying 3D depth & 2D actor silhouette */}
+      <AbsoluteFill
+        style={{
+          background: `radial-gradient(ellipse 64% 34% at 50% 42%, rgba(255, 232, 160, ${(0.055 + 0.018 * Math.sin(tSec * 1.05 + 0.4)).toFixed(3)}) 0%, transparent 72%)`,
           pointerEvents: "none",
         }}
       />

@@ -130,6 +130,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "share_warm_charity_bread",
   "inlay_turquoise_zellige_star",
   "pour_silver_rosewater_hospitality",
+  "lower_mosque_brass_chandelier",
+  "share_warm_honey_milk_hospitality",
+  "measure_sadaqah_grain_sa",
+  "sight_mason_plumb_archway",
   "share_honey_milk_hospitality",
   "polish_courtyard_brass_astrolabe",
   "kindle_sanctuary_olive_brazier",
@@ -138,6 +142,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "carve_sanctuary_sandstone_rosette",
   "kindle_glazed_ceramic_qandil",
   "water_courtyard_citrus_sapling",
+  "share_spiced_tea_hospitality",
+  "tend_hanging_sanctuary_qandil",
+  "write_gilded_kufic_manuscript",
+  "draw_sabil_spring_water_cup",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

@@ -1949,7 +1949,17 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "kindle_glazed_ceramic_qandil"
                         : /(цитрус.*фиданк|портокал.*дърв|полив.*цитрус)/iu.test(cl.text)
                           ? "water_courtyard_citrus_sapling"
-                          : /(зелидж|тюркоаз.*мозайк|плочк.*звезд)/iu.test(cl.text)
+                          : /(подряз.*фитил|маслинов.*кандил.*двор|висящ.*кандил)/iu.test(cl.text)
+                      ? "tend_hanging_sanctuary_qandil"
+                      : /(куфическ.*пергамент|калиграф.*маса|пише.*куфическ)/iu.test(cl.text)
+                        ? "write_gilded_kufic_manuscript"
+                        : /(сабил.*чаш|медна.*чаш.*сабил|черпи.*сабил)/iu.test(cl.text)
+                          ? "draw_sabil_spring_water_cup"
+                          : /(полилей|месингов.*полилей|вериг.*кандил)/iu.test(cl.text)
+                            ? "lower_mosque_brass_chandelier"
+                            : /(зидарск.*отвес|отвес.*арк|мукарнас.*отвес)/iu.test(cl.text)
+                              ? "sight_mason_plumb_archway"
+                              : /(зелидж|тюркоаз.*мозайк|плочк.*звезд)/iu.test(cl.text)
                       ? "inlay_turquoise_zellige_star"
                       : /(трисвещник|михраб.*свещник|запал.*канделаб)/iu.test(cl.text)
                       ? "kindle_mihrab_candelabra_lamps"
@@ -2013,7 +2023,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(смокин.*орех|поднос.*смокин|топли.*смокин)/iu.test(cl.text)
                         ? "share_fig_walnut_hospitality"
-                        : /(морск.*астролаб|звезд.*астролаб|мери.*звезд)/iu.test(cl.text)
+                        : /(джинджифил.*чай|подправ.*чай|топъл.*чай.*поднос)/iu.test(cl.text)
+                        ? "share_spiced_tea_hospitality"
+                        : /(чаша.*мед.*мляко|сребър.*чаша.*мед|топло.*мляко.*мед)/iu.test(cl.text)
+                          ? "share_warm_honey_milk_hospitality"
+                          : /(саа.*зърн|мярка.*зърн|отмерва.*зърн.*садака)/iu.test(cl.text)
+                            ? "measure_sadaqah_grain_sa"
+                            : /(морск.*астролаб|звезд.*астролаб|мери.*звезд)/iu.test(cl.text)
                         ? "sight_celestial_brass_astrolabe"
                         : /(ечемич.*хляб|кошниц.*хляб|топъл.*хляб.*садака)/iu.test(cl.text)
                           ? "share_warm_charity_bread"

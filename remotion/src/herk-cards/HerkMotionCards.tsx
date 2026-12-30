@@ -500,6 +500,23 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                       pointerEvents: "none",
                     }}
                   />
+                  {/* Pass 27: C2-eased golden top-edge filigree hairline framing each lit steps_ladder row */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      left: 18,
+                      right: 18,
+                      height: 2,
+                      borderRadius: 999,
+                      background: `linear-gradient(90deg, transparent 0%, ${palette.accent} 50%, transparent 100%)`,
+                      transform: `scaleX(${(0.2 + 0.8 * litSmooth).toFixed(3)})`,
+                      transformOrigin: "center center",
+                      opacity: litSmooth * 0.78,
+                      pointerEvents: "none",
+                    }}
+                  />
                   {/* Pass 27: C2-eased golden lower-bevel anchor line grounding completed steps_ladder cards */}
                   <div
                     aria-hidden="true"
@@ -578,9 +595,27 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                       </span>
                     </span>
                   </div>
-                  <div style={{ position: "relative", fontSize: 30, fontWeight: 800, color: palette.textPrimary, letterSpacing: 1.2 }}>
+                  <div style={{ position: "relative", flex: 1, fontSize: 30, fontWeight: 800, color: palette.textPrimary, letterSpacing: 1.2 }}>
                     {step}
                   </div>
+                  {/* Pass 26: C2-eased golden diamond completion crest anchoring lit steps_ladder row */}
+                  {litSmooth > 0.05 && (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        position: "relative",
+                        width: 11,
+                        height: 11,
+                        borderRadius: 2,
+                        background: "#FFFBE6",
+                        border: `1.5px solid ${palette.accent}`,
+                        boxShadow: `0 0 12px ${palette.accentGlow}`,
+                        transform: `rotate(45deg) scale(${(0.45 + 0.55 * litSmooth).toFixed(3)})`,
+                        opacity: litSmooth * 0.94,
+                        flexShrink: 0,
+                      }}
+                    />
+                  )}
                 </div>
               );
             })}

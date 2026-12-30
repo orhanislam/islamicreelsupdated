@@ -97,10 +97,14 @@ export type DawahLightingMoodId =
   | "damascus_marble_fajr_pearl"
   | "cordoba_zellige_twilight_teal"
   | "damascus_rosewater_dawn_amber"
+  | "baghdad_brass_chandelier_isha"
+  | "cordoba_pomegranate_courtyard_duha"
   | "samarkand_astrolabe_indigo_gold"
   | "granada_pomegranate_amber_dawn"
   | "fez_cobalt_ceramic_maghrib"
-  | "seville_citrus_courtyard_fajr";
+  | "seville_citrus_courtyard_fajr"
+  | "cordoba_sabil_turquoise_gold"
+  | "fez_kufic_parchment_amber";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -221,10 +225,14 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "damascus_marble_fajr_pearl",
   "cordoba_zellige_twilight_teal",
   "damascus_rosewater_dawn_amber",
+  "baghdad_brass_chandelier_isha",
+  "cordoba_pomegranate_courtyard_duha",
   "samarkand_astrolabe_indigo_gold",
   "granada_pomegranate_amber_dawn",
   "fez_cobalt_ceramic_maghrib",
   "seville_citrus_courtyard_fajr",
+  "cordoba_sabil_turquoise_gold",
+  "fez_kufic_parchment_amber",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -1715,6 +1723,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.28,
     warmthShift: 0.44,
   },
+  baghdad_brass_chandelier_isha: {
+    id: "baghdad_brass_chandelier_isha",
+    labelBg: "Багдадски Полилей (Нощен Лапис & Ковано Злато)",
+    skyTopTint: "#081226",
+    skyBottomTint: "#233C5E",
+    accentGlow: "#FFE9A6",
+    shadowTint: "#040814",
+    fogColor: "rgba(246, 204, 108, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: -0.18,
+    warmthShift: 0.48,
+  },
+  cordoba_pomegranate_courtyard_duha: {
+    id: "cordoba_pomegranate_courtyard_duha",
+    labelBg: "Кордобска Градина (Утринен Духа & Смарагд)",
+    skyTopTint: "#122B32",
+    skyBottomTint: "#B98856",
+    accentGlow: "#FFF2C4",
+    shadowTint: "#08171B",
+    fogColor: "rgba(236, 198, 140, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.34,
+    warmthShift: 0.38,
+  },
   samarkand_astrolabe_indigo_gold: {
     id: "samarkand_astrolabe_indigo_gold",
     labelBg: "Самарканд — Астролабия и Индигово Злато",
@@ -1740,6 +1774,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     overlayAlpha: 0.23,
     sunAngleRad: 0.32,
     warmthShift: 0.56,
+  },
+  cordoba_sabil_turquoise_gold: {
+    id: "cordoba_sabil_turquoise_gold",
+    labelBg: "Кордоба — Сабил и Тюркоазено Злато",
+    skyTopTint: "#08202A",
+    skyBottomTint: "#286C74",
+    accentGlow: "#FFE6A8",
+    shadowTint: "#041016",
+    fogColor: "rgba(153, 246, 228, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: -0.18,
+    warmthShift: 0.28,
+  },
+  fez_kufic_parchment_amber: {
+    id: "fez_kufic_parchment_amber",
+    labelBg: "Фес — Куфически Пергамент и Кехлибар",
+    skyTopTint: "#1C1410",
+    skyBottomTint: "#9E6C3E",
+    accentGlow: "#FFF0C4",
+    shadowTint: "#0D0906",
+    fogColor: "rgba(255, 214, 140, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: 0.26,
+    warmthShift: 0.52,
   },
   fez_cobalt_ceramic_maghrib: {
     id: "fez_cobalt_ceramic_maghrib",
@@ -2019,12 +2079,18 @@ export type CinemaTransitionId =
   | "astrolabe_celestial_ring_aperture"
   | "damascene_muqarnas_cascade_wipe"
   | "crescent_minaret_dawn_curtain"
+  | "chandelier_halo_petal_iris"
+  | "sadaqah_grain_veil_cascade"
+  | "muqarnas_plumb_arch_curtain"
   | "astrolabe_compass_aperture_bloom"
   | "brazier_hearth_lantern_veil"
   | "pomegranate_arch_petal_part"
   | "rosette_octagram_aperture_bloom"
   | "ceramic_qandil_cobalt_veil"
-  | "citrus_grove_arch_curtain";
+  | "citrus_grove_arch_curtain"
+  | "qandil_filigree_halo_iris"
+  | "kufic_scroll_ribbon_unfurl"
+  | "sabil_arch_crystal_veil";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -2155,12 +2221,18 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "astrolabe_celestial_ring_aperture",
   "damascene_muqarnas_cascade_wipe",
   "crescent_minaret_dawn_curtain",
+  "chandelier_halo_petal_iris",
+  "sadaqah_grain_veil_cascade",
+  "muqarnas_plumb_arch_curtain",
   "astrolabe_compass_aperture_bloom",
   "brazier_hearth_lantern_veil",
   "pomegranate_arch_petal_part",
   "rosette_octagram_aperture_bloom",
   "ceramic_qandil_cobalt_veil",
   "citrus_grove_arch_curtain",
+  "qandil_filigree_halo_iris",
+  "kufic_scroll_ribbon_unfurl",
+  "sabil_arch_crystal_veil",
 ] as const;
 
 export interface ShotVisualDNA {

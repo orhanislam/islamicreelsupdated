@@ -591,8 +591,8 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                   sheenPhase={(tSec * 0.45) % 1.4}
                 />
                 {/* Pass 11: Synchronized golden calligraphic flourish bar beneath Arabic Quran intro */}
-                {/* Pass 22: Synchronized golden calligraphic flourish bar with flanking diamond ornaments */}
                 {/* Pass 27: C∞ luminous central filigree jewel anchoring Quran intro calligraphic flourish */}
+                {/* Pass 22: Synchronized golden calligraphic flourish bar with flanking diamond ornaments */}
                 <div
                   aria-hidden="true"
                   style={{
@@ -622,7 +622,19 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                       borderRadius: 999,
                       background:
                         "linear-gradient(90deg, rgba(245,199,107,0) 0%, rgba(255,234,148,0.92) 28%, rgba(255,250,224,1) 50%, rgba(255,234,148,0.92) 72%, rgba(245,199,107,0) 100%)",
-                      boxShadow: `0 0 14px ${palette.accentGlow}`,
+                      boxShadow: `0 0 ${(14 + 6 * Math.sin(tSec * 2.1)).toFixed(1)}px ${palette.accentGlow}`,
+                    }}
+                  />
+                  {/* Pass 27: Synchronized golden calligraphic zenith jewel dot */}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 5,
+                      height: 5,
+                      borderRadius: 999,
+                      background: "#FFFDF2",
+                      boxShadow: `0 0 10px ${palette.accentGlow}`,
+                      opacity: (0.72 + 0.24 * Math.sin(tSec * 2.4)).toFixed(3),
                     }}
                   />
                   <span
@@ -820,6 +832,21 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                 );
               });
             })()}
+            {/* Pass 26: Subtle C∞ golden subtitle focus pedestal hairline grounding active 3D speech cue */}
+            <div
+              aria-hidden="true"
+              style={{
+                width: 220,
+                height: 2.5,
+                margin: "10px auto 0",
+                borderRadius: 999,
+                background:
+                  "linear-gradient(90deg, rgba(245,199,107,0) 0%, rgba(255,238,168,0.72) 50%, rgba(245,199,107,0) 100%)",
+                opacity: (0.48 + 0.18 * Math.sin(tSec * 2.2)).toFixed(3),
+                transform: `scaleX(${(0.84 + 0.16 * Math.sin(tSec * 1.6)).toFixed(3)})`,
+                pointerEvents: "none",
+              }}
+            />
           </div>
         </div>
           );

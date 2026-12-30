@@ -92,12 +92,18 @@ export type ActorBeatKind =
   | "sight_astrolabe_act"
   | "share_bread_basket_act"
   | "inlay_zellige_tile_act"
+  | "lower_chandelier_act"
+  | "measure_grain_sa_act"
+  | "plumb_arch_mason_act"
   | "align_astrolabe_act"
   | "kindle_brazier_act"
   | "water_sapling_act"
   | "kindle_ceramic_lamp_act"
   | "carve_sandstone_rosette_act"
-  | "water_citrus_act";
+  | "water_citrus_act"
+  | "trim_qandil_act"
+  | "inscribe_kufic_act"
+  | "draw_sabil_cup_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -175,12 +181,18 @@ export type StageEventKind =
   | "astrolabe_celestial_reticle_rings"
   | "charity_hearth_warmth_wisps"
   | "zellige_turquoise_prism_glints"
+  | "chandelier_tiered_gold_shafts"
+  | "sadaqah_grain_sparkle_cascade"
+  | "mason_plumb_geometry_rays"
   | "astrolabe_meridian_star_arcs"
   | "brazier_amber_hearth_sparks"
   | "pomegranate_blossom_dew_glint"
   | "ceramic_qandil_cobalt_halo"
   | "sandstone_rosette_gold_motes"
-  | "citrus_blossom_spring_mist";
+  | "citrus_blossom_spring_mist"
+  | "qandil_olive_amber_aurora"
+  | "kufic_gold_ink_shimmer"
+  | "sabil_crystal_water_arcs";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -733,6 +745,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(полилей|месингов.*полилей|вериг.*кандил)/iu,
+    actorKind: "lower_chandelier_act",
+    stageKind: "chandelier_tiered_gold_shafts",
+    priority: 10,
+  },
+  {
+    re: /^(саа.*зърн|мярка.*зърн|отмерва.*зърн|житн.*садака)/iu,
+    actorKind: "measure_grain_sa_act",
+    stageKind: "sadaqah_grain_sparkle_cascade",
+    priority: 10,
+  },
+  {
+    re: /^(отвес|зидарск.*отвес|арк.*отвес)/iu,
+    actorKind: "plumb_arch_mason_act",
+    stageKind: "mason_plumb_geometry_rays",
+    priority: 10,
+  },
+  {
     re: /^(диск.*астролаб|полир.*астролаб|меридиан.*астролаб|астролаб)/iu,
     actorKind: "align_astrolabe_act",
     stageKind: "astrolabe_meridian_star_arcs",
@@ -748,6 +778,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(нар.*фиданк|полив.*нар|наров.*двор|глинен.*кана.*нар)/iu,
     actorKind: "water_sapling_act",
     stageKind: "pomegranate_blossom_dew_glint",
+    priority: 10,
+  },
+  {
+    re: /^(подряз.*фитил|маслинов.*кандил.*двор|висящ.*кандил|фитил)/iu,
+    actorKind: "trim_qandil_act",
+    stageKind: "qandil_olive_amber_aurora",
+    priority: 10,
+  },
+  {
+    re: /^(куфическ.*пергамент|калиграф.*маса|пише.*куфическ|куфическ.*свитък)/iu,
+    actorKind: "inscribe_kufic_act",
+    stageKind: "kufic_gold_ink_shimmer",
+    priority: 10,
+  },
+  {
+    re: /^(сабил.*чаш|медна.*чаш.*сабил|черпи.*сабил|сабил)/iu,
+    actorKind: "draw_sabil_cup_act",
+    stageKind: "sabil_crystal_water_arcs",
     priority: 10,
   },
   {

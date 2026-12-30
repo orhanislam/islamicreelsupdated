@@ -715,7 +715,13 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "pomegranate_arch_petal_part" ||
     t === "rosette_octagram_aperture_bloom" ||
     t === "ceramic_qandil_cobalt_veil" ||
-    t === "citrus_grove_arch_curtain"
+    t === "citrus_grove_arch_curtain" ||
+    t === "chandelier_halo_petal_iris" ||
+    t === "sadaqah_grain_veil_cascade" ||
+    t === "muqarnas_plumb_arch_curtain" ||
+    t === "qandil_filigree_halo_iris" ||
+    t === "kufic_scroll_ribbon_unfurl" ||
+    t === "sabil_arch_crystal_veil"
   );
 }
 
@@ -5663,6 +5669,252 @@ export function compositeExtendedCinemaTransition(params: {
     if (rimA > 0.01) {
       strokeOpticalGoldRim(() => tracePetalArch(Math.max(6, hw), Math.max(6, hh)), rimA, 1.04);
       strokeOpticalGoldRim(() => tracePetalArch(Math.max(4, hw * 0.88), Math.max(4, hh * 0.88)), rimA * 0.48, 0.76);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "chandelier_halo_petal_iris") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const maxR = Math.hypot(W * 0.5, H * 0.52) * 1.14;
+    const rad = e * maxR;
+    const cx = W * 0.5;
+    const cy = H * 0.46;
+    const tracePetalHalo = (r: number) => {
+      ctx.beginPath();
+      const steps = 48;
+      for (let i = 0; i <= steps; i++) {
+        const ang = (i / steps) * Math.PI * 2;
+        const lobe = 1 + 0.08 * Math.cos(ang * 8 + e * 0.7) * smoothBell(t);
+        const px = cx + Math.cos(ang) * r * lobe;
+        const py = cy + Math.sin(ang) * r * lobe;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 1) {
+      ctx.save();
+      tracePetalHalo(rad);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.76;
+    if (rimA > 0.01 && rad > 6 && e < 0.98) {
+      strokeOpticalGoldRim(() => tracePetalHalo(rad), rimA, 1.08);
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "sadaqah_grain_veil_cascade") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const frontY = e * (H + 140) - 70;
+    const amp = 34 * smoothBell(t);
+    const traceCascade = () => {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(W, 0);
+      for (let x = W; x >= 0; x -= 48) {
+        const nx = x / W;
+        const wy = frontY + Math.sin(nx * Math.PI * 4 + e * 3.0) * amp;
+        ctx.lineTo(x, wy);
+      }
+      ctx.closePath();
+    };
+    if (e > 0.002) {
+      ctx.save();
+      traceCascade();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.74;
+    if (rimA > 0.01 && e > 0.02 && e < 0.98) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        for (let x = 0; x <= W; x += 48) {
+          const nx = x / W;
+          const wy = frontY + Math.sin(nx * Math.PI * 4 + e * 3.0) * amp;
+          if (x === 0) ctx.moveTo(x, wy);
+          else ctx.lineTo(x, wy);
+        }
+      }, rimA, 1.04);
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "muqarnas_plumb_arch_curtain") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const halfGap = e * (W * 0.62);
+    const cx = W * 0.5;
+    const notch = 36 * smoothBell(t);
+    const tracePlumbCurtain = () => {
+      ctx.beginPath();
+      ctx.moveTo(cx - halfGap, 0);
+      ctx.lineTo(cx + halfGap, 0);
+      ctx.lineTo(cx + halfGap + notch, H * 0.34);
+      ctx.lineTo(cx + halfGap, H * 0.66);
+      ctx.lineTo(cx + halfGap + notch * 0.5, H);
+      ctx.lineTo(cx - halfGap - notch * 0.5, H);
+      ctx.lineTo(cx - halfGap, H * 0.66);
+      ctx.lineTo(cx - halfGap - notch, H * 0.34);
+      ctx.closePath();
+    };
+    if (halfGap > 1) {
+      ctx.save();
+      tracePlumbCurtain();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.74;
+    if (rimA > 0.01 && halfGap > 5 && e < 0.98) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.moveTo(cx - halfGap, 0);
+        ctx.lineTo(cx - halfGap - notch, H * 0.34);
+        ctx.lineTo(cx - halfGap, H * 0.66);
+        ctx.lineTo(cx - halfGap - notch * 0.5, H);
+        ctx.moveTo(cx + halfGap, 0);
+        ctx.lineTo(cx + halfGap + notch, H * 0.34);
+        ctx.lineTo(cx + halfGap, H * 0.66);
+        ctx.lineTo(cx + halfGap + notch * 0.5, H);
+      }, rimA, 1.04);
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "qandil_filigree_halo_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.62, H * 0.62);
+    const r = e * maxR;
+    const rot = e * Math.PI * 0.25;
+    const traceFiligree = (rad: number, angleOff: number) => {
+      ctx.beginPath();
+      const petals = 16;
+      for (let i = 0; i < petals * 2; i++) {
+        const a = (i / (petals * 2)) * Math.PI * 2 + angleOff;
+        const rr = i % 2 === 0 ? rad : rad * 0.84;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 2) {
+      ctx.save();
+      traceFiligree(r, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.76;
+    if (rimA > 0.01 && r > 6) {
+      strokeOpticalGoldRim(() => traceFiligree(r, rot), rimA, 1.04);
+      strokeOpticalGoldRim(() => traceFiligree(r * 0.90, -rot * 0.5), rimA * 0.46, 0.74);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "kufic_scroll_ribbon_unfurl") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.52 * e;
+    if (halfW > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cx - halfW, 0, halfW * 2, H);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.78;
+    if (rimA > 0.01 && halfW > 4) {
+      strokeOpticalGoldRim(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(cx - halfW, 0);
+          ctx.lineTo(cx - halfW, H);
+          ctx.moveTo(cx + halfW, 0);
+          ctx.lineTo(cx + halfW, H);
+        },
+        rimA,
+        1.08,
+      );
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "sabil_arch_crystal_veil") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.52;
+    const hw = W * 0.65 * e;
+    const hh = H * 0.65 * e;
+    const traceSabilArch = (rw: number, rh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - rh);
+      ctx.bezierCurveTo(cx + rw * 0.92, cy - rh * 0.56, cx + rw * 1.04, cy + rh * 0.28, cx + rw * 0.86, cy + rh);
+      ctx.lineTo(cx - rw * 0.86, cy + rh);
+      ctx.bezierCurveTo(cx - rw * 1.04, cy + rh * 0.28, cx - rw * 0.92, cy - rh * 0.56, cx, cy - rh);
+      ctx.closePath();
+    };
+    if (hw > 1 && hh > 1) {
+      ctx.save();
+      traceSabilArch(hw, hh);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.76;
+    if (rimA > 0.01 && hw > 6) {
+      strokeOpticalGoldRim(() => traceSabilArch(hw, hh), rimA, 1.04);
+      strokeOpticalGoldRim(() => traceSabilArch(hw * 0.89, hh * 0.89), rimA * 0.46, 0.76);
     }
     if (t > 0.96) {
       ctx.save();

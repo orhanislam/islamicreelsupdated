@@ -200,6 +200,18 @@ export function resolveTransitionDurationSec(
     transition === "citrus_grove_arch_curtain"
   ) {
     base = 0.767; // 46 intermediate frames @ 60fps for Pass 27 rosette octagram aperture, ceramic qandil cobalt veil & citrus grove arch curtain
+  } else   if (
+    transition === "qandil_filigree_halo_iris" ||
+    transition === "kufic_scroll_ribbon_unfurl" ||
+    transition === "sabil_arch_crystal_veil"
+  ) {
+    base = 0.767; // 46 intermediate frames @ 60fps for Pass 27 qandil filigree halo iris, kufic scroll ribbon unfurl & sabil arch crystal veil
+  } else if (
+    transition === "chandelier_halo_petal_iris" ||
+    transition === "sadaqah_grain_veil_cascade" ||
+    transition === "muqarnas_plumb_arch_curtain"
+  ) {
+    base = 0.800; // 48 intermediate frames @ 60fps for Pass 26 chandelier halo iris, sadaqah grain cascade & muqarnas plumb arch curtain
   } else if (
     transition === "zellige_octagram_petal_iris" ||
     transition === "zamzam_arch_cascade_curtain" ||
