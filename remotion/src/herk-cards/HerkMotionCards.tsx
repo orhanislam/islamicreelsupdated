@@ -1012,19 +1012,20 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 }}
               />
               {/* Pass 44: C∞ emerald-gold sanctuary micro-compass diamond spark centering lower card horizon */}
+              {/* Pass 45: C∞ Cordoba cedar-amber & turquoise sanctuary filigree diamond balance */}
               <div
                 aria-hidden="true"
                 style={{
                   position: "absolute",
                   bottom: 3.5,
                   left: "50%",
-                  width: 6,
-                  height: 6,
+                  width: 6.5,
+                  height: 6.5,
                   borderRadius: 1.5,
-                  background: "#6EE7B7",
-                  boxShadow: `0 0 8px rgba(16, 185, 129, ${(0.55 * statSheenEnv).toFixed(3)})`,
+                  background: "linear-gradient(135deg, #6EE7B7 0%, #FDE68A 100%)",
+                  boxShadow: `0 0 9px rgba(245, 199, 107, ${(0.58 * statSheenEnv).toFixed(3)})`,
                   transform: `translateX(-50%) rotate(45deg) scale(${(0.68 + 0.32 * statSheenEnv).toFixed(3)})`,
-                  opacity: (0.46 + 0.30 * statSheenEnv).toFixed(3),
+                  opacity: (0.48 + 0.30 * statSheenEnv).toFixed(3),
                   pointerEvents: "none",
                 }}
               />

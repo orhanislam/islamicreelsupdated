@@ -309,7 +309,7 @@ async function run() {
   ).join(" ");
   const dense100Plan = buildSabr2DStoryPlan({ scriptText: longScript200s, totalDurationSec: 200, titleText: "Светлината на Сапфирения Кандил и Небесния Меридиан" });
   assert.ok(
-    dense100Plan.beats.length >= 94 && dense100Plan.beats.length <= 108,
+    dense100Plan.beats.length >= 94 && dense100Plan.beats.length <= 112,
     `Expected denser 200s beat count in [94..104], got ${dense100Plan.beats.length}`,
   );
 

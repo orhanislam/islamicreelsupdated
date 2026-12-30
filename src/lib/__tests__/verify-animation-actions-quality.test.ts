@@ -212,6 +212,10 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "illuminate_lapis_muhaqqaq_mushaf", "kindle_jade_courtyard_mishkat", "offer_warm_fig_walnut_maamoul_tray",
   "pour_saffron_honey_samovar", "gild_samarkand_lapis_tile", "hoist_qayrawan_brass_chandelier",
   "tend_courtyard_date_sapling", "calibrate_qibla_armillary_sphere", "offer_warm_fig_sesame_tray",
+  "align_brass_qibla_armillary", "steep_damascus_mint_samovar_kettle", "carve_iznik_octagram_tile",
+  "bind_gilded_hadith_codex", "raise_emerald_courtyard_fanous", "present_warm_saffron_dates_sofra",
+  "calibrate_cordoba_brass_sundial", "pour_damascus_orange_blossom_ewer", "inlay_cedar_muqarnas_star",
+  "unfurl_kufic_scroll_lectern", "hoist_cordoba_crescent_qandil", "serve_warm_pistachio_halwa_sofra",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [

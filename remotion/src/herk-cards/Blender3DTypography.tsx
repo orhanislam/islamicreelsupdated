@@ -881,16 +881,17 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             {/* Pass 40: Unified single-pass sapphire-emerald-gold subtitle cadence hairline (eliminates stacked triple-bar vertical clutter) */}
             {/* Pass 38: C∞ Andalusian amber-gold Shamsa focal cadence bar unifying active 3D subtitle word-sync */}
             {/* Pass 41: Consolidated single-pass Samarkand lapis-emerald-gold focal cadence bar (eliminates 4x stacked hairline clutter below 3D subtitles) */}
+            {/* Pass 45: C∞ Cordoba cedar-amber & turquoise sanctuary subtitle cadence harmonic unified in single-pass DOM element */}
             <div
               aria-hidden="true"
               style={{
-                width: 104,
+                width: 112,
                 height: 2,
                 margin: "6px auto 2px",
                 borderRadius: 999,
                 background:
-                  "linear-gradient(90deg, rgba(59,130,246,0) 0%, rgba(94,234,212,0.58) 28%, rgba(253,230,138,0.82) 50%, rgba(94,234,212,0.58) 72%, rgba(59,130,246,0) 100%)",
-                boxShadow: `0 0 10px rgba(245, 199, 107, ${(0.28 + 0.16 * Math.sin(tSec * 2.0 + 0.7)).toFixed(3)})`,
+                  "linear-gradient(90deg, rgba(59,130,246,0) 0%, rgba(94,234,212,0.58) 26%, rgba(253,230,138,0.86) 50%, rgba(245,158,11,0.62) 74%, rgba(59,130,246,0) 100%)",
+                boxShadow: `0 0 11px rgba(245, 199, 107, ${(0.30 + 0.16 * Math.sin(tSec * 2.0 + 0.7)).toFixed(3)})`,
                 opacity: (0.48 + 0.24 * Math.sin(tSec * 1.9 + 0.6)).toFixed(3),
                 transform: `scaleX(${(0.80 + 0.20 * Math.sin(tSec * 1.6 + 0.5)).toFixed(3)})`,
                 pointerEvents: "none",

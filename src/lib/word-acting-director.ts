@@ -148,7 +148,10 @@ export type ActorBeatKind =
   | "align_armillary_act"
   | "present_saffron_dates_act"
   | "align_qibla_armillary_act"
-  | "raise_emerald_fanous_act";
+  | "raise_emerald_fanous_act"
+  | "calibrate_cordoba_sundial_act"
+  | "hoist_cordoba_qandil_act"
+  | "serve_pistachio_halwa_act";
 
 
 export type StageEventKind =
@@ -283,7 +286,10 @@ export type StageEventKind =
   | "armillary_meridian_zenith_rings"
   | "saffron_honey_warmth_motes"
   | "qibla_armillary_azimuth_arcs"
-  | "emerald_fanous_sanctuary_rays";
+  | "emerald_fanous_sanctuary_rays"
+  | "cordoba_sundial_shadow_rays"
+  | "cordoba_qandil_amber_halo"
+  | "pistachio_halwa_hospitality_motes";
 
 
 export interface WordActingBeat {
@@ -1179,6 +1185,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(кордоб.*слънчев|слънчев.*гномон|варовик.*слънчев)/iu,
+    actorKind: "calibrate_cordoba_sundial_act",
+    stageKind: "cordoba_sundial_shadow_rays",
+    priority: 10,
+  },
+  {
+    re: /^(кордоб.*кандил|полумесец.*кандил|мрамор.*кандил)/iu,
+    actorKind: "hoist_cordoba_qandil_act",
+    stageKind: "cordoba_qandil_amber_halo",
+    priority: 10,
+  },
+  {
+    re: /^(шамфъстък.*халв|сусам.*халв|кедров.*софр.*халв)/iu,
+    actorKind: "serve_pistachio_halwa_act",
+    stageKind: "pistachio_halwa_hospitality_motes",
+    priority: 10,
+  },
+  {
     re: /^(небе|облац|звезд|вселен|горе|възвиш)/iu,
     actorKind: "gaze_sky",
     stageKind: "celestial_crescent_halo",
@@ -1347,6 +1371,7 @@ function computeTargetsForBeat(
       };
     case "pour_rosewater_flagon_act":
     case "present_saffron_dates_act":
+    case "serve_pistachio_halwa_act":
       return {
         gazeTarget: { x: actorX + facing * 124, y: shoulderY + 12 },
         ikHandTarget: {
@@ -1357,6 +1382,8 @@ function computeTargetsForBeat(
       };
     case "calibrate_brass_orrery_act":
     case "align_qibla_armillary_act":
+    case "calibrate_cordoba_sundial_act":
+    case "align_sundial_act":
       return {
         gazeTarget: { x: actorX + facing * 128, y: shoulderY - 12 },
         ikHandTarget: {
@@ -1367,6 +1394,7 @@ function computeTargetsForBeat(
       };
     case "kindle_sapphire_qandil_act":
     case "raise_emerald_fanous_act":
+    case "hoist_cordoba_qandil_act":
       return {
         gazeTarget: { x: actorX + facing * 116, y: shoulderY - 42 },
         ikHandTarget: {

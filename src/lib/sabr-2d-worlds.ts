@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "cordoba_sundial_gnomon_iris" ||
+    transition === "cedar_muqarnas_star_veil" ||
+    transition === "kufic_parchment_arch_unfurl"
+  ) {
+    base = 1.033; // 62 intermediate frames @ 60fps for Pass 45 Cordoba sundial gnomon iris, cedar muqarnas star veil & Kufic parchment arch unfurl
+  } else if (
     transition === "qibla_armillary_azimuth_iris" ||
     transition === "emerald_fanous_sanctuary_veil" ||
     transition === "iznik_octagram_tile_parting"

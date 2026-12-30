@@ -362,6 +362,30 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 45: Symmetrical low-poly pierced-brass Cordoba crescent sanctuary qandils with C∞ pendulum sway */}
+        {[-2.18, 2.18].map((cx3, ci3) => {
+          const cSway = Math.sin(tSec * 1.18 + ci3 * 1.7) * 0.055;
+          const cGlow = 0.86 + 0.14 * Math.sin(tSec * 2.35 + ci3 * 1.5);
+          return (
+            <group key={`pass45-cordoba-qandil-${ci3}`} position={[cx3, 2.08, -5.05]} rotation={[0, 0, cSway]}>
+              <mesh position={[0, 0.16, 0]}>
+                <coneGeometry args={[0.11, 0.13, 8]} />
+                <meshStandardMaterial color="#B45309" metalness={0.86} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <sphereGeometry args={[0.115, 8, 8]} />
+                <meshStandardMaterial
+                  color="#FDE68A"
+                  emissive="#F59E0B"
+                  emissiveIntensity={0.96 * cGlow}
+                  metalness={0.26}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>

@@ -134,7 +134,9 @@ export type DawahLightingMoodId =
   | "samarkand_lapis_gold_duha"
   | "qayrawan_cedar_amber_maghrib"
   | "samarkand_emerald_fanous_tahajjud"
-  | "damascus_saffron_courtyard_duha";
+  | "damascus_saffron_courtyard_duha"
+  | "cordoba_cedar_amber_sanctuary"
+  | "andalus_turquoise_courtyard_dusk";
 
 
 export type NurPazarLightingMoodId =
@@ -294,6 +296,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "qayrawan_cedar_amber_maghrib",
   "samarkand_emerald_fanous_tahajjud",
   "damascus_saffron_courtyard_duha",
+  "cordoba_cedar_amber_sanctuary",
+  "andalus_turquoise_courtyard_dusk",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -2331,6 +2335,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.26,
     warmthShift: 0.38,
   },
+  cordoba_cedar_amber_sanctuary: {
+    id: "cordoba_cedar_amber_sanctuary",
+    labelBg: "Кордобски Кедров и Кехлибарен Михраб",
+    skyTopTint: "#1B120C",
+    skyBottomTint: "#B45309",
+    accentGlow: "#FDE68A",
+    shadowTint: "#130B06",
+    fogColor: "rgba(245, 199, 107, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: 0.22,
+    warmthShift: 0.36,
+  },
+  andalus_turquoise_courtyard_dusk: {
+    id: "andalus_turquoise_courtyard_dusk",
+    labelBg: "Андалуски Тюркоазен Двор в Здрача",
+    skyTopTint: "#081C24",
+    skyBottomTint: "#0F766E",
+    accentGlow: "#5EEAD4",
+    shadowTint: "#041118",
+    fogColor: "rgba(94, 234, 212, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.20,
+    sunAngleRad: -0.28,
+    warmthShift: -0.14,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -2587,7 +2617,10 @@ export type CinemaTransitionId =
   | "qayrawan_lantern_arch_curtain"
   | "qibla_armillary_azimuth_iris"
   | "emerald_fanous_sanctuary_veil"
-  | "iznik_octagram_tile_parting";
+  | "iznik_octagram_tile_parting"
+  | "cordoba_sundial_gnomon_iris"
+  | "cedar_muqarnas_star_veil"
+  | "kufic_parchment_arch_unfurl";
 
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
@@ -2776,6 +2809,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "qibla_armillary_azimuth_iris",
   "emerald_fanous_sanctuary_veil",
   "iznik_octagram_tile_parting",
+  "cordoba_sundial_gnomon_iris",
+  "cedar_muqarnas_star_veil",
+  "kufic_parchment_arch_unfurl",
 ] as const;
 
 export interface ShotVisualDNA {

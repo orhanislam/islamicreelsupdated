@@ -3261,6 +3261,9 @@ export function composeUniqueNurPazarEpisode(params: {
     "qibla_armillary_azimuth_iris",
     "emerald_fanous_sanctuary_veil",
     "iznik_octagram_tile_parting",
+    "cordoba_sundial_gnomon_iris",
+    "cedar_muqarnas_star_veil",
+    "kufic_parchment_arch_unfurl",
     "dissolve",
   ];
 
