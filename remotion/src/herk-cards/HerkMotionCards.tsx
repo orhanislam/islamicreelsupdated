@@ -294,6 +294,25 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 pointerEvents: "none",
               }}
             />
+            {/* Pass 30: C∞ luminous corner filigree crown ticks framing glass_quote safe-zone silhouette */}
+            {[
+              { top: 10, left: 10, borderTop: `2px solid ${palette.accent}`, borderLeft: `2px solid ${palette.accent}` },
+              { top: 10, right: 10, borderTop: `2px solid ${palette.accent}`, borderRight: `2px solid ${palette.accent}` },
+            ].map((corner, ci) => (
+              <div
+                key={`quote-crown-tick-${ci}`}
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  width: 14,
+                  height: 14,
+                  borderRadius: 3,
+                  opacity: (0.48 + 0.24 * sheenEnv).toFixed(3),
+                  pointerEvents: "none",
+                  ...corner,
+                }}
+              />
+            ))}
           </div>
           );
         })()}

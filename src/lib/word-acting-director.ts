@@ -103,7 +103,10 @@ export type ActorBeatKind =
   | "water_citrus_act"
   | "trim_qandil_act"
   | "inscribe_kufic_act"
-  | "draw_sabil_cup_act";
+  | "draw_sabil_cup_act"
+  | "inlay_pearl_rahle_act"
+  | "pour_blossom_carafe_act"
+  | "calibrate_mizan_scale_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -192,7 +195,10 @@ export type StageEventKind =
   | "citrus_blossom_spring_mist"
   | "qandil_olive_amber_aurora"
   | "kufic_gold_ink_shimmer"
-  | "sabil_crystal_water_arcs";
+  | "sabil_crystal_water_arcs"
+  | "mother_of_pearl_star_glints"
+  | "orange_blossom_basin_ripples"
+  | "mizan_equilibrium_gold_halo";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -814,6 +820,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(цитрус.*фиданк|портокал.*дърв|цитрус|полив.*цитрус)/iu,
     actorKind: "water_citrus_act",
     stageKind: "citrus_blossom_spring_mist",
+    priority: 10,
+  },
+  {
+    re: /^(седеф.*рахле|инкруст.*седеф|седеф)/iu,
+    actorKind: "inlay_pearl_rahle_act",
+    stageKind: "mother_of_pearl_star_glints",
+    priority: 10,
+  },
+  {
+    re: /^(портокалов.*цвят|гараф.*портокал|портокалов.*вод)/iu,
+    actorKind: "pour_blossom_carafe_act",
+    stageKind: "orange_blossom_basin_ripples",
+    priority: 10,
+  },
+  {
+    re: /^(калибрир.*мизан|мизан.*пиедест|равновес.*мизан)/iu,
+    actorKind: "calibrate_mizan_scale_act",
+    stageKind: "mizan_equilibrium_gold_halo",
     priority: 10,
   },
   {

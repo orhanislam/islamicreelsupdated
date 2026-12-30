@@ -3321,6 +3321,87 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "mother_of_pearl_star_glints") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 138;
+      for (let i = 0; i < 8; i++) {
+        const pu = (((tSec * 0.54 + i * 0.125) % 1) + 1) % 1;
+        const pSin = Math.sin(pu * Math.PI);
+        const angle = (i / 8) * Math.PI * 2 + tSec * 0.25;
+        const dist = 36 + pu * 116;
+        const px = cx + Math.cos(angle) * dist;
+        const py = cy + Math.sin(angle) * dist * 0.72;
+        const r = 3.2 + pSin * 4.4;
+        ctx.fillStyle = `rgba(240, 253, 250, ${(pSin * pSin * env * 0.82).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(px, py - r);
+        ctx.lineTo(px + r, py);
+        ctx.lineTo(px, py + r);
+        ctx.lineTo(px - r, py);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "orange_blossom_basin_ripples") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 460 + 310;
+      const oy = floorY - 16;
+      for (let i = 0; i < 3; i++) {
+        const ru = (((tSec * 0.62 + i * 0.333) % 1) + 1) % 1;
+        const rSin = Math.sin(ru * Math.PI);
+        ctx.strokeStyle = `rgba(224, 242, 254, ${(rSin * rSin * env * 0.68).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(cx, oy, 24 + ru * 148, 6 + ru * 20, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let k = 0; k < 7; k++) {
+        const bu = (((tSec * 0.46 + k * 0.142) % 1) + 1) % 1;
+        const bSin = Math.sin(bu * Math.PI);
+        const bx = cx + (k - 3) * 44 + Math.sin(tSec * 1.9 + k * 1.4) * 18 + wind01 * 14 * bu;
+        const by = oy - 24 - bu * 168;
+        ctx.fillStyle = `rgba(255, 251, 235, ${(bSin * bSin * env * 0.78).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, 5.0 + bSin * 2.5, 2.5 + bSin * 1.4, tSec * 0.8 + k, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "mizan_equilibrium_gold_halo") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 420 + 330;
+      const cy = floorY - 165;
+      ctx.globalCompositeOperation = "screen";
+      const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, 138 * env + 44);
+      g.addColorStop(0, `rgba(255, 245, 196, ${(0.34 * env).toFixed(3)})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 138 * env + 44, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(252, 211, 77, ${(0.56 * env).toFixed(3)})`;
+      ctx.lineWidth = 2.6;
+      const halfSpan = 88 * (0.45 + 0.55 * env);
+      ctx.beginPath();
+      ctx.moveTo(cx - halfSpan, cy);
+      ctx.lineTo(cx + halfSpan, cy);
+      ctx.moveTo(cx, cy - 32 * env);
+      ctx.lineTo(cx, cy + 32 * env);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 }
 

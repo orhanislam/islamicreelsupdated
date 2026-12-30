@@ -721,7 +721,10 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "muqarnas_plumb_arch_curtain" ||
     t === "qandil_filigree_halo_iris" ||
     t === "kufic_scroll_ribbon_unfurl" ||
-    t === "sabil_arch_crystal_veil"
+    t === "sabil_arch_crystal_veil" ||
+    t === "mother_of_pearl_star_iris" ||
+    t === "orange_blossom_ripple_veil" ||
+    t === "mizan_arch_balance_curtain"
   );
 }
 
@@ -6033,6 +6036,123 @@ export function compositeExtendedCinemaTransition(params: {
     if (rimA > 0.01) {
       strokeOpticalGoldRim(() => traceGroveArch(Math.max(6, hw), Math.max(6, hh)), rimA, 1.05);
       strokeOpticalGoldRim(() => traceGroveArch(Math.max(4, hw * 0.89), Math.max(4, hh * 0.89)), rimA * 0.50, 0.78);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "mother_of_pearl_star_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const maxR = Math.hypot(W, H) * 0.66;
+    const r = maxR * e;
+    const rot = e * 0.34;
+    const tracePearlStar = (rad: number, angleOff: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + angleOff;
+        const rr = i % 2 === 0 ? rad : rad * 0.72;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 1) {
+      ctx.save();
+      tracePearlStar(r, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.78;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => tracePearlStar(Math.max(6, r), rot), rimA, 1.06);
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(6, r * 0.85), 0, Math.PI * 2);
+      }, rimA * 0.56, 0.80);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "orange_blossom_ripple_veil") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.58 * e;
+    const waveAmp = Math.sin(e * Math.PI) * W * 0.07;
+    if (halfW > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, 0);
+      ctx.lineTo(cx + halfW, 0);
+      ctx.bezierCurveTo(cx + halfW + waveAmp, H * 0.32, cx + halfW - waveAmp * 0.4, H * 0.68, cx + halfW, H);
+      ctx.lineTo(cx - halfW, H);
+      ctx.bezierCurveTo(cx - halfW + waveAmp * 0.4, H * 0.68, cx - halfW - waveAmp, H * 0.32, cx - halfW, 0);
+      ctx.closePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.76;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.moveTo(cx - halfW, 0);
+        ctx.bezierCurveTo(cx - halfW - waveAmp, H * 0.32, cx - halfW + waveAmp * 0.4, H * 0.68, cx - halfW, H);
+        ctx.moveTo(cx + halfW, 0);
+        ctx.bezierCurveTo(cx + halfW + waveAmp, H * 0.32, cx + halfW - waveAmp * 0.4, H * 0.68, cx + halfW, H);
+      }, rimA, 1.04);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "mizan_arch_balance_curtain") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const hw = W * 0.66 * e;
+    const hh = H * 0.66 * e;
+    const traceMizanArch = (rw: number, rh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - rh);
+      ctx.bezierCurveTo(cx + rw * 0.95, cy - rh * 0.56, cx + rw * 1.06, cy + rh * 0.30, cx, cy + rh);
+      ctx.bezierCurveTo(cx - rw * 1.06, cy + rh * 0.30, cx - rw * 0.95, cy - rh * 0.56, cx, cy - rh);
+      ctx.closePath();
+    };
+    if (hw > 1 && hh > 1) {
+      ctx.save();
+      traceMizanArch(hw, hh);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.78;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => traceMizanArch(Math.max(6, hw), Math.max(6, hh)), rimA, 1.06);
+      strokeOpticalGoldRim(() => traceMizanArch(Math.max(4, hw * 0.88), Math.max(4, hh * 0.88)), rimA * 0.52, 0.78);
     }
     if (t > 0.96) {
       ctx.save();

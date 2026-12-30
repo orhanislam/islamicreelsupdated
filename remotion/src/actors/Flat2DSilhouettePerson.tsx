@@ -810,6 +810,76 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
+          {/* Pass 30: Symbolic Mizan Balance Sanctuary — golden horseshoe arch & balanced scales settling to luminous equilibrium */}
+          {realAction === "symbolic_mizan_balance_sanctuary" && (() => {
+            const equilP = easeInOut(clamp01((p - 0.10) / 0.76));
+            const tilt = (1 - equilP) * 0.24 * Math.cos(tSec * 2.1);
+            const px = cx;
+            const py = groundY - 210;
+            const lx = px - Math.cos(tilt) * 76;
+            const ly = py - Math.sin(tilt) * 76;
+            const rx = px + Math.cos(tilt) * 76;
+            const ry = py + Math.sin(tilt) * 76;
+            return (
+              <g>
+                <circle cx={px} cy={py} r={68 + equilP * 54} fill={rim} opacity={0.14 + equilP * 0.22} />
+                <path
+                  d={`M ${px - 110} ${groundY} L ${px - 110} ${py + 16} Q ${px - 110} ${py - 102} ${px} ${py - 114} Q ${px + 110} ${py - 102} ${px + 110} ${py + 16} L ${px + 110} ${groundY}`}
+                  fill="none"
+                  stroke={rim}
+                  strokeWidth={3.6}
+                  opacity={0.48 + 0.44 * equilP}
+                />
+                <line x1={px} y1={groundY} x2={px} y2={py - 14} stroke={rim} strokeWidth={4} />
+                <line x1={lx} y1={ly} x2={rx} y2={ry} stroke="#FEF08A" strokeWidth={4.2} />
+                {[[lx, ly], [rx, ry]].map(([bx, by], bi) => (
+                  <g key={`mizan-pan-${bi}`}>
+                    <line x1={bx} y1={by} x2={bx - 16} y2={by + 52} stroke={rim} strokeWidth={1.8} />
+                    <line x1={bx} y1={by} x2={bx + 16} y2={by + 52} stroke={rim} strokeWidth={1.8} />
+                    <path d={`M ${bx - 20} ${by + 52} Q ${bx} ${by + 74} ${bx + 20} ${by + 52} Z`} fill="#D97706" stroke={rim} strokeWidth={2.2} />
+                  </g>
+                ))}
+              </g>
+            );
+          })()}
+          {/* Pass 30: Symbolic Orange Blossom Fountain — scalloped marble courtyard basin with silver arcs & drifting blossoms */}
+          {realAction === "symbolic_orange_blossom_fountain" && (() => {
+            const flowP = easeInOut(clamp01((p - 0.10) / 0.76));
+            const by = groundY - 26;
+            return (
+              <g>
+                <ellipse cx={cx} cy={by - 12} rx={104} ry={16} fill="#7DD3FC" stroke={rim} strokeWidth={2.6} opacity={0.86} />
+                {[-1, 1].map((dir, di) => (
+                  <path
+                    key={`blossom-arc-${di}`}
+                    d={`M ${cx} ${by - 16} Q ${cx + dir * 42} ${by - 122 * (0.4 + 0.6 * flowP)} ${cx + dir * 82} ${by - 12}`}
+                    fill="none"
+                    stroke="#E0F2FE"
+                    strokeWidth={3.6}
+                    strokeLinecap="round"
+                    opacity={0.45 + 0.50 * flowP}
+                  />
+                ))}
+                {[0, 1, 2].map((ri) => {
+                  const ru = (((tSec * 0.8 + ri * 0.333) % 1) + 1) % 1;
+                  const rSin = Math.sin(ru * Math.PI);
+                  return (
+                    <ellipse
+                      key={`blossom-rip-${ri}`}
+                      cx={cx}
+                      cy={by - 12}
+                      rx={18 + ru * 76}
+                      ry={4 + ru * 9}
+                      fill="none"
+                      stroke="#F0FDFA"
+                      strokeWidth={2.2}
+                      opacity={rSin * rSin * (0.4 + 0.5 * flowP)}
+                    />
+                  );
+                })}
+              </g>
+            );
+          })()}
           {realAction !== "symbolic_open_book_revelation" &&
             realAction !== "symbolic_chains_shatter" &&
             realAction !== "symbolic_zellige_star_bloom" &&
@@ -819,7 +889,9 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction !== "symbolic_astrolabe_meridian_rose" &&
             realAction !== "symbolic_pomegranate_courtyard_bloom" &&
             realAction !== "symbolic_kufic_vellum_scroll" &&
-            realAction !== "symbolic_sabil_marble_arch_spring" && (
+            realAction !== "symbolic_sabil_marble_arch_spring" &&
+            realAction !== "symbolic_mizan_balance_sanctuary" &&
+            realAction !== "symbolic_orange_blossom_fountain" && (
             <g>
               {[0, 1, 2, 3].map((i) => {
                 const f = ((tSec * 0.55 + i / 4) % 1 + 1) % 1;
@@ -893,7 +965,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     realAction === "share_hospitality_honey_milk_brother" ||
     realAction === "share_honey_milk_goblet_brother" ||
     realAction === "share_hospitality_tea_brother" ||
-    realAction === "share_hospitality_fig_platter_brother"
+    realAction === "share_hospitality_fig_platter_brother" ||
+    realAction === "share_pomegranate_goblet_brother"
   ) {
     showSecond = true;
     const approach = clamp01(p / 0.45);
@@ -1484,7 +1557,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_hospitality_honey_milk_brother" ||
           realAction === "share_honey_milk_goblet_brother" ||
           realAction === "share_hospitality_tea_brother" ||
-          realAction === "share_hospitality_fig_platter_brother") && skSecond && (() => {
+          realAction === "share_hospitality_fig_platter_brother" ||
+          realAction === "share_pomegranate_goblet_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
           const arcLift = arcBell * arcBell;
@@ -1502,7 +1576,9 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           const isHoneyMilk =
             realAction === "share_hospitality_honey_milk_brother" ||
             realAction === "share_hospitality_tea_brother";
-          const isHoneyGoblet = realAction === "share_honey_milk_goblet_brother";
+          const isHoneyGoblet =
+            realAction === "share_honey_milk_goblet_brother" ||
+            realAction === "share_pomegranate_goblet_brother";
           return (
             <g>
               {/* Pass 18: Warm floor hospitality light bridge unifying both silhouettes (Pass 22/23/24 extended) */}
@@ -1801,6 +1877,40 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
                   />
                 );
               })}
+            </g>
+          );
+        })()}
+
+        {/* Pass 30: Inlay Mother-of-Pearl Rahle Craft — walnut Quran rahle stand with luminous mother-of-pearl star inlays */}
+        {realAction === "inlay_mother_of_pearl_rahle_craft" && (() => {
+          const inlayU = easeInOut(clamp01((p - 0.22) / 0.56));
+          const rx = curX + curFacing * 122;
+          const ry = groundY;
+          const shimmer = 0.76 + 0.24 * Math.sin(tSec * 3.4);
+          return (
+            <g>
+              <ellipse cx={rx} cy={ry + 3} rx={70 + inlayU * 44} ry={14 + inlayU * 6} fill={rim} opacity={0.12 + inlayU * 0.16 * shimmer} />
+              <rect x={rx - 32} y={ry - 14} width={64} height={14} fill="#5C3A21" stroke={rim} strokeWidth={2.2} />
+              <polygon
+                points={`${rx - 24},${ry - 14} ${rx + 30},${ry - 104} ${rx + 20},${ry - 110} ${rx - 32},${ry - 14}`}
+                fill="#5C3A21"
+                stroke={rim}
+                strokeWidth={2.4}
+              />
+              <polygon
+                points={`${rx + 24},${ry - 14} ${rx - 30},${ry - 104} ${rx - 20},${ry - 110} ${rx + 32},${ry - 14}`}
+                fill="#5C3A21"
+                stroke={rim}
+                strokeWidth={2.4}
+              />
+              {[[0, -64, 8], [-14, -84, 6], [14, -84, 6]].map(([dx, dy, rad], si) => (
+                <polygon
+                  key={`pearl-rahle-star-${si}`}
+                  points={`${rx + dx},${ry + dy - rad} ${rx + dx + rad},${ry + dy} ${rx + dx},${ry + dy + rad} ${rx + dx - rad},${ry + dy}`}
+                  fill="#F0FDFA"
+                  opacity={(0.34 + 0.62 * inlayU) * shimmer}
+                />
+              ))}
             </g>
           );
         })()}

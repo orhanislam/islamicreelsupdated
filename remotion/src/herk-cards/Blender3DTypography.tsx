@@ -833,20 +833,52 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
               });
             })()}
             {/* Pass 26: Subtle C∞ golden subtitle focus pedestal hairline grounding active 3D speech cue */}
+            {/* Pass 30: C∞ flanking golden diamond cadence accents unifying active 3D subtitle pedestal */}
             <div
               aria-hidden="true"
               style={{
-                width: 220,
-                height: 2.5,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8,
                 margin: "10px auto 0",
-                borderRadius: 999,
-                background:
-                  "linear-gradient(90deg, rgba(245,199,107,0) 0%, rgba(255,238,168,0.72) 50%, rgba(245,199,107,0) 100%)",
-                opacity: (0.48 + 0.18 * Math.sin(tSec * 2.2)).toFixed(3),
-                transform: `scaleX(${(0.84 + 0.16 * Math.sin(tSec * 1.6)).toFixed(3)})`,
                 pointerEvents: "none",
               }}
-            />
+            >
+              <span
+                style={{
+                  width: 5,
+                  height: 5,
+                  borderRadius: 1,
+                  background: "#FFFBE6",
+                  boxShadow: `0 0 8px ${palette.accentGlow}`,
+                  transform: `rotate(45deg) scale(${(0.80 + 0.20 * Math.sin(tSec * 2.2)).toFixed(3)})`,
+                  opacity: (0.52 + 0.22 * Math.sin(tSec * 2.2)).toFixed(3),
+                }}
+              />
+              <div
+                style={{
+                  width: 220,
+                  height: 2.5,
+                  borderRadius: 999,
+                  background:
+                    "linear-gradient(90deg, rgba(245,199,107,0) 0%, rgba(255,238,168,0.72) 50%, rgba(245,199,107,0) 100%)",
+                  opacity: (0.48 + 0.18 * Math.sin(tSec * 2.2)).toFixed(3),
+                  transform: `scaleX(${(0.84 + 0.16 * Math.sin(tSec * 1.6)).toFixed(3)})`,
+                }}
+              />
+              <span
+                style={{
+                  width: 5,
+                  height: 5,
+                  borderRadius: 1,
+                  background: "#FFFBE6",
+                  boxShadow: `0 0 8px ${palette.accentGlow}`,
+                  transform: `rotate(45deg) scale(${(0.80 + 0.20 * Math.sin(tSec * 2.2 + 0.8)).toFixed(3)})`,
+                  opacity: (0.52 + 0.22 * Math.sin(tSec * 2.2 + 0.8)).toFixed(3),
+                }}
+              />
+            </div>
           </div>
         </div>
           );

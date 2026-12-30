@@ -146,6 +146,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "tend_hanging_sanctuary_qandil",
   "write_gilded_kufic_manuscript",
   "draw_sabil_spring_water_cup",
+  "share_pomegranate_goblet_hospitality",
+  "weave_sanctuary_reed_mat",
+  "calibrate_sanctuary_mizan_scale",
+  "inlay_pearl_quran_rahle",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

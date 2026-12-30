@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "mother_of_pearl_star_iris" ||
+    transition === "orange_blossom_ripple_veil" ||
+    transition === "mizan_arch_balance_curtain"
+  ) {
+    base = 0.800; // 48 intermediate frames @ 60fps for Pass 30 mother-of-pearl star iris, orange-blossom ripple veil & mizan arch balance curtain
+  } else if (
     transition === "rosette_octagram_aperture_bloom" ||
     transition === "ceramic_qandil_cobalt_veil" ||
     transition === "citrus_grove_arch_curtain"
