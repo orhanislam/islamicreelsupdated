@@ -130,6 +130,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "share_warm_charity_bread",
   "inlay_turquoise_zellige_star",
   "pour_silver_rosewater_hospitality",
+  "lower_mosque_brass_chandelier",
+  "share_warm_honey_milk_hospitality",
+  "measure_sadaqah_grain_sa",
+  "sight_mason_plumb_archway",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

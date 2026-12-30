@@ -3204,6 +3204,9 @@ export function composeUniqueNurPazarEpisode(params: {
     "astrolabe_celestial_ring_aperture",
     "damascene_muqarnas_cascade_wipe",
     "crescent_minaret_dawn_curtain",
+    "chandelier_halo_petal_iris",
+    "sadaqah_grain_veil_cascade",
+    "muqarnas_plumb_arch_curtain",
     "dissolve",
   ];
 

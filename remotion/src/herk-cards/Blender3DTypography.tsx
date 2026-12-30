@@ -571,7 +571,8 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                   depths={EXTRUDE_DEPTHS_SUB}
                   sheenPhase={(tSec * 0.45) % 1.4}
                 />
-                {/* Pass 11 / Pass 22: Synchronized golden calligraphic flourish bar with flanking diamond ornaments beneath Arabic Quran intro */}
+                {/* Pass 11: Synchronized golden calligraphic flourish bar beneath Arabic Quran intro */}
+                {/* Pass 22: Synchronized golden calligraphic flourish bar with flanking diamond ornaments */}
                 <div
                   aria-hidden="true"
                   style={{
@@ -799,6 +800,21 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                 );
               });
             })()}
+            {/* Pass 26: Subtle C∞ golden subtitle focus pedestal hairline grounding active 3D speech cue */}
+            <div
+              aria-hidden="true"
+              style={{
+                width: 220,
+                height: 2.5,
+                margin: "10px auto 0",
+                borderRadius: 999,
+                background:
+                  "linear-gradient(90deg, rgba(245,199,107,0) 0%, rgba(255,238,168,0.72) 50%, rgba(245,199,107,0) 100%)",
+                opacity: (0.48 + 0.18 * Math.sin(tSec * 2.2)).toFixed(3),
+                transform: `scaleX(${(0.84 + 0.16 * Math.sin(tSec * 1.6)).toFixed(3)})`,
+                pointerEvents: "none",
+              }}
+            />
           </div>
         </div>
           );

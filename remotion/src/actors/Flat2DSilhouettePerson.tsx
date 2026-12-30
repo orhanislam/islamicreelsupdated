@@ -640,10 +640,80 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
+          {/* Pass 26: Three-tier brass sanctuary chandelier constellation descending with warm oil-lamp breath */}
+          {realAction === "symbolic_brass_chandelier_constellation" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.72));
+            const sway = Math.sin(tSec * 1.15) * 7;
+            const cy = groundY - 310 + bloomP * 54;
+            return (
+              <g>
+                <line x1={cx} y1={groundY - 520} x2={cx + sway} y2={cy - 40} stroke={rim} strokeWidth={4} />
+                <circle cx={cx + sway} cy={cy + 8} r={78 + bloomP * 68} fill={rim} opacity={0.14 + bloomP * 0.16} />
+                {[
+                  { yOff: -28, rx: 36, ry: 9 },
+                  { yOff: 4, rx: 68, ry: 15 },
+                  { yOff: 38, rx: 98, ry: 20 },
+                ].map((tier, ti) => (
+                  <ellipse
+                    key={`chand-tier-${ti}`}
+                    cx={cx + sway}
+                    cy={cy + tier.yOff}
+                    rx={tier.rx}
+                    ry={tier.ry}
+                    fill="none"
+                    stroke={rim}
+                    strokeWidth={3.6}
+                    opacity={0.75 + bloomP * 0.25}
+                  />
+                ))}
+                {[-2, -1, 0, 1, 2].map((li) => (
+                  <ellipse
+                    key={`chand-flame-${li}`}
+                    cx={cx + sway + li * 34}
+                    cy={cy + 30}
+                    rx={4.5}
+                    ry={8.5}
+                    fill="#FFFBEB"
+                    opacity={(0.76 + 0.20 * Math.sin(tSec * 3.8 + li)) * bloomP}
+                  />
+                ))}
+              </g>
+            );
+          })()}
+          {/* Pass 26: Brass sa' grain measure blooming into seven golden stalks of sadaqah abundance */}
+          {realAction === "symbolic_sadaqah_grain_abundance" && (() => {
+            const growP = easeInOut(clamp01(p / 0.74));
+            return (
+              <g transform={`translate(${cx}, ${groundY - 26})`}>
+                <circle cx={0} cy={-110} r={72 + growP * 76} fill={rim} opacity={0.14 + growP * 0.16} />
+                <rect x={-38} y={-44} width={76} height={46} rx={7} fill="#D99B2E" stroke="#FFF4CC" strokeWidth={2.8} />
+                {[-3, -2, -1, 0, 1, 2, 3].map((si) => {
+                  const tipX = si * 34 * growP + Math.sin(tSec * 1.4 + si * 0.7) * 5 * growP;
+                  const tipY = -52 - (156 - Math.abs(si) * 16) * growP;
+                  return (
+                    <g key={`grain-stalk-${si}`}>
+                      <path
+                        d={`M ${si * 5} -42 Q ${si * 14 * growP} ${(tipY - 42) * 0.5} ${tipX} ${tipY}`}
+                        fill="none"
+                        stroke={rim}
+                        strokeWidth={3.2}
+                        strokeLinecap="round"
+                      />
+                      {growP > 0.15 && (
+                        <ellipse cx={tipX} cy={tipY - 4} rx={5.5} ry={11} fill="#FFF4C2" opacity={0.85 * growP} />
+                      )}
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          })()}
           {realAction !== "symbolic_open_book_revelation" &&
             realAction !== "symbolic_chains_shatter" &&
             realAction !== "symbolic_zellige_star_bloom" &&
-            realAction !== "symbolic_silver_ewer_purification" && (
+            realAction !== "symbolic_silver_ewer_purification" &&
+            realAction !== "symbolic_brass_chandelier_constellation" &&
+            realAction !== "symbolic_sadaqah_grain_abundance" && (
             <g>
               {[0, 1, 2, 3].map((i) => {
                 const f = ((tSec * 0.55 + i / 4) % 1 + 1) % 1;
@@ -1231,13 +1301,41 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           );
         })()}
 
-        {/* Give Sadaqah / Pass 18 Offer Iftar Dates / Pass 22 Share Charity Bowl / Pass 23 Share Hospitality Lentil Bowl / Pass 24 Share Dates & Milk Tray */}
+        {/* Pass 26: Lower brass sanctuary chandelier on braided pulley chain */}
+        {realAction === "lower_sanctuary_chandelier_chain" && (() => {
+          const lowerU = easeInOut(clamp01((p - 0.12) / 0.56));
+          const chX = skMain.rHand.x + curFacing * 36 + Math.sin(tSec * 1.55) * 6;
+          const chY = groundY - 310 + lowerU * 74;
+          return (
+            <g>
+              <line x1={skMain.rHand.x} y1={groundY - 460} x2={skMain.rHand.x} y2={skMain.rHand.y} stroke={rim} strokeWidth={2.6} />
+              <line x1={chX} y1={groundY - 460} x2={chX} y2={chY - 18} stroke={rim} strokeWidth={2.8} />
+              <circle cx={chX} cy={chY + 6} r={54 + lowerU * 38} fill={rim} opacity={0.16 + lowerU * 0.16} />
+              <ellipse cx={chX} cy={chY - 10} rx={22} ry={5.5} fill="#D49B35" stroke="#FFF4CC" strokeWidth={2} />
+              <ellipse cx={chX} cy={chY + 6} rx={36} ry={8.5} fill="#D49B35" stroke="#FFF4CC" strokeWidth={2} />
+              {[-2, -1, 0, 1, 2].map((ci) => (
+                <ellipse
+                  key={`human-chand-${ci}`}
+                  cx={chX + ci * 14}
+                  cy={chY}
+                  rx={3.4}
+                  ry={6.5}
+                  fill="#FFFBEB"
+                  opacity={0.78 + 0.2 * Math.sin(tSec * 4.2 + ci)}
+                />
+              ))}
+            </g>
+          );
+        })()}
+
+        {/* Give Sadaqah / Pass 18 Offer Iftar Dates / Pass 22 Share Charity Bowl / Pass 23 Share Hospitality Lentil Bowl / Pass 24 Share Dates & Milk Tray / Pass 26 Share Honey Milk Goblet */}
         {(realAction === "give_sadaqah" ||
           realAction === "offer_iftar_dates_brother" ||
           realAction === "share_charity_bowl_brother" ||
           realAction === "share_hospitality_lentil_brother" ||
           realAction === "share_dates_milk_brother" ||
-          realAction === "share_charity_bread_brother") && skSecond && (() => {
+          realAction === "share_charity_bread_brother" ||
+          realAction === "share_honey_milk_goblet_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
           const arcLift = arcBell * arcBell;
@@ -1249,12 +1347,34 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_hospitality_lentil_brother";
           const isCopperLentil = realAction === "share_hospitality_lentil_brother";
           const isDatesMilk = realAction === "share_dates_milk_brother";
+          const isHoneyGoblet = realAction === "share_honey_milk_goblet_brother";
           return (
             <g>
-              {/* Pass 18: Warm floor hospitality light bridge unifying both silhouettes (Pass 22/23/24 extended) */}
+              {/* Pass 18: Warm floor hospitality light bridge unifying both silhouettes (Pass 22/23/24/26 extended) */}
               <ellipse cx={bridgeX} cy={groundY + 3} rx={124 + arcLift * 36} ry={18} fill={rim} opacity={0.14 + transferU * 0.10} />
               <circle cx={gx} cy={gy} r={34 + arcLift * 20} fill={rim} opacity={0.28 + transferU * 0.16} />
-              {isDatesMilk ? (
+              {isHoneyGoblet ? (
+                <g transform={`translate(${gx}, ${gy})`}>
+                  <path d="M -13 -14 Q -11 5 0 7 Q 11 5 13 -14 Z" fill="#E2E8F0" stroke={rim} strokeWidth={2.4} />
+                  <rect x={-2.5} y={7} width={5} height={11} rx={1} fill="#CBD5E1" />
+                  <ellipse cx={0} cy={19} rx={9.5} ry={3} fill="#E2E8F0" stroke={rim} strokeWidth={1.8} />
+                  <ellipse cx={0} cy={-14} rx={12} ry={3.4} fill="#FEF3C7" />
+                  {[0, 1, 2].map((si) => {
+                    const sp = (((tSec * 0.72 + si * 0.333) % 1) + 1) % 1;
+                    const sSin = Math.sin(sp * Math.PI);
+                    return (
+                      <circle
+                        key={`goblet-steam-${si}`}
+                        cx={(si - 1) * 6 + Math.sin(tSec * 2.4 + si) * 3.5}
+                        cy={-18 - sp * 38}
+                        r={2.5 + sSin * 3.2}
+                        fill="#FFFDF2"
+                        opacity={sSin * sSin * 0.56}
+                      />
+                    );
+                  })}
+                </g>
+              ) : isDatesMilk ? (
                 <g transform={`translate(${gx}, ${gy})`}>
                   <ellipse cx={0} cy={6} rx={28} ry={7} fill="#CBD5E1" stroke={rim} strokeWidth={2.6} />
                   <rect x={-16} y={-11} width={12} height={16} rx={3} fill="#FFFDF4" stroke={rim} strokeWidth={2} />

@@ -2974,6 +2974,85 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "chandelier_tiered_gold_shafts") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const cA = bell * bell;
+    if (cA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 460 + 310;
+      const topY = 320;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = -2; i <= 2; i++) {
+        const bx = cx + i * 56;
+        const g = ctx.createLinearGradient(bx, topY, bx + i * 24, floorY - 30);
+        g.addColorStop(0, `rgba(255, 240, 174, ${(0.28 * cA).toFixed(3)})`);
+        g.addColorStop(0.65, `rgba(245, 198, 98, ${(0.12 * cA).toFixed(3)})`);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(bx - 16, topY);
+        ctx.lineTo(bx + 16, topY);
+        ctx.lineTo(bx + i * 24 + 44, floorY - 30);
+        ctx.lineTo(bx + i * 24 - 44, floorY - 30);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "sadaqah_grain_sparkle_cascade") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const gA = bell * bell;
+    if (gA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 460 + 310;
+      const cy = floorY - 120;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, 175);
+      glow.addColorStop(0, `rgba(255, 232, 138, ${(0.36 * gA).toFixed(3)})`);
+      glow.addColorStop(0.6, `rgba(245, 184, 72, ${(0.16 * gA).toFixed(3)})`);
+      glow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 175, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 7; i++) {
+        const u = (((tSec * 0.84 + i * 0.143) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const px = cx + Math.sin(i * 1.9 + tSec * 0.9) * (36 + u * 64);
+        const py = cy + 28 - u * 165;
+        ctx.fillStyle = `rgba(255, 242, 172, ${(sU * sU * gA * 0.82).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(px, py, 3.2 + sU * 2.2, 5.2 + sU * 2.8, 0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "mason_plumb_geometry_rays") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const mA = bell * bell;
+    if (mA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 460 + 310;
+      const cy = floorY - 190;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(255, 236, 166, ${(0.52 * mA).toFixed(3)})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 165);
+      ctx.lineTo(cx, floorY - 24);
+      ctx.stroke();
+
+      for (let r = 0; r < 3; r++) {
+        const rad = 52 + r * 46 + Math.sin(tSec * 1.6 + r) * 6;
+        ctx.strokeStyle = `rgba(255, 242, 186, ${(0.34 * mA * (1 - r * 0.22)).toFixed(3)})`;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 }
 

@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "chandelier_halo_petal_iris" ||
+    transition === "sadaqah_grain_veil_cascade" ||
+    transition === "muqarnas_plumb_arch_curtain"
+  ) {
+    base = 0.800; // 48 intermediate frames @ 60fps for Pass 26 chandelier halo iris, sadaqah grain cascade & muqarnas plumb arch curtain
+  } else if (
     transition === "zellige_octagram_petal_iris" ||
     transition === "zamzam_arch_cascade_curtain" ||
     transition === "candelabra_tri_arch_reveal"

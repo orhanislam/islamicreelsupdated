@@ -278,6 +278,27 @@ const SceneContents: React.FC<{
                   />
                 </mesh>
               </group>
+              {/* Pass 26: Low-poly twin brass side-arcade sconces flanking the grand sanctuary arch */}
+              {[-2.85, 2.85].map((sx, si) => {
+                const sconceBreath = 0.92 + 0.16 * Math.sin(tSec * 2.8 + si * 1.7);
+                return (
+                  <group key={`side-arcade-sconce-${si}`} position={[sx, 2.65, 0.25]}>
+                    <mesh position={[0, -0.18, 0]}>
+                      <cylinderGeometry args={[0.055, 0.08, 0.36, 6]} />
+                      <meshStandardMaterial color={accentColor} metalness={0.82} roughness={0.24} />
+                    </mesh>
+                    <mesh position={[0, 0.12, 0]}>
+                      <cylinderGeometry args={[0.09, 0.07, 0.24, 6]} />
+                      <meshStandardMaterial
+                        color="#FFF8D8"
+                        emissive={accentColor}
+                        emissiveIntensity={1.18 * sconceBreath}
+                        roughness={0.18}
+                      />
+                    </mesh>
+                  </group>
+                );
+              })}
               {/* 3D Arch Crown Torus */}
               <mesh position={[0, 4.3, 0]}>
                 <torusGeometry args={[1.9, 0.26, 12, 32, Math.PI]} />

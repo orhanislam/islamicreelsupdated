@@ -91,7 +91,10 @@ export type ActorBeatKind =
   | "carve_rosette_act"
   | "sight_astrolabe_act"
   | "share_bread_basket_act"
-  | "inlay_zellige_tile_act";
+  | "inlay_zellige_tile_act"
+  | "lower_chandelier_act"
+  | "measure_grain_sa_act"
+  | "plumb_arch_mason_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -168,7 +171,10 @@ export type StageEventKind =
   | "marble_rosette_chisel_sparks"
   | "astrolabe_celestial_reticle_rings"
   | "charity_hearth_warmth_wisps"
-  | "zellige_turquoise_prism_glints";
+  | "zellige_turquoise_prism_glints"
+  | "chandelier_tiered_gold_shafts"
+  | "sadaqah_grain_sparkle_cascade"
+  | "mason_plumb_geometry_rays";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -718,6 +724,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(зелидж|тюркоаз.*плочк|мозайк.*звезд)/iu,
     actorKind: "inlay_zellige_tile_act",
     stageKind: "zellige_turquoise_prism_glints",
+    priority: 10,
+  },
+  {
+    re: /^(полилей|месингов.*полилей|вериг.*кандил)/iu,
+    actorKind: "lower_chandelier_act",
+    stageKind: "chandelier_tiered_gold_shafts",
+    priority: 10,
+  },
+  {
+    re: /^(саа.*зърн|мярка.*зърн|отмерва.*зърн|житн.*садака)/iu,
+    actorKind: "measure_grain_sa_act",
+    stageKind: "sadaqah_grain_sparkle_cascade",
+    priority: 10,
+  },
+  {
+    re: /^(отвес|зидарск.*отвес|арк.*отвес)/iu,
+    actorKind: "plumb_arch_mason_act",
+    stageKind: "mason_plumb_geometry_rays",
     priority: 10,
   },
   {
