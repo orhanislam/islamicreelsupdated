@@ -469,6 +469,36 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 48: Low-poly suspended Fez emerald-and-brass octagonal sanctuary qandils with C∞ pendulum breath */}
+        {[-2.36, 2.36].map((fx4, fi4) => {
+          const fSway = Math.sin(tSec * 1.02 + fi4 * 1.8) * 0.16;
+          const fGlow = 0.88 + 0.12 * Math.sin(tSec * 2.45 + fi4 * 1.4);
+          return (
+            <group key={`pass48-fez-emerald-qandil-${fi4}`} position={[fx4, 2.02, -5.85]} rotation={[0.10, fSway, 0]}>
+              <mesh>
+                <torusGeometry args={[0.17, 0.017, 6, 16]} />
+                <meshStandardMaterial
+                  color="#F5C76B"
+                  emissive="#B45309"
+                  emissiveIntensity={0.56 * fGlow}
+                  metalness={0.86}
+                  roughness={0.22}
+                />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.074, 0]} />
+                <meshStandardMaterial
+                  color="#6EE7B7"
+                  emissive="#10B981"
+                  emissiveIntensity={0.96 * fGlow}
+                  metalness={0.30}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* Pass 49: Symmetrical low-poly Alhambra pierced-amber sanctuary qandil pendants with C∞ gentle pendulum sway */}
         {[-2.58, 2.58].map((ax9, ai9) => {
           const aSway = Math.sin(tSec * 1.08 + ai9 * 1.7 + 0.5) * 0.048;

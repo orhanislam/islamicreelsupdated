@@ -366,7 +366,7 @@ async function run() {
     const b = new Uint8ClampedArray(ctx270.getImageData(0, 0, 270, 480).data);
     assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion in Pass 48 RealAction ${ra}`);
   }
-  console.log("  • All 4 Pass 48 Noor choreographies (213) & 4 Real-Action scenes (222) verified ... OK");
+  console.log("  • All 4 Pass 48 Noor choreographies (213+) & 4 Real-Action scenes (222+) verified ... OK");
 
   // 6. Verify inventory, 116-beat density & Remotion Pass 48 guards
   assert.ok(DAWAH_LIGHTING_MOODS.length >= 124, `Expected >=124 Dawah moods, got ${DAWAH_LIGHTING_MOODS.length}`);

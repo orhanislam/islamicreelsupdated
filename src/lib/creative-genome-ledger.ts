@@ -143,6 +143,8 @@ export type DawahLightingMoodId =
   | "aleppo_pomegranate_gold_courtyard"
   | "cordoba_alabaster_twilight_gold"
   | "baghdad_observatory_amber_lapis"
+  | "fez_emerald_zellige_fajr"
+  | "qayrawan_limestone_amber_maghrib"
   | "alhambra_amber_muqarnas"
   | "isfahan_saffron_turquoise"
   | "alhambra_cobalt_amber_courtyard"
@@ -315,6 +317,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "aleppo_pomegranate_gold_courtyard",
   "cordoba_alabaster_twilight_gold",
   "baghdad_observatory_amber_lapis",
+  "fez_emerald_zellige_fajr",
+  "qayrawan_limestone_amber_maghrib",
   "alhambra_amber_muqarnas",
   "isfahan_saffron_turquoise",
   "alhambra_cobalt_amber_courtyard",
@@ -2252,6 +2256,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.25,
     warmthShift: 0.42,
   },
+  fez_emerald_zellige_fajr: {
+    id: "fez_emerald_zellige_fajr",
+    labelBg: "Фес — Изумруден Зелидж и Златна Зора",
+    skyTopTint: "#071E1D",
+    skyBottomTint: "#1C6B5C",
+    accentGlow: "#6EE7B7",
+    shadowTint: "#031011",
+    fogColor: "rgba(110, 231, 183, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: -0.28,
+    warmthShift: 0.18,
+  },
+  qayrawan_limestone_amber_maghrib: {
+    id: "qayrawan_limestone_amber_maghrib",
+    labelBg: "Кайруан — Варовиков Свод и Кехлибарен Магриб",
+    skyTopTint: "#1F1522",
+    skyBottomTint: "#B57136",
+    accentGlow: "#FDE68A",
+    shadowTint: "#100A14",
+    fogColor: "rgba(251, 191, 114, 0.19)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: 0.34,
+    warmthShift: 0.68,
+  },
   walnut_roastery_warmth: {
     id: "walnut_roastery_warmth",
     labelBg: "Орехов Бар & Топъл Кехлибар",
@@ -2781,6 +2811,9 @@ export type CinemaTransitionId =
   | "cordoba_alabaster_arch_iris"
   | "marquetry_cedar_star_veil"
   | "saffron_quill_folio_sweep"
+  | "fez_octagram_lattice_iris"
+  | "qayrawan_meridian_arc_veil"
+  | "maghribi_gilded_folio_sweep"
   | "alhambra_muqarnas_star_iris"
   | "isfahan_turquoise_arch_veil"
   | "andalusi_gold_folio_cascade"
@@ -2988,6 +3021,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cordoba_alabaster_arch_iris",
   "marquetry_cedar_star_veil",
   "saffron_quill_folio_sweep",
+  "fez_octagram_lattice_iris",
+  "qayrawan_meridian_arc_veil",
+  "maghribi_gilded_folio_sweep",
   "alhambra_muqarnas_star_iris",
   "isfahan_turquoise_arch_veil",
   "andalusi_gold_folio_cascade",

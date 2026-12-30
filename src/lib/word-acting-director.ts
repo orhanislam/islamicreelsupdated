@@ -161,6 +161,9 @@ export type ActorBeatKind =
   | "carve_cordoba_alabaster_act"
   | "pour_clove_orange_tea_act"
   | "adjust_baghdad_astrolabe_act"
+  | "engrave_fez_octagram_act"
+  | "pour_fez_mint_tea_act"
+  | "sight_qayrawan_meridian_act"
   | "inlay_alhambra_muqarnas_act"
   | "pour_isfahan_quince_tea_act"
   | "align_granada_quadrant_act"
@@ -315,6 +318,9 @@ export type StageEventKind =
   | "cordoba_alabaster_golden_shafts"
   | "clove_orange_amber_steam_ribbon"
   | "baghdad_astrolabe_celestial_arcs"
+  | "fez_cedar_octagram_light_beams"
+  | "fez_mint_saffron_steam_wisp"
+  | "qayrawan_meridian_zenith_arcs"
   | "alhambra_muqarnas_gold_dust_beams"
   | "isfahan_saffron_quince_steam_plume"
   | "granada_quadrant_meridian_caustics"
@@ -1043,6 +1049,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(фес.*октаграм|октаграм.*кедр|гравир.*октаграм|октаграм)/iu,
+    actorKind: "engrave_fez_octagram_act",
+    stageKind: "fez_cedar_octagram_light_beams",
+    priority: 10,
+  },
+  {
+    re: /^(марокан.*чай|ментов.*шафран.*чай|фес.*чай|сфуф)/iu,
+    actorKind: "pour_fez_mint_tea_act",
+    stageKind: "fez_mint_saffron_steam_wisp",
+    priority: 10,
+  },
+  {
+    re: /^(кайруан.*меридиан|меридиан.*кръг|кайруан.*часовник|кайруан)/iu,
+    actorKind: "sight_qayrawan_meridian_act",
+    stageKind: "qayrawan_meridian_zenith_arcs",
+    priority: 10,
+  },
+  {
     re: /^(кордов.*алабаст|алабастр.*арк|дял.*алабаст|алабаст)/iu,
     actorKind: "carve_cordoba_alabaster_act",
     stageKind: "cordoba_alabaster_golden_shafts",
@@ -1495,6 +1519,8 @@ function computeTargetsForBeat(
     case "pour_pomegranate_syrup_act":
     case "present_saffron_dates_act":
     case "serve_pistachio_halwa_act":
+    case "pour_clove_orange_tea_act":
+    case "pour_fez_mint_tea_act":
     case "offer_almond_briouat_act":
     case "offer_maqrud_sofra_act":
     case "pour_healing_honey":
@@ -1528,20 +1554,22 @@ function computeTargetsForBeat(
     case "align_qibla_armillary_act":
     case "calibrate_cordoba_sundial_act":
     case "align_sundial_act":
-    case "tune_fez_astrolabe_act":
+    case "carve_cordoba_alabaster_act":
     case "adjust_baghdad_astrolabe_act":
+    case "polish_bukhara_finial_act":
+    case "inscribe_thuluth_panel_act":
+    case "engrave_fez_octagram_act":
+    case "sight_qayrawan_meridian_act":
+    case "tune_fez_astrolabe_act":
     case "align_granada_quadrant_act":
     case "tune_granada_globe_act":
     case "align_qibla_dial":
     case "place_mushaf_rahle":
     case "kindle_oud_mabkhara_act":
     case "inscribe_kufic_wisdom_act":
-    case "carve_cordoba_alabaster_act":
     case "inlay_alhambra_muqarnas_act":
     case "weave_amber_tasbih_act":
     case "gild_lapis_tile_act":
-    case "polish_bukhara_finial_act":
-    case "inscribe_thuluth_panel_act":
     case "inlay_pearl_rahle_act":
     case "calibrate_mizan_scale_act":
     case "unroll_waqf_scroll_act":
