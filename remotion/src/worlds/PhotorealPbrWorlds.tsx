@@ -1063,6 +1063,29 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {/* Pass 47: Symmetrical PBR carved cedar & brass Fez water-astrolabe pedestals grounding sanctuary aisle */}
+            {[-2.06, 2.06].map((fx, fi) => (
+              <group key={`pass47-fez-water-astrolabe-${fi}`} position={[fx, 0, isStudy ? -2.95 : -4.25]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
+                  <meshStandardMaterial color="#5C3A21" roughness={0.46} metalness={0.12} />
+                </mesh>
+                <mesh position={[0, 0.60, 0]}>
+                  <cylinderGeometry args={[0.145, 0.145, 0.04, 12]} />
+                  <meshStandardMaterial
+                    color="#0F766E"
+                    emissive="#14B8A6"
+                    emissiveIntensity={(0.46 + 0.14 * Math.sin(tSec * 2.1 + fi)) * warmFlicker}
+                    metalness={0.35}
+                    roughness={0.18}
+                  />
+                </mesh>
+                <mesh position={[0, 0.74, 0]} rotation={[0, Math.sin(tSec * 0.85 + fi) * 0.42, 0]}>
+                  <torusGeometry args={[0.11, 0.018, 6, 12]} />
+                  <meshStandardMaterial color="#F5C76B" metalness={0.88} roughness={0.20} />
+                </mesh>
+              </group>
+            ))}
             {/* Pass 48: Symmetrical PBR carved Qayrawan limestone & emerald-glass sanctuary lantern pedestals framing colonnade */}
             {[-1.46, 1.46].map((qx4, qi4) => (
               <group key={`pass48-qayrawan-emerald-pedestal-${qi4}`} position={[qx4, 0, isStudy ? -2.78 : -4.08]}>

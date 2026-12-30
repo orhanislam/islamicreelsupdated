@@ -199,13 +199,17 @@ export function resolveTransitionDurationSec(
     transition === "qayrawan_meridian_arc_veil" ||
     transition === "maghribi_gilded_folio_sweep"
   ) {
-    base = 1.100; // 66 intermediate frames @ 60fps for Pass 48 Fez octagram lattice iris, Qayrawan meridian arc veil & Maghribi gilded folio sweep
+    base = 1.100; // 66 intermediate frames @ 60fps for Pass 49 Fez octagram lattice iris, Qayrawan meridian arc veil & Maghribi gilded folio sweep
   } else if (
+    transition === "fez_zellige_octagram_iris" ||
+    transition === "qarawiyyin_arch_lattice_veil" ||
+    transition === "maghribi_gold_folio_unfurl" ||
     transition === "cordoba_alabaster_arch_iris" ||
     transition === "marquetry_cedar_star_veil" ||
     transition === "saffron_quill_folio_sweep"
   ) {
-    base = 1.067; // 64 intermediate frames @ 60fps for Pass 47 Cordoba alabaster arch iris, marquetry cedar star veil & saffron quill folio sweep
+    base = 1.067; // 64 intermediate frames @ 60fps for Pass 47/48 optical transitions
+
   } else if (
     transition === "cordoba_sundial_gnomon_iris" ||
     transition === "cedar_muqarnas_star_veil" ||

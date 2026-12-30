@@ -155,12 +155,16 @@ export type ActorBeatKind =
   | "polish_bukhara_finial_act"
   | "inscribe_thuluth_panel_act"
   | "hoist_amber_qandil_act"
+  | "tune_fez_astrolabe_act"
+  | "hoist_qarawiyyin_fanous_act"
+  | "offer_almond_briouat_act"
   | "carve_cordoba_alabaster_act"
   | "pour_clove_orange_tea_act"
   | "adjust_baghdad_astrolabe_act"
   | "engrave_fez_octagram_act"
   | "pour_fez_mint_tea_act"
   | "sight_qayrawan_meridian_act";
+
 
 
 export type StageEventKind =
@@ -302,12 +306,16 @@ export type StageEventKind =
   | "bukhara_turquoise_dome_rays"
   | "cordoba_amber_arch_caustics"
   | "damascus_qandil_lantern_bloom"
+  | "fez_astrolabe_water_caustics"
+  | "qarawiyyin_fanous_amber_beams"
+  | "almond_briouat_hospitality_motes"
   | "cordoba_alabaster_golden_shafts"
   | "clove_orange_amber_steam_ribbon"
   | "baghdad_astrolabe_celestial_arcs"
   | "fez_cedar_octagram_light_beams"
   | "fez_mint_saffron_steam_wisp"
   | "qayrawan_meridian_zenith_arcs";
+
 
 
 export interface WordActingBeat {
@@ -1275,6 +1283,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(фес.*воден.*астролаб|воден.*астролаб|астролаб.*фас)/iu,
+    actorKind: "tune_fez_astrolabe_act",
+    stageKind: "fez_astrolabe_water_caustics",
+    priority: 10,
+  },
+  {
+    re: /^(карауин.*фанус|бронз.*фанус.*карауин|осмоъгъл.*фанус)/iu,
+    actorKind: "hoist_qarawiyyin_fanous_act",
+    stageKind: "qarawiyyin_fanous_amber_beams",
+    priority: 10,
+  },
+  {
+    re: /^(бадем.*бриуат|меден.*бриуат|орехов.*софр.*бриуат)/iu,
+    actorKind: "offer_almond_briouat_act",
+    stageKind: "almond_briouat_hospitality_motes",
+    priority: 10,
+  },
+  {
     re: /^(небе|облац|звезд|вселен|горе|възвиш)/iu,
     actorKind: "gaze_sky",
     stageKind: "celestial_crescent_halo",
@@ -1442,10 +1468,12 @@ function computeTargetsForBeat(
         },
       };
     case "pour_rosewater_flagon_act":
+    case "pour_pomegranate_syrup_act":
     case "present_saffron_dates_act":
     case "serve_pistachio_halwa_act":
     case "pour_clove_orange_tea_act":
     case "pour_fez_mint_tea_act":
+    case "offer_almond_briouat_act":
       return {
         gazeTarget: { x: actorX + facing * 124, y: shoulderY + 12 },
         ikHandTarget: {
@@ -1455,6 +1483,8 @@ function computeTargetsForBeat(
         },
       };
     case "calibrate_brass_orrery_act":
+    case "align_astrolabe_act":
+    case "align_armillary_act":
     case "align_qibla_armillary_act":
     case "calibrate_cordoba_sundial_act":
     case "align_sundial_act":
@@ -1464,6 +1494,9 @@ function computeTargetsForBeat(
     case "inscribe_thuluth_panel_act":
     case "engrave_fez_octagram_act":
     case "sight_qayrawan_meridian_act":
+    case "tune_fez_astrolabe_act":
+    case "weave_amber_tasbih_act":
+    case "gild_lapis_tile_act":
       return {
         gazeTarget: { x: actorX + facing * 128, y: shoulderY - 12 },
         ikHandTarget: {
@@ -1473,9 +1506,13 @@ function computeTargetsForBeat(
         },
       };
     case "kindle_sapphire_qandil_act":
+    case "suspend_mishkat_act":
+    case "kindle_jade_mishkat_act":
+    case "hoist_qayrawan_lamp_act":
     case "raise_emerald_fanous_act":
     case "hoist_cordoba_qandil_act":
     case "hoist_amber_qandil_act":
+    case "hoist_qarawiyyin_fanous_act":
       return {
         gazeTarget: { x: actorX + facing * 116, y: shoulderY - 42 },
         ikHandTarget: {

@@ -249,6 +249,10 @@ export type RealActionId =
   | "raise_alabaster_mihrab_lantern_act"
   | "symbolic_cordoba_alabaster_archway"
   | "symbolic_baghdad_astrolabe_meridian"
+  | "share_almond_briouat_brother"
+  | "hoist_qarawiyyin_fanous_hoist"
+  | "symbolic_fez_water_astrolabe"
+  | "symbolic_qarawiyyin_bronze_fanous"
   | "share_fez_sfouf_brother"
   | "hoist_fez_emerald_qandil_act"
   | "symbolic_fez_cedar_octagram_arch"
@@ -355,6 +359,8 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_cordoba_amber_arch_radiance",
   "symbolic_cordoba_alabaster_archway",
   "symbolic_baghdad_astrolabe_meridian",
+  "symbolic_fez_water_astrolabe",
+  "symbolic_qarawiyyin_bronze_fanous",
   "symbolic_fez_cedar_octagram_arch",
   "symbolic_qayrawan_meridian_sphere",
 ];
@@ -478,6 +484,8 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "hoist_damascus_amber_qandil_scene",
   "share_cordoba_halwa_brother",
   "raise_alabaster_mihrab_lantern_act",
+  "share_almond_briouat_brother",
+  "hoist_qarawiyyin_fanous_hoist",
   "share_fez_sfouf_brother",
   "hoist_fez_emerald_qandil_act",
 ];
@@ -703,6 +711,10 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   raise_alabaster_mihrab_lantern_act: "Начало: вярващият поема месинговото въже на алабастровия михраб фенер -> Край: издига светещия фенер и топла златно-кремова светлина озарява двора",
   symbolic_cordoba_alabaster_archway: "Начало: резбована кордовска алабастрова подковообразна арка върху кедров статив -> Край: златни и кремови лъчи озаряват хармоничните сводове на светилището",
   symbolic_baghdad_astrolabe_meridian: "Начало: багдадски воден астролаб върху стъпаловиден варовиков пиедестал -> Край: лазурното водно огледало и месинговите меридиани издигат звезден лъч към небето",
+  share_almond_briouat_brother: "Начало: вярващият носи тюркоазено-златен поднос с топли медени бадемови бриуати върху орехова софра -> Край: споделя гостоприемството с братска радост и светлина на барака",
+  hoist_qarawiyyin_fanous_hoist: "Начало: вярващият поема конопеното въже на варовиковата арка Ал-Карауин -> Край: издига осмоъгълния бронзов фанус и кехлибарено-тюркоазено сияние озарява двора",
+  symbolic_fez_water_astrolabe: "Начало: резбован кедров пиедестал от Фас с месингов воден астролаб и водно огледало -> Край: златната алидада се подравнява и тюркоазени водни лъчи блестят в покой",
+  symbolic_qarawiyyin_bronze_fanous: "Начало: резбована варовикова стойка с осмоъгълен ажурен бронзов фанус от Ал-Карауин -> Край: топли кехлибарено-тюркоазени лъчи изпълват тихия нощен двор",
   share_fez_sfouf_brother: "Начало: вярващият носи кован месингов поднос с топъл бадемово-меден сфуф и ментов чай -> Край: подава го с радост и гостоприемство на брат си сред светлина и барака",
   hoist_fez_emerald_qandil_act: "Начало: вярващият поема плетеното въже на месинговия фески кран -> Край: издига изумрудено-златния фасетиран кандил и меко сияние озарява двора",
   symbolic_fez_cedar_octagram_arch: "Начало: резбована феска кедрова осмоъгълна звезда върху статив от атласки кедър -> Край: изумрудени и златни лъчи озаряват светилището",
@@ -846,13 +858,20 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
 
   if (/(кордов.*алабаст|алабастр.*арк|кордов.*халв)/i.test(low)) return "symbolic_cordoba_alabaster_archway";
   if (/(багдад.*астролаб|воден.*астролаб|алабастр.*фенер)/i.test(low)) return "symbolic_baghdad_astrolabe_meridian";
+  if (/(фес.*воден.*астролаб|воден.*астролаб|бадем.*бриуат|меден.*бриуат)/i.test(low)) return "symbolic_fez_water_astrolabe";
+  if (/(карауин.*фанус|бронз.*фанус.*карауин|осмоъгъл.*фанус)/i.test(low)) return "symbolic_qarawiyyin_bronze_fanous";
   if (/(фес.*октаграм|октаграм.*кедр|сфуф)/i.test(low)) return "symbolic_fez_cedar_octagram_arch";
   if (/(кайруан.*меридиан|фес.*изумруд.*кандил|магриб.*фолио)/i.test(low)) return "symbolic_qayrawan_meridian_sphere";
+
   switch (action) {
     case "share_fez_sfouf_brother":
       return "symbolic_fez_cedar_octagram_arch";
     case "hoist_fez_emerald_qandil_act":
       return "symbolic_qayrawan_meridian_sphere";
+    case "share_almond_briouat_brother":
+      return "symbolic_fez_water_astrolabe";
+    case "hoist_qarawiyyin_fanous_hoist":
+      return "symbolic_qarawiyyin_bronze_fanous";
     case "share_cordoba_halwa_brother":
       return "symbolic_cordoba_alabaster_archway";
     case "raise_alabaster_mihrab_lantern_act":
@@ -17969,8 +17988,252 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       drawFloorRipples(ctx, cx, groundY, 276 * (0.28 + 0.72 * align), 4, localT, pal, 0.48 * sceneAlpha);
       break;
     }
+    case "share_almond_briouat_brother": {
+      const approach = smoothstep(clamp01(p / 0.40));
+      const offer = smoothstep(clamp01((p - 0.36) / 0.32));
+      const barakah = smoothstep(clamp01((p - 0.56) / 0.36));
+      const hostX = lerp(cx - 196, cx - 86, approach);
+      const guestX = cx + 106;
+      const hostRig: PoseRig = {
+        ...POSE_GIVE_HANDOFF,
+        pelvisDrop: lerp(2, 6, offer),
+        torsoLean: lerp(0.06, 0.16, offer),
+        headTilt: lerp(0.04, 0.10, offer),
+        lShoulder: lerp(0.36, 0.74, offer),
+        lElbow: lerp(0.64, 0.48, offer),
+        rShoulder: lerp(0.52, 0.94, offer),
+        rElbow: lerp(0.60, 0.42, offer),
+        breath: Math.sin(localT * 2.4) * (1 + voiceEnergy * 0.4),
+      };
+      const guestRig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: lerp(2, 5, offer),
+        torsoLean: lerp(0.04, 0.14, offer),
+        headTilt: lerp(0.04, 0.09, offer),
+        lShoulder: lerp(0.20, 0.68, offer),
+        lElbow: lerp(0.52, 0.48, offer),
+        rShoulder: lerp(0.26, 0.84, offer),
+        rElbow: lerp(0.54, 0.44, offer),
+        breath: Math.sin(localT * 2.3 + 0.7) * 0.9,
+      };
+      const handoffU = smoothstep(clamp01((p - 0.42) / 0.30));
+      const gx = lerp(hostX + 74, guestX - 68, handoffU);
+      const gy = groundY - 148 - Math.sin(handoffU * Math.PI) * 18;
+      drawSoftGlow(ctx, (hostX + guestX) * 0.5, gy, 124 + barakah * 88, pal, (0.20 + 0.36 * barakah) * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: hostX,
+        groundY,
+        scale: 1.05,
+        facing: 1,
+        rig: hostRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      drawArticulatedKinematicsPerson(ctx, {
+        x: guestX,
+        groundY,
+        scale: 1.05,
+        facing: -1,
+        rig: guestRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Glazed turquoise Fez platter with golden triangular almond briouat pastries
+      ctx.fillStyle = "#0F766E";
+      ctx.strokeStyle = "#FDE68A";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(gx, gy + 12, 30, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      for (const bx of [-12, 0, 12]) {
+        ctx.fillStyle = "#F59E0B";
+        ctx.beginPath();
+        ctx.moveTo(gx + bx - 6, gy + 9);
+        ctx.lineTo(gx + bx, gy - 2);
+        ctx.lineTo(gx + bx + 6, gy + 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, (hostX + guestX) * 0.5, groundY, 240 * (0.28 + 0.72 * barakah), 4, localT, pal, 0.44 * sceneAlpha);
+      break;
+    }
 
-    // Pass 48 Real-Action 1: 2-actor Fez warm almond-honey sfouf & mint tea hospitality
+    case "hoist_qarawiyyin_fanous_hoist": {
+      const approach = smoothstep(clamp01(p / 0.34));
+      const hoist = smoothstep(clamp01((p - 0.32) / 0.54));
+      const actorX = lerp(cx - 140, cx - 56, approach);
+      const postX = cx + 82;
+      const hookY = groundY - 302;
+      const qx = postX - 46;
+      const qy = lerp(groundY - 142, hookY + 62, hoist);
+      const rig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: lerp(4, 2, hoist),
+        torsoLean: lerp(0.08, -0.06, hoist),
+        headTilt: lerp(-0.04, -0.22, hoist),
+        lShoulder: lerp(0.42, 0.88, hoist),
+        lElbow: lerp(0.60, 0.42, hoist),
+        rShoulder: lerp(0.64, 1.26, hoist),
+        rElbow: lerp(0.56, 0.34, hoist),
+        breath: Math.sin(localT * 2.5) * 0.9,
+      };
+      drawSoftGlow(ctx, qx, qy, 130 + hoist * 124, pal, (0.22 + 0.44 * hoist) * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: actorX,
+        groundY,
+        scale: 1.06,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Grounded Qarawiyyin limestone hoist post & arched arm
+      ctx.fillStyle = "#D6C7B2";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.4;
+      ctx.fillRect(postX - 18, groundY - 18, 36, 18);
+      ctx.strokeRect(postX - 18, groundY - 18, 36, 18);
+      ctx.fillRect(postX - 9, hookY, 18, groundY - 18 - hookY);
+      ctx.strokeRect(postX - 9, hookY, 18, groundY - 18 - hookY);
+      ctx.strokeStyle = "#F5C76B";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(postX, hookY + 10);
+      ctx.quadraticCurveTo(postX - 24, hookY - 18, qx, hookY + 6);
+      ctx.lineTo(qx, qy - 22);
+      ctx.stroke();
+      // Pierced bronze octagonal Qarawiyyin fanous
+      ctx.fillStyle = "#B45309";
+      ctx.strokeStyle = "#FEF3C7";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(qx, qy - 24);
+      ctx.lineTo(qx + 18, qy - 10);
+      ctx.lineTo(qx + 18, qy + 12);
+      ctx.lineTo(qx, qy + 24);
+      ctx.lineTo(qx - 18, qy + 12);
+      ctx.lineTo(qx - 18, qy - 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#2DD4BF";
+      ctx.beginPath();
+      ctx.arc(qx, qy, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#FEF9C3";
+      ctx.beginPath();
+      ctx.arc(qx, qy, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawFloorRipples(ctx, qx, groundY, 268 * (0.30 + 0.70 * hoist), 4, localT, pal, 0.46 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_fez_water_astrolabe": {
+      const bloom = smoothstep(clamp01((p - 0.06) / 0.80));
+      const pulse = 0.84 + 0.16 * Math.sin(localT * 2.8);
+      const topY = groundY - 158;
+      drawSoftGlow(ctx, cx, topY, 146 + bloom * 144, pal, (0.24 + 0.40 * bloom * pulse) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Floor-grounded carved Fez cedar pedestal
+      ctx.fillStyle = "#5C3A21";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(cx - 50, groundY - 22, 100, 22, 5);
+      ctx.roundRect(cx - 24, topY + 14, 48, groundY - 22 - (topY + 14), 4);
+      ctx.roundRect(cx - 54, topY, 108, 16, 5);
+      ctx.fill();
+      ctx.stroke();
+      // Turquoise water mirror basin
+      ctx.fillStyle = "#0F766E";
+      ctx.beginPath();
+      ctx.ellipse(cx, topY - 2, 46, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Brass astrolabe ring & rotating alidade
+      const ringY = topY - 58;
+      ctx.fillStyle = "#B45309";
+      ctx.fillRect(cx - 6, topY - 18, 12, 18);
+      ctx.strokeStyle = "#F5C76B";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(cx, ringY, 40, 0, Math.PI * 2);
+      ctx.stroke();
+      const ang = -0.65 + bloom * 1.15 + Math.sin(localT * 1.2) * 0.12;
+      ctx.strokeStyle = "#FEF08A";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - Math.cos(ang) * 44, ringY - Math.sin(ang) * 44);
+      ctx.lineTo(cx + Math.cos(ang) * 44, ringY + Math.sin(ang) * 44);
+      ctx.stroke();
+      ctx.fillStyle = "#2DD4BF";
+      ctx.beginPath();
+      ctx.arc(cx, ringY, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 276 * (0.28 + 0.72 * bloom), 4, localT, pal, 0.48 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_qarawiyyin_bronze_fanous": {
+      const bloom = smoothstep(clamp01((p - 0.06) / 0.80));
+      const pulse = 0.82 + 0.18 * Math.sin(localT * 3.0);
+      const fanousY = groundY - 184;
+      drawSoftGlow(ctx, cx, fanousY, 156 + bloom * 150, pal, (0.24 + 0.44 * bloom * pulse) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Grounded limestone plinth + chased bronze stem connecting fanous flush to floor
+      ctx.fillStyle = "#D6C7B2";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(cx - 48, groundY - 92, 96, 92, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#B45309";
+      ctx.beginPath();
+      ctx.roundRect(cx - 12, fanousY + 34, 24, groundY - 92 - (fanousY + 34) + 2, 4);
+      ctx.fill();
+      ctx.stroke();
+      // Octagonal pierced bronze fanous body + turquoise jewel glow
+      ctx.fillStyle = "#92400E";
+      ctx.beginPath();
+      ctx.moveTo(cx, fanousY - 46);
+      ctx.lineTo(cx + 36, fanousY - 18);
+      ctx.lineTo(cx + 36, fanousY + 20);
+      ctx.lineTo(cx, fanousY + 42);
+      ctx.lineTo(cx - 36, fanousY + 20);
+      ctx.lineTo(cx - 36, fanousY - 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#2DD4BF";
+      ctx.globalAlpha = sceneAlpha * (0.44 + 0.54 * bloom) * pulse;
+      ctx.beginPath();
+      ctx.arc(cx, fanousY, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#FEF9C3";
+      ctx.beginPath();
+      ctx.arc(cx, fanousY, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 278 * (0.28 + 0.72 * bloom), 4, localT, pal, 0.48 * sceneAlpha);
+      break;
+    }
+
+    // Pass 49 Real-Action 1: 2-actor Fez warm almond-honey sfouf & mint tea hospitality
     case "share_fez_sfouf_brother": {
       const approach = smoothstep(clamp01(p / 0.40));
       const offer = smoothstep(clamp01((p - 0.36) / 0.32));
@@ -18046,7 +18309,7 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       break;
     }
 
-    // Pass 48 Real-Action 2: Hoist faceted emerald-gold Fez qandil via arched brass crane
+    // Pass 49 Real-Action 2: Hoist faceted emerald-gold Fez qandil via arched brass crane
     case "hoist_fez_emerald_qandil_act": {
       const approach = smoothstep(clamp01(p / 0.32));
       const hoist = smoothstep(clamp01((p - 0.30) / 0.54));
@@ -18115,7 +18378,7 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       break;
     }
 
-    // Pass 48 Real-Action 3: Pure inanimate symbolic Fez cedar 8-fold octagram arch easel
+    // Pass 49 Real-Action 3: Pure inanimate symbolic Fez cedar 8-fold octagram arch easel
     case "symbolic_fez_cedar_octagram_arch": {
       const bloom = smoothstep(clamp01((p - 0.08) / 0.78));
       const panelY = groundY - 178;
@@ -18156,7 +18419,7 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       break;
     }
 
-    // Pass 48 Real-Action 4: Pure inanimate symbolic Qayrawan meridian brass sphere plinth
+    // Pass 49 Real-Action 4: Pure inanimate symbolic Qayrawan meridian brass sphere plinth
     case "symbolic_qayrawan_meridian_sphere": {
       const align = smoothstep(clamp01((p - 0.08) / 0.78));
       const topY = groundY - 178;

@@ -357,6 +357,12 @@ export type Sabr2DActionId =
   | "bind_cordoba_gold_mushaf_spine"
   | "raise_alabaster_mihrab_lamp"
   | "offer_warm_cordoba_honey_halwa"
+  | "tune_fez_brass_water_astrolabe"
+  | "pour_aleppo_pomegranate_sherbet_urn"
+  | "carve_fez_zellige_star_plaque"
+  | "illuminate_maghribi_mushaf_desk"
+  | "hoist_qarawiyyin_bronze_fanous"
+  | "offer_warm_almond_briouat_sofra"
   | "engrave_fez_cedar_octagram"
   | "pour_fez_mint_saffron_teapot"
   | "sight_qayrawan_meridian_dial"
@@ -692,6 +698,12 @@ export type Sabr2DPropId =
   | "walnut_cordoba_bookbindery_bench"
   | "alabaster_mihrab_hoist_stand"
   | "inlaid_walnut_halwa_tabouret"
+  | "carved_cedar_fez_water_astrolabe"
+  | "chased_silver_aleppo_sherbet_stand"
+  | "walnut_zellige_mosaic_chisel_bench"
+  | "inlaid_cedar_maghribi_rahle_desk"
+  | "arched_limestone_qarawiyyin_hoist"
+  | "carved_walnut_briouat_sofra"
   | "fez_cedar_octagram_workbench"
   | "fez_brass_mint_tea_table"
   | "qayrawan_limestone_meridian_plinth"
@@ -1904,18 +1916,6 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
       return "alabaster_mihrab_hoist_stand";
     case "offer_warm_cordoba_honey_halwa":
       return "inlaid_walnut_halwa_tabouret";
-    case "engrave_fez_cedar_octagram":
-      return "fez_cedar_octagram_workbench";
-    case "pour_fez_mint_saffron_teapot":
-      return "fez_brass_mint_tea_table";
-    case "sight_qayrawan_meridian_dial":
-      return "qayrawan_limestone_meridian_plinth";
-    case "illuminate_fez_maghribi_folio":
-      return "fez_walnut_maghribi_lectern";
-    case "hoist_fez_emerald_courtyard_qandil":
-      return "fez_arched_brass_qandil_crane";
-    case "serve_warm_almond_honey_sfouf":
-      return "fez_inlaid_cedar_sfouf_sofra";
     case "pour_cardamom_rose_dallah":
       return "carved_walnut_dallah_brazier_stand";
     case "polish_bukhara_turquoise_dome_finial":
@@ -1952,6 +1952,30 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
       return "arched_marble_qandil_crane";
     case "serve_warm_pistachio_halwa_sofra":
       return "carved_cedar_pistachio_sofra";
+    case "tune_fez_brass_water_astrolabe":
+      return "carved_cedar_fez_water_astrolabe";
+    case "pour_aleppo_pomegranate_sherbet_urn":
+      return "chased_silver_aleppo_sherbet_stand";
+    case "carve_fez_zellige_star_plaque":
+      return "walnut_zellige_mosaic_chisel_bench";
+    case "illuminate_maghribi_mushaf_desk":
+      return "inlaid_cedar_maghribi_rahle_desk";
+    case "hoist_qarawiyyin_bronze_fanous":
+      return "arched_limestone_qarawiyyin_hoist";
+    case "offer_warm_almond_briouat_sofra":
+      return "carved_walnut_briouat_sofra";
+    case "engrave_fez_cedar_octagram":
+      return "fez_cedar_octagram_workbench";
+    case "pour_fez_mint_saffron_teapot":
+      return "fez_brass_mint_tea_table";
+    case "sight_qayrawan_meridian_dial":
+      return "qayrawan_limestone_meridian_plinth";
+    case "illuminate_fez_maghribi_folio":
+      return "fez_walnut_maghribi_lectern";
+    case "hoist_fez_emerald_courtyard_qandil":
+      return "fez_arched_brass_qandil_crane";
+    case "serve_warm_almond_honey_sfouf":
+      return "fez_inlaid_cedar_sfouf_sofra";
     case "wind_courtyard_sand_clepsydra":
       return "carved_cedar_sand_clepsydra";
     case "pour_hibiscus_courtyard_carafe":
@@ -16106,7 +16130,246 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // Pass 48 Action 1: ENGRAVE_FEZ_CEDAR_OCTAGRAM — Carve 8-fold emerald-inlaid cedar octagram on floor-grounded Fez joinery easel
+    // 165. TUNE_FEZ_BRASS_WATER_ASTROLABE: Lean over carved Fez cedar water-astrolabe plinth -> rotate brass alidade & trace emerald sightline
+    // ------------------------------------------------------------------------
+    case "tune_fez_brass_water_astrolabe": {
+      const approach = smootherstep(clamp01((beat - 0.04) / 0.28));
+      const sight = smootherstep(clamp01((beat - 0.28) / 0.56));
+      const arc = Math.sin(sight * Math.PI * 1.5) * 10.5;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + approach * 7 + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-12, 11, approach), y: pelvisY },
+        lowerSpineAngle: lerp(0.02, 0.16, approach) + breath * 0.012,
+        upperSpineAngle: lerp(0.04, 0.22, approach) + breath * 0.014,
+        headAngle: lerp(0.05, 0.20, approach) + voice * 0.018,
+        backThighAngle: lerp(-0.06, 0.04, approach),
+        backShinAngle: lerp(-0.05, -0.14, approach),
+        frontThighAngle: lerp(0.08, 0.21, approach),
+        frontShinAngle: lerp(-0.06, -0.17, approach),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(24, 48, approach),
+          y: lerp(pelvisY - 38, pelvisY - 56, approach),
+        },
+        frontHandTarget: {
+          x: lerp(34, 62, approach) + arc * 0.55,
+          y: lerp(pelvisY - 52, pelvisY - 78, approach) - Math.sin(sight * Math.PI) * 9,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: sight,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 166. POUR_ALEPPO_POMEGRANATE_SHERBET_URN: Lift chased Aleppo silver carafe & pour ruby pomegranate sherbet into hospitality goblet
+    // ------------------------------------------------------------------------
+    case "pour_aleppo_pomegranate_sherbet_urn": {
+      const lift = smootherstep(clamp01((beat - 0.05) / 0.28));
+      const pour = smootherstep(clamp01((beat - 0.30) / 0.52));
+      const tilt = Math.sin(pour * Math.PI) * 0.09;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + lift * 8 + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-11, 13, lift), y: pelvisY },
+        lowerSpineAngle: lerp(0.02, 0.14, lift) + tilt + breath * 0.012,
+        upperSpineAngle: lerp(0.04, 0.20, lift) + tilt + breath * 0.014,
+        headAngle: lerp(0.04, 0.18, lift) + tilt * 0.55 + voice * 0.018,
+        backThighAngle: lerp(-0.06, 0.05, lift),
+        backShinAngle: lerp(-0.05, -0.14, lift),
+        frontThighAngle: lerp(0.08, 0.21, lift),
+        frontShinAngle: lerp(-0.06, -0.17, lift),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(22, 46, lift),
+          y: lerp(pelvisY - 34, pelvisY - 48, lift),
+        },
+        frontHandTarget: {
+          x: lerp(34, 62, lift) + Math.sin(pour * Math.PI) * 8,
+          y: lerp(pelvisY - 44, pelvisY - 78, lift) - Math.sin(pour * Math.PI) * 10,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: pour,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 167. CARVE_FEZ_ZELLIGE_STAR_PLAQUE: Lean over walnut mosaic bench -> guide brass chisel across turquoise-lapis eight-point zellige star
+    // ------------------------------------------------------------------------
+    case "carve_fez_zellige_star_plaque": {
+      const settle = smootherstep(clamp01((beat - 0.04) / 0.26));
+      const carve = smootherstep(clamp01((beat - 0.28) / 0.58));
+      const tap = Math.sin(carve * Math.PI * 2.5) * 6.5;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + settle * 9 + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-12, 12, settle), y: pelvisY },
+        lowerSpineAngle: lerp(0.03, 0.17, settle) + breath * 0.012,
+        upperSpineAngle: lerp(0.05, 0.24, settle) + breath * 0.014,
+        headAngle: lerp(0.06, 0.22, settle) + voice * 0.018,
+        backThighAngle: lerp(-0.06, 0.05, settle),
+        backShinAngle: lerp(-0.05, -0.15, settle),
+        frontThighAngle: lerp(0.09, 0.22, settle),
+        frontShinAngle: lerp(-0.06, -0.18, settle),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(28, 52, settle),
+          y: lerp(pelvisY - 36, pelvisY - 52, settle),
+        },
+        frontHandTarget: {
+          x: lerp(38, 66, settle) + tap * 0.5,
+          y: lerp(pelvisY - 48, pelvisY - 62, settle) - Math.abs(tap) * 0.7,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: carve,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 168. ILLUMINATE_MAGHRIBI_MUSHAF_DESK: Glide reed qalam with gold leaf ink smoothly over open Maghribi folio on inlaid cedar desk
+    // ------------------------------------------------------------------------
+    case "illuminate_maghribi_mushaf_desk": {
+      const lean = smootherstep(clamp01((beat - 0.04) / 0.28));
+      const stroke = smootherstep(clamp01((beat - 0.28) / 0.56));
+      const sweepX = Math.sin(stroke * Math.PI * 1.5) * 11;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + lean * 8 + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-12, 12, lean), y: pelvisY },
+        lowerSpineAngle: lerp(0.02, 0.16, lean) + breath * 0.012,
+        upperSpineAngle: lerp(0.04, 0.22, lean) + breath * 0.014,
+        headAngle: lerp(0.05, 0.21, lean) + voice * 0.018,
+        backThighAngle: lerp(-0.06, 0.05, lean),
+        backShinAngle: lerp(-0.05, -0.14, lean),
+        frontThighAngle: lerp(0.08, 0.21, lean),
+        frontShinAngle: lerp(-0.06, -0.17, lean),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(26, 48, lean),
+          y: lerp(pelvisY - 38, pelvisY - 56, lean),
+        },
+        frontHandTarget: {
+          x: lerp(34, 64, lean) + sweepX * 0.6,
+          y: lerp(pelvisY - 46, pelvisY - 64, lean) - Math.sin(stroke * Math.PI) * 6,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: stroke,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 169. HOIST_QARAWIYYIN_BRONZE_FANOUS: Pull braided pulley rope smoothly to raise octagonal pierced-bronze Qarawiyyin fanous
+    // ------------------------------------------------------------------------
+    case "hoist_qarawiyyin_bronze_fanous": {
+      const grasp = smootherstep(clamp01((beat - 0.04) / 0.24));
+      const hoist = smootherstep(clamp01((beat - 0.26) / 0.56));
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + lerp(4, 1, hoist) + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-12, 10, grasp), y: pelvisY },
+        lowerSpineAngle: lerp(0.04, -0.05, hoist) + breath * 0.012,
+        upperSpineAngle: lerp(0.06, -0.08, hoist) + breath * 0.014,
+        headAngle: lerp(-0.04, -0.22, hoist) + voice * 0.018,
+        backThighAngle: lerp(-0.06, -0.02, hoist),
+        backShinAngle: lerp(-0.05, -0.08, hoist),
+        frontThighAngle: lerp(0.09, 0.14, hoist),
+        frontShinAngle: lerp(-0.07, -0.11, hoist),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(26, 52, grasp),
+          y: lerp(pelvisY - 46, pelvisY - 82, hoist),
+        },
+        frontHandTarget: {
+          x: lerp(34, 58, grasp),
+          y: lerp(pelvisY - 62, pelvisY - 110, hoist),
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: hoist,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 170. OFFER_WARM_ALMOND_BRIOUAT_SOFRA: Extend glazed turquoise platter of golden almond briouat pastries warmly over carved walnut sofra
+    // ------------------------------------------------------------------------
+    case "offer_warm_almond_briouat_sofra": {
+      const lift = smootherstep(clamp01((beat - 0.05) / 0.28));
+      const extend = smootherstep(clamp01((beat - 0.30) / 0.48));
+      const bow = Math.sin(clamp01((beat - 0.34) / 0.54) * Math.PI) * 0.12;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + extend * 10 + breath * 1.2;
+      pose = {
+        pelvis: { x: lerp(-15, 16, extend), y: pelvisY },
+        lowerSpineAngle: lerp(0.02, 0.18, extend) + bow + breath * 0.012,
+        upperSpineAngle: lerp(0.04, 0.24, extend) + bow + breath * 0.015,
+        headAngle: lerp(0.04, 0.19, extend) + bow * 0.7 + voice * 0.02,
+        backThighAngle: lerp(-0.07, 0.06, extend),
+        backShinAngle: lerp(-0.06, -0.16, extend),
+        frontThighAngle: lerp(0.09, 0.24, extend),
+        frontShinAngle: lerp(-0.07, -0.19, extend),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(28, 50, lift) + extend * 14,
+          y: lerp(pelvisY - 36, pelvisY - 58, lift) - extend * 5,
+        },
+        frontHandTarget: {
+          x: lerp(36, 62, lift) + extend * 16,
+          y: lerp(pelvisY - 38, pelvisY - 58, lift) - extend * 5,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: clamp01((beat - 0.08) / 0.84),
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // Pass 49 Action 1: ENGRAVE_FEZ_CEDAR_OCTAGRAM — Carve 8-fold emerald-inlaid cedar octagram on floor-grounded Fez joinery easel
     // ------------------------------------------------------------------------
     case "engrave_fez_cedar_octagram": {
       const lean = smootherstep(clamp01((beat - 0.05) / 0.28));
@@ -16148,7 +16411,7 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // Pass 48 Action 2: POUR_FEZ_MINT_SAFFRON_TEAPOT — Lift Moroccan brass teapot high to pour arched mint-saffron stream into glass on Fez table
+    // Pass 49 Action 2: POUR_FEZ_MINT_SAFFRON_TEAPOT — Lift Moroccan brass teapot high to pour arched mint-saffron stream into glass on Fez table
     // ------------------------------------------------------------------------
     case "pour_fez_mint_saffron_teapot": {
       const approach = smootherstep(clamp01((beat - 0.04) / 0.26));
@@ -16188,7 +16451,7 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // Pass 48 Action 3: SIGHT_QAYRAWAN_MERIDIAN_DIAL — Dial twin brass meridian rings on Qayrawan limestone plinth with serene contemplation
+    // Pass 49 Action 3: SIGHT_QAYRAWAN_MERIDIAN_DIAL — Dial twin brass meridian rings on Qayrawan limestone plinth with serene contemplation
     // ------------------------------------------------------------------------
     case "sight_qayrawan_meridian_dial": {
       const engage = smootherstep(clamp01((beat - 0.06) / 0.28));
@@ -16229,7 +16492,7 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // Pass 48 Action 4: ILLUMINATE_FEZ_MAGHRIBI_FOLIO — Brush gilded Maghribi border onto parchment folio resting on walnut lectern
+    // Pass 49 Action 4: ILLUMINATE_FEZ_MAGHRIBI_FOLIO — Brush gilded Maghribi border onto parchment folio resting on walnut lectern
     // ------------------------------------------------------------------------
     case "illuminate_fez_maghribi_folio": {
       const lean = smootherstep(clamp01((beat - 0.06) / 0.28));
@@ -16271,7 +16534,7 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // Pass 48 Action 5: HOIST_FEZ_EMERALD_COURTYARD_QANDIL — Pull silk cord on arched brass crane to raise emerald-gold Fez qandil
+    // Pass 49 Action 5: HOIST_FEZ_EMERALD_COURTYARD_QANDIL — Pull silk cord on arched brass crane to raise emerald-gold Fez qandil
     // ------------------------------------------------------------------------
     case "hoist_fez_emerald_courtyard_qandil": {
       const grasp = smootherstep(clamp01((beat - 0.05) / 0.24));
@@ -16312,7 +16575,7 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // Pass 48 Action 6: SERVE_WARM_ALMOND_HONEY_SFOUF — Lift hammered brass platter of warm almond-honey sfouf from cedar sofra with warm bow
+    // Pass 49 Action 6: SERVE_WARM_ALMOND_HONEY_SFOUF — Lift hammered brass platter of warm almond-honey sfouf from cedar sofra with warm bow
     // ------------------------------------------------------------------------
     case "serve_warm_almond_honey_sfouf": {
       const lift = smootherstep(clamp01((beat - 0.05) / 0.28));
@@ -37437,6 +37700,446 @@ function drawCarvedCedarPistachioSofraProp(
 }
 
 /**
+ * Pass 47 Prop 1: Zero-slide carved Fez cedar water-astrolabe pedestal with turquoise water mirror & rotating brass alidade (`tune_fez_brass_water_astrolabe`).
+ */
+function drawCarvedCedarFezWaterAstrolabeProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const fy = sk.floorY;
+  const px = sk.anchorX + f * 76 * s;
+  const topY = fy - 238 * s;
+  const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.5);
+  const sweep = clamp01(sk.mushafTurn01 ?? 0.5);
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(255, 248, 224, 0.14)" : "rgba(7, 10, 18, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(px, fy, 27 * s, 5.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Carved Fez cedar pedestal grounded flush on floorY
+  ctx.fillStyle = isVoid ? "rgba(150, 104, 66, 0.68)" : "#5C3A21";
+  ctx.strokeStyle = isVoid ? "rgba(255, 248, 224, 0.88)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.74);
+  ctx.beginPath();
+  ctx.rect(px - 22 * s, fy - 14 * s, 44 * s, 14 * s);
+  ctx.rect(px - 11 * s, topY + 12 * s, 22 * s, Math.max(16 * s, fy - 14 * s - (topY + 12 * s)));
+  ctx.rect(px - 25 * s, topY, 50 * s, 12 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Turquoise-amber water caustic halo
+  const halo = ctx.createRadialGradient(px, topY - 18 * s, 2 * s, px, topY - 18 * s, 42 * s);
+  halo.addColorStop(0, `rgba(45, 212, 191, ${(0.42 * pulse).toFixed(3)})`);
+  halo.addColorStop(1, "rgba(45, 212, 191, 0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(px, topY - 18 * s, 42 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Turquoise water mirror basin
+  ctx.fillStyle = "#0F766E";
+  ctx.beginPath();
+  ctx.ellipse(px, topY - 1 * s, 20 * s, 6 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Brass astrolabe ring & rotating alidade bar
+  const ringY = topY - 26 * s;
+  ctx.strokeStyle = "#F5C76B";
+  ctx.lineWidth = Math.max(1.6, 2.8 * s);
+  ctx.beginPath();
+  ctx.arc(px, ringY, 17 * s, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const ang = -0.65 + sweep * 1.25 + Math.sin(tSec * 1.2) * 0.10;
+  ctx.strokeStyle = "#FEF08A";
+  ctx.lineWidth = Math.max(1.3, 2.0 * s);
+  ctx.beginPath();
+  ctx.moveTo(px - Math.cos(ang) * 19 * s, ringY - Math.sin(ang) * 19 * s);
+  ctx.lineTo(px + Math.cos(ang) * 19 * s, ringY + Math.sin(ang) * 19 * s);
+  ctx.stroke();
+  ctx.fillStyle = "#2DD4BF";
+  ctx.beginPath();
+  ctx.arc(px, ringY, 3.5 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Pass 47 Prop 2: Zero-slide inlaid cedar stand with chased Aleppo silver goblet & ruby pomegranate sherbet pour arc (`pour_aleppo_pomegranate_sherbet_urn`).
+ */
+function drawChasedSilverAleppoSherbetStandProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const fy = sk.floorY;
+  const sx = sk.anchorX + f * 84 * s;
+  const topY = fy - 196 * s;
+  const carafeX = sk.frontHand.x + f * 6 * s;
+  const carafeY = sk.frontHand.y;
+  const pourU = Math.sin(clamp01(sk.mushafTurn01 ?? 0.5) * Math.PI);
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(255, 248, 224, 0.14)" : "rgba(7, 10, 18, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(sx, fy, 28 * s, 6 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Carved cedar hospitality stand grounded flush on floorY
+  ctx.fillStyle = isVoid ? "rgba(156, 110, 72, 0.66)" : "#5C3A21";
+  ctx.strokeStyle = isVoid ? "rgba(255, 248, 224, 0.88)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.74);
+  ctx.beginPath();
+  ctx.rect(sx - 24 * s, topY, 48 * s, 8 * s);
+  ctx.rect(sx - 18 * s, topY + 8 * s, 6 * s, Math.max(14 * s, fy - (topY + 8 * s)));
+  ctx.rect(sx + 12 * s, topY + 8 * s, 6 * s, Math.max(14 * s, fy - (topY + 8 * s)));
+  ctx.fill();
+  ctx.stroke();
+
+  // Silver hospitality goblet resting on stand
+  ctx.fillStyle = "#CBD5E1";
+  ctx.beginPath();
+  ctx.roundRect(sx - 10 * s, topY - 18 * s, 20 * s, 18 * s, 3 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Handheld chased Aleppo silver-gold carafe
+  ctx.fillStyle = "#E2E8F0";
+  ctx.beginPath();
+  ctx.ellipse(carafeX, carafeY, 8.5 * s, 12.5 * s, f * 0.36, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Luminous ruby-amber pomegranate sherbet pour arc
+  if (pourU > 0.06) {
+    ctx.strokeStyle = `rgba(244, 63, 94, ${(0.82 * pourU).toFixed(3)})`;
+    ctx.lineWidth = Math.max(1.4, 2.5 * s);
+    ctx.beginPath();
+    ctx.moveTo(carafeX + f * 8 * s, carafeY + 4 * s);
+    ctx.quadraticCurveTo((carafeX + sx) * 0.5 + f * 6 * s, (carafeY + topY) * 0.5, sx, topY - 16 * s);
+    ctx.stroke();
+  }
+
+  // Gentle ruby-gold shimmer halo around goblet
+  const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.4);
+  const halo = ctx.createRadialGradient(sx, topY - 12 * s, 2 * s, sx, topY - 12 * s, 34 * s);
+  halo.addColorStop(0, `rgba(251, 113, 133, ${(0.34 * pulse).toFixed(3)})`);
+  halo.addColorStop(1, "rgba(251, 113, 133, 0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(sx, topY - 12 * s, 34 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Pass 47 Prop 3: Zero-slide walnut zellige chisel workbench with turquoise-lapis eight-point star tile (`carve_fez_zellige_star_plaque`).
+ */
+function drawWalnutZelligeMosaicChiselBenchProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const fy = sk.floorY;
+  const bx = sk.anchorX + f * 78 * s;
+  const topY = fy - 210 * s;
+  const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.6);
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(255, 248, 224, 0.14)" : "rgba(7, 10, 18, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(bx, fy, 30 * s, 6 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Walnut joinery workbench grounded flush on floorY
+  ctx.fillStyle = isVoid ? "rgba(146, 98, 62, 0.68)" : "#5C3A21";
+  ctx.strokeStyle = isVoid ? "rgba(255, 248, 224, 0.88)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.74);
+  ctx.beginPath();
+  ctx.rect(bx - 28 * s, topY, 56 * s, 9 * s);
+  ctx.rect(bx - 22 * s, topY + 9 * s, 7 * s, Math.max(14 * s, fy - (topY + 9 * s)));
+  ctx.rect(bx + 15 * s, topY + 9 * s, 7 * s, Math.max(14 * s, fy - (topY + 9 * s)));
+  ctx.fill();
+  ctx.stroke();
+
+  // Turquoise-lapis 8-point zellige star tile on easel rest
+  const tx = bx;
+  const ty = topY - 16 * s;
+  ctx.fillStyle = "#0F766E";
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const r = (i % 2 === 0 ? 15 : 10.5) * s;
+    const px = tx + Math.cos(a) * r;
+    const py = ty + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = `rgba(253, 224, 132, ${(0.76 * pulse).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.arc(tx, ty, 4.2 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Brass mosaic chisel in actor's front hand
+  ctx.strokeStyle = "#F5C76B";
+  ctx.lineWidth = Math.max(1.5, 2.6 * s);
+  ctx.beginPath();
+  ctx.moveTo(sk.frontHand.x - f * 5 * s, sk.frontHand.y - 6 * s);
+  ctx.lineTo(sk.frontHand.x + f * 9 * s, sk.frontHand.y + 8 * s);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Pass 47 Prop 4: Zero-slide inlaid cedar Maghribi scriptorium desk with open golden folio & reed qalam (`illuminate_maghribi_mushaf_desk`).
+ */
+function drawInlaidCedarMaghribiRahleDeskProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const fy = sk.floorY;
+  const lx = sk.anchorX + f * 78 * s;
+  const topY = fy - 216 * s;
+  const sweep = clamp01(sk.mushafTurn01 ?? 0.5);
+  const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.5);
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(255, 248, 224, 0.14)" : "rgba(7, 10, 18, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(lx, fy, 28 * s, 5.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Inlaid cedar Maghribi desk grounded flush on floorY
+  ctx.fillStyle = isVoid ? "rgba(154, 106, 66, 0.66)" : "#5C3A21";
+  ctx.strokeStyle = isVoid ? "rgba(255, 248, 224, 0.88)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.74);
+  ctx.beginPath();
+  ctx.rect(lx - 22 * s, fy - 12 * s, 44 * s, 12 * s);
+  ctx.rect(lx - 9 * s, topY + 10 * s, 18 * s, Math.max(16 * s, fy - 12 * s - (topY + 10 * s)));
+  ctx.rect(lx - 28 * s, topY, 56 * s, 10 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Open cream Maghribi Mushaf folio + gold illumination progress stroke
+  ctx.fillStyle = "#FEF3C7";
+  ctx.beginPath();
+  ctx.rect(lx - 23 * s, topY - 13 * s, 21 * s, 13 * s);
+  ctx.rect(lx + 2 * s, topY - 13 * s, 21 * s, 13 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = `rgba(217, 119, 6, ${(0.82 * pulse).toFixed(3)})`;
+  ctx.lineWidth = Math.max(1.2, 2.0 * s);
+  ctx.beginPath();
+  ctx.moveTo(lx - 19 * s, topY - 7 * s);
+  ctx.lineTo(lx - 19 * s + sweep * 36 * s, topY - 7 * s);
+  ctx.stroke();
+
+  // Reed qalam in front hand
+  ctx.strokeStyle = "#F5C76B";
+  ctx.lineWidth = Math.max(1.3, 2.2 * s);
+  ctx.beginPath();
+  ctx.moveTo(sk.frontHand.x - f * 6 * s, sk.frontHand.y - 10 * s);
+  ctx.lineTo(sk.frontHand.x + f * 8 * s, sk.frontHand.y + 8 * s);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Pass 47 Prop 5: Zero-slide arched Qarawiyyin limestone hoist with rising octagonal pierced-bronze fanous (`hoist_qarawiyyin_bronze_fanous`).
+ */
+function drawArchedLimestoneQarawiyyinHoistProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const fy = sk.floorY;
+  const postX = sk.anchorX + f * 96 * s;
+  const hookY = fy - 332 * s;
+  const hoist = clamp01(sk.mushafTurn01 ?? 0.5);
+  const qx = postX - f * 32 * s;
+  const qy = lerp(fy - 188 * s, hookY + 54 * s, hoist);
+  const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.9);
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(255, 248, 224, 0.14)" : "rgba(7, 10, 18, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(postX, fy, 24 * s, 5.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Arched limestone Qarawiyyin hoist post grounded flush on floorY
+  ctx.fillStyle = isVoid ? "rgba(218, 206, 188, 0.66)" : "#D6C7B2";
+  ctx.strokeStyle = isVoid ? "rgba(255, 248, 224, 0.88)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.74);
+  ctx.beginPath();
+  ctx.rect(postX - 18 * s, fy - 14 * s, 36 * s, 14 * s);
+  ctx.rect(postX - 8 * s, hookY, 16 * s, Math.max(20 * s, fy - 14 * s - hookY));
+  ctx.fill();
+  ctx.stroke();
+
+  // Brass crane arm & pulley rope connecting actor's front hand to rising fanous
+  ctx.strokeStyle = "#F5C76B";
+  ctx.lineWidth = Math.max(1.5, 2.8 * s);
+  ctx.beginPath();
+  ctx.moveTo(postX, hookY + 8 * s);
+  ctx.quadraticCurveTo(postX - f * 18 * s, hookY - 12 * s, qx, hookY + 5 * s);
+  ctx.lineTo(qx, qy - 16 * s);
+  ctx.stroke();
+
+  ctx.strokeStyle = isVoid ? "rgba(254, 243, 199, 0.72)" : "#D6B072";
+  ctx.lineWidth = Math.max(1.2, 1.8 * s);
+  ctx.beginPath();
+  ctx.moveTo(sk.frontHand.x, sk.frontHand.y);
+  ctx.lineTo(qx, hookY + 5 * s);
+  ctx.stroke();
+
+  // Warm amber-turquoise glow halo
+  const halo = ctx.createRadialGradient(qx, qy, 3 * s, qx, qy, 44 * s);
+  halo.addColorStop(0, `rgba(253, 224, 132, ${(0.52 * pulse).toFixed(3)})`);
+  halo.addColorStop(0.55, `rgba(45, 212, 191, ${(0.24 * pulse).toFixed(3)})`);
+  halo.addColorStop(1, "rgba(245, 158, 11, 0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(qx, qy, 44 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Pierced octagonal bronze fanous
+  ctx.fillStyle = "#B45309";
+  ctx.strokeStyle = isVoid ? "rgba(255, 248, 224, 0.90)" : INK_COLOR;
+  ctx.beginPath();
+  ctx.moveTo(qx, qy - 16 * s);
+  ctx.lineTo(qx + 12 * s, qy - 6 * s);
+  ctx.lineTo(qx + 12 * s, qy + 8 * s);
+  ctx.lineTo(qx, qy + 16 * s);
+  ctx.lineTo(qx - 12 * s, qy + 8 * s);
+  ctx.lineTo(qx - 12 * s, qy - 6 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#2DD4BF";
+  ctx.beginPath();
+  ctx.arc(qx, qy, 5.5 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#FEF9C3";
+  ctx.beginPath();
+  ctx.arc(qx, qy, 2.8 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Pass 47 Prop 6: Zero-slide carved walnut hospitality sofra with glazed Fez turquoise platter of honey-almond briouat pastries (`offer_warm_almond_briouat_sofra`).
+ */
+function drawCarvedWalnutBriouatSofraProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const fy = sk.floorY;
+  const sx = sk.anchorX + f * 82 * s;
+  const topY = fy - 166 * s;
+  const cx = (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 10 * s;
+  const cy = (sk.frontHand.y + sk.backHand.y) * 0.5 - 2 * s;
+  const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.4);
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(255, 248, 224, 0.14)" : "rgba(7, 10, 18, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(sx, fy, 30 * s, 6 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Carved walnut hospitality sofra table grounded flush on floorY
+  ctx.fillStyle = isVoid ? "rgba(148, 98, 60, 0.66)" : "#5C3A21";
+  ctx.strokeStyle = isVoid ? "rgba(255, 248, 224, 0.88)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.74);
+  ctx.beginPath();
+  ctx.rect(sx - 26 * s, topY, 52 * s, 8 * s);
+  ctx.rect(sx - 20 * s, topY + 8 * s, 6 * s, Math.max(14 * s, fy - (topY + 8 * s)));
+  ctx.rect(sx + 14 * s, topY + 8 * s, 6 * s, Math.max(14 * s, fy - (topY + 8 * s)));
+  ctx.fill();
+  ctx.stroke();
+
+  // Warm turquoise-gold hospitality halo around offered briouat platter
+  const halo = ctx.createRadialGradient(cx, cy, 3 * s, cx, cy, 38 * s);
+  halo.addColorStop(0, `rgba(45, 212, 191, ${(0.36 * pulse).toFixed(3)})`);
+  halo.addColorStop(1, "rgba(245, 199, 107, 0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 38 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glazed turquoise platter with golden triangular almond briouat pastries
+  ctx.fillStyle = "#0F766E";
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 4 * s, 22 * s, 5.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  for (const dxOff of [-9, 0, 9]) {
+    ctx.fillStyle = "#F59E0B";
+    ctx.beginPath();
+    ctx.moveTo(cx + (dxOff - 4.2) * s, cy + 2 * s);
+    ctx.lineTo(cx + dxOff * s, cy - 5.5 * s);
+    ctx.lineTo(cx + (dxOff + 4.2) * s, cy + 2 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Gentle warm honey-almond aroma wisps
+  ctx.strokeStyle = isVoid ? "rgba(254, 240, 138, 0.65)" : "rgba(254, 243, 199, 0.72)";
+  ctx.lineWidth = Math.max(1.1, 1.7 * s);
+  for (let w = -1; w <= 1; w++) {
+    const ph = tSec * 2.1 + w * 1.4;
+    const wx = cx + w * 7 * s;
+    ctx.beginPath();
+    ctx.moveTo(wx, cy - 9 * s);
+    ctx.quadraticCurveTo(wx + Math.sin(ph) * 4 * s, cy - 18 * s, wx - Math.cos(ph) * 3 * s, cy - 27 * s);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
  * Pass 35 Prop 1: Carved walnut gilding scriptorium desk with illuminated Quran folio (`gild_quran_margin_leaf`).
  */
 function drawWalnutGildingScriptoriumDeskProp(
@@ -40438,7 +41141,7 @@ function drawCarvedMarbleObservatoryPlinthProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const ox = sk.pelvis.x + f * 68 * s;
+  const ox = sk.anchorX + f * 68 * s;
   const plinthTopY = fy - 174 * s;
   const ringY = plinthTopY - 36 * s;
   const rot = Math.sin(tSec * 1.35) * 0.42;
@@ -40529,7 +41232,7 @@ function drawFlutedCrystalSharbatCarafeStandProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const tx = sk.pelvis.x + f * 72 * s;
+  const tx = sk.anchorX + f * 72 * s;
   const topY = fy - 126 * s;
   const glow = 0.82 + 0.18 * Math.sin(tSec * 2.5);
 
@@ -40621,7 +41324,7 @@ function drawInlaidCedarBeadcraftTableProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const tx = sk.pelvis.x + f * 66 * s;
+  const tx = sk.anchorX + f * 66 * s;
   const topY = fy - 128 * s;
   const glow = 0.84 + 0.16 * Math.sin(tSec * 2.6);
 
@@ -40700,7 +41403,7 @@ function drawSteppedWalnutScriptoriumDeskProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const dx = sk.pelvis.x + f * 68 * s;
+  const dx = sk.anchorX + f * 68 * s;
   const topY = fy - 178 * s;
   const glow = 0.84 + 0.16 * Math.sin(tSec * 2.5);
 
@@ -40777,7 +41480,7 @@ function drawOctagonalLimestoneMishkatArchStandProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const ax = sk.pelvis.x + f * 74 * s;
+  const ax = sk.anchorX + f * 74 * s;
   const archTopY = fy - 282 * s;
   const lampY = fy - 234 * s;
   const sway = Math.sin(tSec * 1.8) * 3.5 * s;
@@ -40872,7 +41575,7 @@ function drawCarvedBrassHospitalityTabouretProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const fy = sk.floorY;
-  const sx = sk.pelvis.x + f * 70 * s;
+  const sx = sk.anchorX + f * 70 * s;
   const standTopY = fy - 76 * s;
 
   ctx.save();
@@ -40955,7 +41658,7 @@ function drawChasedBrassSamarkandSamovarProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const ux = sk.pelvis.x + f * 68 * s;
+  const ux = sk.anchorX + f * 68 * s;
   const floorY = sk.floorY;
   const tableTopY = floorY - 128 * s;
   const pourU = Math.sin(clamp01(sk.mushafTurn01 ?? 0.5) * Math.PI);
@@ -41058,7 +41761,7 @@ function drawCarvedCedarTileMosaicEaselProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const ex = sk.pelvis.x + f * 66 * s;
+  const ex = sk.anchorX + f * 66 * s;
   const floorY = sk.floorY;
   const tileY = floorY - 208 * s;
   const gildU = clamp01(sk.mushafTurn01 ?? 0.5);
@@ -41148,7 +41851,7 @@ function drawTallArchedCedarWinchStandProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const wx = sk.pelvis.x + f * 72 * s;
+  const wx = sk.anchorX + f * 72 * s;
   const floorY = sk.floorY;
   const topY = floorY - 266 * s;
   const hoistU = clamp01(sk.mushafTurn01 ?? 0.5);
@@ -41229,7 +41932,7 @@ function drawCarvedSandstonePalmPlanterProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const px = sk.pelvis.x + f * 74 * s;
+  const px = sk.anchorX + f * 74 * s;
   const floorY = sk.floorY;
   const rimY = floorY - 76 * s;
   const waterU = Math.sin(clamp01(sk.mushafTurn01 ?? 0.5) * Math.PI);
@@ -41316,7 +42019,7 @@ function drawTurnedWalnutArmillaryPedestalProp(
   const f = sk.facing;
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
-  const ax = sk.pelvis.x + f * 66 * s;
+  const ax = sk.anchorX + f * 66 * s;
   const floorY = sk.floorY;
   const standTopY = floorY - 156 * s;
   const sphereY = standTopY - 36 * s;
@@ -41385,7 +42088,7 @@ function drawInlaidBrassCourtyardHospitalityStandProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const floorY = sk.floorY;
-  const standX = sk.pelvis.x + f * 62 * s;
+  const standX = sk.anchorX + f * 62 * s;
   const cx = (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 15 * s;
   const cy = (sk.frontHand.y + sk.backHand.y) * 0.5 - 2 * s;
 
@@ -41465,7 +42168,7 @@ function drawCordobaAlabasterCarvingEaselProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const floorY = sk.floorY;
-  // Pass 48 fix: zero-slide floor-grounded anchorX + ergonomic hand-to-easel panel height
+  // Pass 49 fix: zero-slide floor-grounded anchorX + ergonomic hand-to-easel panel height
   const easelX = sk.anchorX + f * 72 * s;
   const panelCy = floorY - 210 * s;
   const carveProg = clamp01(sk.mushafTurn01 ?? 0.5);
@@ -41557,7 +42260,7 @@ function drawInlaidBrassCloveSamovarStandProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const floorY = sk.floorY;
-  // Pass 48 fix: zero-slide floor-grounded anchorX
+  // Pass 49 fix: zero-slide floor-grounded anchorX
   const tableX = sk.anchorX + f * 70 * s;
   const tableTopY = floorY - 134 * s;
   const pourProg = clamp01(sk.mushafTurn01 ?? 0.5);
@@ -41653,7 +42356,7 @@ function drawBaghdadLimestoneWaterAstrolabePlinthProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const floorY = sk.floorY;
-  // Pass 48 fix: zero-slide floor-grounded anchorX + ergonomic hand-to-meridian ring height
+  // Pass 49 fix: zero-slide floor-grounded anchorX + ergonomic hand-to-meridian ring height
   const plinthX = sk.anchorX + f * 70 * s;
   const ringCy = floorY - 208 * s;
   const dialAngle = (sk.mushafTurn01 ?? 0.5) * Math.PI * 0.85 + Math.sin(tSec * 1.4) * 0.08;
@@ -41740,7 +42443,7 @@ function drawWalnutCordobaBookbinderyBenchProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const floorY = sk.floorY;
-  // Pass 48 fix: zero-slide floor-grounded anchorX + ergonomic desk height meeting burnishing stylus
+  // Pass 49 fix: zero-slide floor-grounded anchorX + ergonomic desk height meeting burnishing stylus
   const benchX = sk.anchorX + f * 66 * s;
   const topY = floorY - 178 * s;
   const gildProg = clamp01(sk.mushafTurn01 ?? 0.5);
@@ -41809,7 +42512,7 @@ function drawAlabasterMihrabHoistStandProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const floorY = sk.floorY;
-  // Pass 48 fix: zero-slide floor-grounded anchorX
+  // Pass 49 fix: zero-slide floor-grounded anchorX
   const standX = sk.anchorX + f * 74 * s;
   const hoistU = clamp01(sk.mushafTurn01 ?? 0.5);
   const archTopY = floorY - 252 * s;
@@ -41894,7 +42597,7 @@ function drawInlaidWalnutHalwaTabouretProp(
   const ow = sk.outlineW;
   const isVoid = style === "void_glow";
   const floorY = sk.floorY;
-  // Pass 48 fix: zero-slide floor-grounded anchorX
+  // Pass 49 fix: zero-slide floor-grounded anchorX
   const standX = sk.anchorX + f * 72 * s;
   const cx = (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 15 * s;
   const cy = (sk.frontHand.y + sk.backHand.y) * 0.5 - 2 * s;
@@ -41967,7 +42670,7 @@ function drawInlaidWalnutHalwaTabouretProp(
 }
 
 /**
- * Pass 48 Prop 1: Zero-slide floor-grounded Fez cedar octagram workbench (`engrave_fez_cedar_octagram`).
+ * Pass 49 Prop 1: Zero-slide floor-grounded Fez cedar octagram workbench (`engrave_fez_cedar_octagram`).
  */
 function drawFezCedarOctagramWorkbenchProp(
   ctx: any,
@@ -42061,7 +42764,7 @@ function drawFezCedarOctagramWorkbenchProp(
 }
 
 /**
- * Pass 48 Prop 2: Zero-slide floor-grounded Fez octagonal brass mint-tea table (`pour_fez_mint_saffron_teapot`).
+ * Pass 49 Prop 2: Zero-slide floor-grounded Fez octagonal brass mint-tea table (`pour_fez_mint_saffron_teapot`).
  */
 function drawFezBrassMintTeaTableProp(
   ctx: any,
@@ -42163,7 +42866,7 @@ function drawFezBrassMintTeaTableProp(
 }
 
 /**
- * Pass 48 Prop 3: Zero-slide floor-grounded Qayrawan limestone meridian plinth (`sight_qayrawan_meridian_dial`).
+ * Pass 49 Prop 3: Zero-slide floor-grounded Qayrawan limestone meridian plinth (`sight_qayrawan_meridian_dial`).
  */
 function drawQayrawanLimestoneMeridianPlinthProp(
   ctx: any,
@@ -42243,7 +42946,7 @@ function drawQayrawanLimestoneMeridianPlinthProp(
 }
 
 /**
- * Pass 48 Prop 4: Zero-slide floor-grounded Fez walnut Maghribi scriptorium lectern (`illuminate_fez_maghribi_folio`).
+ * Pass 49 Prop 4: Zero-slide floor-grounded Fez walnut Maghribi scriptorium lectern (`illuminate_fez_maghribi_folio`).
  */
 function drawFezWalnutMaghribiLecternProp(
   ctx: any,
@@ -42312,7 +43015,7 @@ function drawFezWalnutMaghribiLecternProp(
 }
 
 /**
- * Pass 48 Prop 5: Zero-slide floor-grounded Fez arched brass qandil crane (`hoist_fez_emerald_courtyard_qandil`).
+ * Pass 49 Prop 5: Zero-slide floor-grounded Fez arched brass qandil crane (`hoist_fez_emerald_courtyard_qandil`).
  */
 function drawFezArchedBrassQandilCraneProp(
   ctx: any,
@@ -42401,7 +43104,7 @@ function drawFezArchedBrassQandilCraneProp(
 }
 
 /**
- * Pass 48 Prop 6: Zero-slide floor-grounded Fez inlaid cedar sfouf sofra & brass hospitality platter (`serve_warm_almond_honey_sfouf`).
+ * Pass 49 Prop 6: Zero-slide floor-grounded Fez inlaid cedar sfouf sofra & brass hospitality platter (`serve_warm_almond_honey_sfouf`).
  */
 function drawFezInlaidCedarSfoufSofraProp(
   ctx: any,
@@ -44353,6 +45056,24 @@ function drawVoidGlowActor(
   if (prop === "carved_cedar_pistachio_sofra") {
     drawCarvedCedarPistachioSofraProp(ctx, sk, opts.tSec, "void_glow");
   }
+  if (prop === "carved_cedar_fez_water_astrolabe") {
+    drawCarvedCedarFezWaterAstrolabeProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "chased_silver_aleppo_sherbet_stand") {
+    drawChasedSilverAleppoSherbetStandProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "walnut_zellige_mosaic_chisel_bench") {
+    drawWalnutZelligeMosaicChiselBenchProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "inlaid_cedar_maghribi_rahle_desk") {
+    drawInlaidCedarMaghribiRahleDeskProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "arched_limestone_qarawiyyin_hoist") {
+    drawArchedLimestoneQarawiyyinHoistProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "carved_walnut_briouat_sofra") {
+    drawCarvedWalnutBriouatSofraProp(ctx, sk, opts.tSec, "void_glow");
+  }
   if (prop === "carved_limestone_oasis_wellhead") {
     drawCarvedLimestoneOasisWellheadProp(ctx, sk, opts.tSec, "void_glow");
   }
@@ -45691,6 +46412,24 @@ function drawCelOutlinedActor(
   }
   if (prop === "carved_cedar_pistachio_sofra") {
     drawCarvedCedarPistachioSofraProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "carved_cedar_fez_water_astrolabe") {
+    drawCarvedCedarFezWaterAstrolabeProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "chased_silver_aleppo_sherbet_stand") {
+    drawChasedSilverAleppoSherbetStandProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "walnut_zellige_mosaic_chisel_bench") {
+    drawWalnutZelligeMosaicChiselBenchProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "inlaid_cedar_maghribi_rahle_desk") {
+    drawInlaidCedarMaghribiRahleDeskProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "arched_limestone_qarawiyyin_hoist") {
+    drawArchedLimestoneQarawiyyinHoistProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "carved_walnut_briouat_sofra") {
+    drawCarvedWalnutBriouatSofraProp(ctx, sk, opts.tSec, "cel_outlined");
   }
   if (prop === "carved_limestone_oasis_wellhead") {
     drawCarvedLimestoneOasisWellheadProp(ctx, sk, opts.tSec, "cel_outlined");

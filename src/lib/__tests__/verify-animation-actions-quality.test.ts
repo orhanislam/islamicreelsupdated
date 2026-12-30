@@ -218,6 +218,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "unfurl_kufic_scroll_lectern", "hoist_cordoba_crescent_qandil", "serve_warm_pistachio_halwa_sofra",
   "pour_cardamom_rose_dallah", "polish_bukhara_turquoise_dome_finial", "inscribe_cordoba_gold_thuluth_panel",
   "hoist_damascus_amber_qandil", "water_courtyard_citrus_sapling", "offer_warm_honey_sesame_halwa_tray",
+  "tune_fez_brass_water_astrolabe", "pour_aleppo_pomegranate_sherbet_urn", "carve_fez_zellige_star_plaque",
+  "illuminate_maghribi_mushaf_desk", "hoist_qarawiyyin_bronze_fanous", "offer_warm_almond_briouat_sofra",
   "carve_cordoba_alabaster_arch", "pour_clove_orange_tea_samovar", "adjust_baghdad_water_astrolabe",
   "bind_cordoba_gold_mushaf_spine", "raise_alabaster_mihrab_lamp", "offer_warm_cordoba_honey_halwa",
   "engrave_fez_cedar_octagram", "pour_fez_mint_saffron_teapot", "sight_qayrawan_meridian_dial",

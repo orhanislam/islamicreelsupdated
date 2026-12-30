@@ -107,6 +107,8 @@ export type NoorTransitionKind =
   | "cordoba_amber_colonnade_curtain"
   | "cordoba_alabaster_prism_reveal"
   | "marquetry_gold_arch_curtain"
+  | "qarawiyyin_bronze_fanous_bloom"
+  | "fez_zellige_courtyard_curtain"
   | "fez_emerald_octagram_portal"
   | "qayrawan_arch_lantern_curtain";
 
@@ -124,12 +126,14 @@ export function resolveNoorTransitionDurationSec(
     kind === "fez_emerald_octagram_portal" ||
     kind === "qayrawan_arch_lantern_curtain"
   ) {
-    base = 1.200; // 72 intermediate frames @ 60fps for Pass 48 Fez emerald octagram portal & Qayrawan arch lantern curtain
+    base = 1.200; // 72 intermediate frames @ 60fps for Pass 49 Fez emerald octagram portal & Qayrawan arch lantern curtain
   } else if (
     kind === "cordoba_alabaster_prism_reveal" ||
-    kind === "marquetry_gold_arch_curtain"
+    kind === "marquetry_gold_arch_curtain" ||
+    kind === "qarawiyyin_bronze_fanous_bloom" ||
+    kind === "fez_zellige_courtyard_curtain"
   ) {
-    base = 1.167; // 70 intermediate frames @ 60fps for Pass 47 Cordoba alabaster prism reveal & marquetry gold arch curtain
+    base = 1.167; // 70 intermediate frames @ 60fps for Pass 47/48 optical transitions
   } else if (
     kind === "cordoba_crescent_qandil_bloom" ||
     kind === "cordoba_marquetry_arch_curtain"
@@ -357,6 +361,7 @@ export function pickTransitionKind(
     const starCycle: readonly NoorTransitionKind[] = [
       "fez_emerald_octagram_portal",
       "qayrawan_arch_lantern_curtain",
+      "qarawiyyin_bronze_fanous_bloom",
       "cordoba_alabaster_prism_reveal",
       "marquetry_gold_arch_curtain",
       "cordoba_crescent_qandil_bloom",
@@ -405,6 +410,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_serene_lake_reflection"
   ) {
     const dawnCycle: readonly NoorTransitionKind[] = [
+      "fez_zellige_courtyard_curtain",
       "cordoba_marquetry_arch_curtain",
       "qibla_armillary_meridian_sweep",
       "orrery_meridian_gold_iris",
@@ -5110,7 +5116,99 @@ export function renderShotTransition(params: {
     return;
   }
 
-  // Pass 48 (72f @ 60fps): Fez Emerald Octagram Portal — centered 8-fold emerald-gold octagram iris with dual rim sheen
+  if (kind === "qarawiyyin_bronze_fanous_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const maxR = Math.hypot(W, H) * 0.66;
+    const rad = maxR * ease;
+    const rot = ease * 0.46;
+    const pulse = Math.sin(u * Math.PI);
+    const traceQarawiyyinFanous = (r: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? r : r * 0.72;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceQarawiyyinFanous(rad, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F59E0B", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceQarawiyyinFanous(rad, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#2DD4BF", pulse * 0.66);
+      ctx.lineWidth = 5.5;
+      traceQarawiyyinFanous(rad * 0.86, -rot * 0.45);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "fez_zellige_courtyard_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.66 * ease;
+    const halfH = H * 0.66 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceZelligeDiamondArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.06);
+      ctx.bezierCurveTo(cx + hw * 0.96, cy - hh * 0.52, cx + hw * 1.04, cy + hh * 0.36, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.04, cy + hh * 0.36, cx - hw * 0.96, cy - hh * 0.52, cx, cy - hh * 1.06);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceZelligeDiamondArch(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#2DD4BF", pulse * 0.46);
+      ctx.lineWidth = 18;
+      traceZelligeDiamondArch(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FDE68A", pulse * 0.68);
+      ctx.lineWidth = 5.5;
+      traceZelligeDiamondArch(halfW * 0.88, halfH * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  // Pass 49 (72f @ 60fps): Fez Emerald Octagram Portal — centered 8-fold emerald-gold octagram iris with dual rim sheen
   if (kind === "fez_emerald_octagram_portal") {
     const cx = W * 0.5;
     const cy = H * 0.50;
@@ -5160,7 +5258,7 @@ export function renderShotTransition(params: {
     return;
   }
 
-  // Pass 48 (72f @ 60fps): Qayrawan Arch Lantern Curtain — centered pointed Maghribi horseshoe arch reveal with teal-gold rim
+  // Pass 49 (72f @ 60fps): Qayrawan Arch Lantern Curtain — centered pointed Maghribi horseshoe arch reveal with teal-gold rim
   if (kind === "qayrawan_arch_lantern_curtain") {
     const cx = W * 0.5;
     const cy = H * 0.50;
