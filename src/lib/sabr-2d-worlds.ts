@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "cypress_arch_emerald_veil" ||
+    transition === "dallah_crescent_steam_iris" ||
+    transition === "mizan_twin_beam_parting"
+  ) {
+    base = 0.800; // 48 intermediate frames @ 60fps for Pass 29 cypress arch emerald veil, dallah crescent steam iris & mizan twin beam parting
+  } else if (
     transition === "qandil_filigree_halo_iris" ||
     transition === "kufic_scroll_ribbon_unfurl" ||
     transition === "sabil_arch_crystal_veil"

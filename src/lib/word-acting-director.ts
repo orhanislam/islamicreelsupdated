@@ -100,7 +100,10 @@ export type ActorBeatKind =
   | "water_sapling_act"
   | "trim_qandil_act"
   | "inscribe_kufic_act"
-  | "draw_sabil_cup_act";
+  | "draw_sabil_cup_act"
+  | "hoist_lantern_winch_act"
+  | "pour_cardamom_qahwa_act"
+  | "nurture_cypress_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -186,7 +189,10 @@ export type StageEventKind =
   | "pomegranate_blossom_dew_glint"
   | "qandil_olive_amber_aurora"
   | "kufic_gold_ink_shimmer"
-  | "sabil_crystal_water_arcs";
+  | "sabil_crystal_water_arcs"
+  | "minaret_lantern_golden_rays"
+  | "cardamom_qahwa_steam_ribbons"
+  | "cypress_dawn_emerald_dewdrops";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -790,6 +796,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(сабил.*чаш|медна.*чаш.*сабил|черпи.*сабил|сабил)/iu,
     actorKind: "draw_sabil_cup_act",
     stageKind: "sabil_crystal_water_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(минарет.*фенер|въже.*фенер|вдиг.*фенер|макара.*кандил)/iu,
+    actorKind: "hoist_lantern_winch_act",
+    stageKind: "minaret_lantern_golden_rays",
+    priority: 10,
+  },
+  {
+    re: /^(кардамон.*кафе|дала|месингов.*дала|налива.*кахуа|кахуа)/iu,
+    actorKind: "pour_cardamom_qahwa_act",
+    stageKind: "cardamom_qahwa_steam_ribbons",
+    priority: 10,
+  },
+  {
+    re: /^(кипарис.*фиданк|полива.*кипарис|млад.*кипарис|кипарис)/iu,
+    actorKind: "nurture_cypress_act",
+    stageKind: "cypress_dawn_emerald_dewdrops",
     priority: 10,
   },
   {

@@ -636,6 +636,17 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                       opacity: (0.72 + 0.24 * Math.sin(tSec * 2.4)).toFixed(3),
                     }}
                   />
+                  {/* Pass 29: Synchronized golden calligraphic filigree micro-taper balancing title zenith crown */}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 18,
+                      height: 2,
+                      borderRadius: 999,
+                      background: `linear-gradient(90deg, ${palette.accent} 0%, transparent 100%)`,
+                      opacity: (0.68 + 0.24 * Math.sin(tSec * 2.2 + 0.5)).toFixed(3),
+                    }}
+                  />
                   <span
                     style={{
                       width: 7,

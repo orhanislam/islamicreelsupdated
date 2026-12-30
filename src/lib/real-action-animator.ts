@@ -172,7 +172,11 @@ export type RealActionId =
   | "share_hospitality_tea_brother"
   | "tend_courtyard_olive_qandil"
   | "symbolic_kufic_vellum_scroll"
-  | "symbolic_sabil_marble_arch_spring";
+  | "symbolic_sabil_marble_arch_spring"
+  | "share_cardamom_qahwa_brother"
+  | "hoist_sanctuary_lantern_winch"
+  | "symbolic_cypress_courtyard_dawn"
+  | "symbolic_brass_dallah_barakah_hearth";
 
 export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_storm_to_sunlight",
@@ -237,6 +241,8 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_sadaqah_grain_abundance",
   "symbolic_kufic_vellum_scroll",
   "symbolic_sabil_marble_arch_spring",
+  "symbolic_cypress_courtyard_dawn",
+  "symbolic_brass_dallah_barakah_hearth",
 ];
 
 export const HUMAN_REAL_ACTIONS: RealActionId[] = [
@@ -320,6 +326,8 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "share_honey_milk_goblet_brother",
   "share_hospitality_tea_brother",
   "tend_courtyard_olive_qandil",
+  "share_cardamom_qahwa_brother",
+  "hoist_sanctuary_lantern_winch",
 ];
 
 export const ALL_REAL_ACTIONS: RealActionId[] = [...HUMAN_REAL_ACTIONS, ...SYMBOLIC_REAL_ACTIONS];
@@ -467,6 +475,10 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   tend_courtyard_olive_qandil: "Начало: вярващият се протяга спокойно към висящия дворен маслинов кандил -> Край: подрязва фитила и златна светлина озарява арката",
   symbolic_kufic_vellum_scroll: "Начало: свитък от позлатен куфически пергамент в тишината -> Край: свитъкът се разгръща и сияйни златни редове озаряват сцената",
   symbolic_sabil_marble_arch_spring: "Начало: резбована мраморна арка на дворен сабил -> Край: кристална изворна струя бликва с концентрични тюркоазени вълни",
+  share_cardamom_qahwa_brother: "Начало: вярващият носи гравирана месингова дала и чаша топло кардамоново кафе -> Край: подава гостоприемно на брат си със сияйна барака",
+  hoist_sanctuary_lantern_winch: "Начало: вярващият хваща въжето на каменната макара в двора -> Край: издига плавно месинговия фенер и златни лъчи озаряват арката",
+  symbolic_cypress_courtyard_dawn: "Начало: каменен съд със строен кипарис в предутринния покой -> Край: златни лъчи на зората и изумрудени капки роса озаряват двора",
+  symbolic_brass_dallah_barakah_hearth: "Начало: гравирана месингова дала върху топъл поднос в тишина -> Край: благоуханни златни струи пара и концентрични светлинни вълни изпълват залата",
 };
 
 // Strict Salafi Aqeedah regexes: NEVER depict Prophets, Angels, or noble Sahabah (Companions) as human silhouettes!
@@ -561,8 +573,14 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
   if (/(саа.*зърн|мярка.*зърн|седем.*клас.*зърн|житн.*садака)/i.test(low)) return "symbolic_sadaqah_grain_abundance";
   if (/(куфическ.*пергамент|куфическ.*свитък|калиграф.*свитък)/i.test(low)) return "symbolic_kufic_vellum_scroll";
   if (/(сабил.*арк|сабил.*извор|мрамор.*сабил)/i.test(low)) return "symbolic_sabil_marble_arch_spring";
+  if (/(кипарис.*двор|кипарис.*зора|кипарис.*фиданк)/i.test(low)) return "symbolic_cypress_courtyard_dawn";
+  if (/(месингов.*дала|дала.*кахуа|кардамон.*кафе)/i.test(low)) return "symbolic_brass_dallah_barakah_hearth";
 
   switch (action) {
+    case "share_cardamom_qahwa_brother":
+      return "symbolic_brass_dallah_barakah_hearth";
+    case "hoist_sanctuary_lantern_winch":
+      return "symbolic_cypress_courtyard_dawn";
     case "share_hospitality_tea_brother":
       return "symbolic_sabil_marble_arch_spring";
     case "tend_courtyard_olive_qandil":
@@ -12227,6 +12245,394 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       }
       ctx.restore();
       drawFloorRipples(ctx, cx, groundY, 270 * (0.28 + 0.72 * flowP), 4, localT, pal, 0.48 * sceneAlpha);
+      break;
+    }
+
+    case "share_cardamom_qahwa_brother": {
+      const approach = clamp01(p / 0.42);
+      const handoff = smoothstep(clamp01((p - 0.40) / 0.34));
+      const barakah = smoothstep(clamp01((p - 0.64) / 0.30));
+      const hostX = lerp(cx - 196, cx - 72, smoothstep(approach));
+      const guestX = cx + 76;
+      const walkBlend = 1 - smoothstep(clamp01((p - 0.36) / 0.14));
+      const walkRig = buildWalkPoseRig(localT * 5.2, { carryRightArm: true });
+      const giveRig = blendPoseRig(POSE_STAND_IDLE, POSE_GIVE_HANDOFF, handoff);
+      const hostRig: PoseRig = {
+        ...blendPoseRig(giveRig, walkRig, walkBlend),
+        breath: Math.sin(localT * 2.4) * (1 + voiceEnergy * 0.4),
+      };
+      const receivePose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 4,
+        torsoLean: lerp(0.04, 0.15, handoff),
+        headTilt: lerp(0.04, 0.09, handoff),
+        lShoulder: lerp(0.20, 0.68, handoff),
+        lElbow: lerp(0.54, 0.46, handoff),
+        rShoulder: lerp(0.26, 0.88, handoff),
+        rElbow: lerp(0.56, 0.42, handoff),
+        breath: Math.sin(localT * 2.4 + 0.7) * (1 + voiceEnergy * 0.3),
+      };
+
+      const hostSk = computeSkeleton(hostX, groundY, 1.05, 1, hostRig);
+      const guestSk = computeSkeleton(guestX, groundY, 1.04, -1, receivePose);
+      const bx = lerp(hostSk.rHand.x + 12, guestSk.rHand.x - 12, handoff);
+      const by = lerp(hostSk.rHand.y + 4, guestSk.rHand.y + 4, handoff) - Math.sin(handoff * Math.PI) * 18;
+
+      drawSoftGlow(ctx, (hostX + guestX) * 0.5, groundY - 40, 128 + barakah * 116, pal, (0.20 + 0.38 * barakah) * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: hostX,
+        groundY,
+        scale: 1.05,
+        facing: 1,
+        rig: hostRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      drawArticulatedKinematicsPerson(ctx, {
+        x: guestX,
+        groundY,
+        scale: 1.04,
+        facing: -1,
+        rig: receivePose,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Curved brass dallah & finjan hospitality tray transferred between brothers
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#D97706";
+      ctx.strokeStyle = "#FEF3C7";
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.ellipse(bx, by + 10, 26, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Finjan porcelain cup & brass dallah silhouette
+      ctx.fillStyle = "#FFFBEB";
+      ctx.beginPath();
+      ctx.moveTo(bx + 6, by - 4);
+      ctx.lineTo(bx + 18, by - 4);
+      ctx.lineTo(bx + 15, by + 8);
+      ctx.lineTo(bx + 9, by + 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#F59E0B";
+      ctx.beginPath();
+      ctx.ellipse(bx - 10, by - 4, 9, 12, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      for (let i = 0; i < 3; i++) {
+        const su = (((localT * 0.72 + i * 0.333) % 1) + 1) % 1;
+        const sSin = Math.sin(su * Math.PI);
+        const sx = bx + 10 + (i - 1) * 6 + Math.sin(localT * 2.4 + i) * 4;
+        const sy = by - 10 - su * 44;
+        ctx.strokeStyle = `rgba(255, 248, 224, ${(sSin * sSin * 0.78).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 5);
+        ctx.quadraticCurveTo(sx + 4, sy, sx - 2, sy - 6);
+        ctx.stroke();
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, (hostX + guestX) * 0.5, groundY, 245 * (0.25 + 0.75 * barakah), 3, localT, pal, 0.42 * sceneAlpha);
+      break;
+    }
+
+    case "hoist_sanctuary_lantern_winch": {
+      const reach = smoothstep(clamp01((p - 0.08) / 0.28));
+      const hoist = smoothstep(clamp01((p - 0.28) / 0.58));
+      const pull = Math.sin(hoist * Math.PI * 2) * 0.14;
+      const rig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: lerp(2, 6, Math.sin(hoist * Math.PI)),
+        torsoLean: lerp(0.02, -0.09, hoist),
+        headTilt: lerp(0.0, -0.22, hoist),
+        lShoulder: lerp(0.24, 0.96, reach) - pull,
+        lElbow: lerp(0.54, 0.42, reach),
+        rShoulder: lerp(0.32, 1.18, reach) + pull,
+        rElbow: lerp(0.52, 0.36, reach),
+        breath: Math.sin(localT * 2.3) * (1 + voiceEnergy * 0.4),
+      };
+      const ax = cx - 64;
+      const sk = computeSkeleton(ax, groundY, 1.06, 1, rig);
+      const postX = cx + 52;
+      const lanX = postX + 36 + Math.sin(localT * 1.8) * 6;
+      const lanY = lerp(groundY - 196, groundY - 294, hoist);
+
+      drawSoftGlow(ctx, lanX, lanY, 110 + hoist * 124, pal, (0.22 + 0.42 * hoist) * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: ax,
+        groundY,
+        scale: 1.06,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Limestone winch post
+      ctx.fillStyle = "#D6CFC0";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.4;
+      ctx.fillRect(postX - 12, groundY - 332, 24, 332);
+      ctx.strokeRect(postX - 12, groundY - 332, 24, 332);
+      ctx.beginPath();
+      ctx.moveTo(postX, groundY - 324);
+      ctx.lineTo(postX + 42, groundY - 324);
+      ctx.stroke();
+
+      // Winch rope & ascending brass lantern
+      ctx.strokeStyle = "#F5C76B";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(sk.rHand.x, sk.rHand.y);
+      ctx.lineTo(postX, groundY - 168);
+      ctx.lineTo(postX + 36, groundY - 324);
+      ctx.lineTo(lanX, lanY - 18);
+      ctx.stroke();
+
+      ctx.fillStyle = "#FEF08A";
+      ctx.beginPath();
+      ctx.roundRect(lanX - 16, lanY - 14, 32, 34, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#D97706";
+      ctx.beginPath();
+      ctx.moveTo(lanX - 20, lanY - 14);
+      ctx.quadraticCurveTo(lanX, lanY - 36, lanX + 20, lanY - 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      drawFloorRipples(ctx, lanX, groundY, 240 * (0.28 + 0.72 * hoist), 3, localT, pal, 0.44 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_cypress_courtyard_dawn": {
+      const dawnP = smoothstep(clamp01((p - 0.08) / 0.78));
+      const sway = Math.sin(localT * 1.7) * 8;
+      const baseY = groundY - 22;
+      drawSoftGlow(ctx, cx, baseY - 175, 140 + dawnP * 165, pal, (0.22 + 0.44 * dawnP) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Feathered rising dawn sunbeams behind sanctuary cypress (0-alpha top & bottom -> zero hard edge!)
+      ctx.globalCompositeOperation = "screen";
+      for (let i = -2; i <= 2; i++) {
+        const bx = cx + i * 52;
+        const rg = ctx.createLinearGradient(bx, baseY - 390, bx + i * 38, baseY + 10);
+        rg.addColorStop(0, "rgba(255, 244, 188, 0)");
+        rg.addColorStop(0.28, `rgba(255, 244, 188, ${(0.24 * dawnP).toFixed(3)})`);
+        rg.addColorStop(0.72, `rgba(110, 231, 183, ${(0.14 * dawnP).toFixed(3)})`);
+        rg.addColorStop(1, "rgba(52, 211, 153, 0)");
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.moveTo(bx - 12, baseY - 390);
+        ctx.lineTo(bx + 12, baseY - 390);
+        ctx.lineTo(bx + i * 38 + 46, baseY + 10);
+        ctx.lineTo(bx + i * 38 - 46, baseY + 10);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = "source-over";
+
+      // Carved sandstone octagonal courtyard planter with molded rim & relief band
+      const planterGrad = ctx.createLinearGradient(cx - 58, baseY - 58, cx + 58, baseY + 18);
+      planterGrad.addColorStop(0, "#E7D3B0");
+      planterGrad.addColorStop(0.55, "#CEB388");
+      planterGrad.addColorStop(1, "#A6895B");
+      ctx.fillStyle = planterGrad;
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(cx - 58, baseY - 58);
+      ctx.lineTo(cx + 58, baseY - 58);
+      ctx.lineTo(cx + 42, baseY + 18);
+      ctx.lineTo(cx - 42, baseY + 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Top molded stone lip & carved geometric relief line
+      ctx.fillStyle = "#EFE0C4";
+      ctx.beginPath();
+      ctx.roundRect(cx - 64, baseY - 68, 128, 12, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255, 244, 206, 0.45)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - 49, baseY - 32);
+      ctx.lineTo(cx + 49, baseY - 32);
+      ctx.stroke();
+
+      // Sculpted layered emerald cypress silhouette rising in dawn light
+      const h = 172 + dawnP * 96;
+      const cypGrad = ctx.createLinearGradient(cx - 48, baseY - 68 - h, cx + 48, baseY - 68);
+      cypGrad.addColorStop(0, "#10B981");
+      cypGrad.addColorStop(0.45, "#047857");
+      cypGrad.addColorStop(1, "#064E3B");
+      ctx.fillStyle = cypGrad;
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(cx + sway, baseY - 68 - h);
+      ctx.bezierCurveTo(cx + 50 + sway * 0.5, baseY - 68 - h * 0.62, cx + 46, baseY - 92, cx, baseY - 68);
+      ctx.bezierCurveTo(cx - 46, baseY - 92, cx - 50 + sway * 0.5, baseY - 68 - h * 0.62, cx + sway, baseY - 68 - h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Subtle inner golden-emerald foliage core rib & sheen
+      ctx.strokeStyle = `rgba(167, 243, 208, ${(0.34 + 0.28 * dawnP).toFixed(3)})`;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(cx + sway * 0.6, baseY - 68 - h * 0.86);
+      ctx.quadraticCurveTo(cx + sway * 0.2, baseY - 68 - h * 0.42, cx, baseY - 72);
+      ctx.stroke();
+
+      // Floating emerald-gold dawn dew motes
+      for (let m = 0; m < 7; m++) {
+        const mu = (((localT * 0.45 + m * 0.143) % 1) + 1) % 1;
+        const mSin = Math.sin(mu * Math.PI);
+        const mx = cx + (m - 3) * 32 + Math.sin(localT * 1.9 + m) * 10;
+        const my = baseY - 76 - mu * 225;
+        ctx.fillStyle = `rgba(209, 250, 229, ${(mSin * mSin * (0.4 + 0.55 * dawnP)).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.6 + mSin * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 272 * (0.28 + 0.72 * dawnP), 4, localT, pal, 0.48 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_brass_dallah_barakah_hearth": {
+      const warmP = smoothstep(clamp01((p - 0.08) / 0.76));
+      const baseY = groundY - 34;
+      drawSoftGlow(ctx, cx, baseY - 110, 130 + warmP * 155, pal, (0.22 + 0.45 * warmP) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Low carved brass hospitality hearth tray with gilded double rim
+      const trayGrad = ctx.createLinearGradient(cx - 108, baseY - 22, cx + 108, baseY + 22);
+      trayGrad.addColorStop(0, "#78350F");
+      trayGrad.addColorStop(0.5, "#B45309");
+      trayGrad.addColorStop(1, "#78350F");
+      ctx.fillStyle = trayGrad;
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.ellipse(cx, baseY, 108, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255, 246, 204, 0.45)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(cx, baseY, 94, 16, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Curved brass rear handle on left of dallah
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 5.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - 22, baseY - 122);
+      ctx.bezierCurveTo(cx - 72, baseY - 118, cx - 74, baseY - 34, cx - 28, baseY - 24);
+      ctx.stroke();
+
+      // Sculpted brass dallah vessel with metallic shading & engraved bands
+      const dallahGrad = ctx.createLinearGradient(cx - 42, baseY - 144, cx + 42, baseY - 8);
+      dallahGrad.addColorStop(0, "#FBBF24");
+      dallahGrad.addColorStop(0.45, "#D97706");
+      dallahGrad.addColorStop(1, "#92400E");
+      ctx.fillStyle = dallahGrad;
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.moveTo(cx - 32, baseY - 6);
+      ctx.lineTo(cx - 24, baseY - 16);
+      ctx.bezierCurveTo(cx - 46, baseY - 64, cx - 22, baseY - 118, cx - 12, baseY - 144);
+      ctx.lineTo(cx + 12, baseY - 144);
+      ctx.bezierCurveTo(cx + 22, baseY - 118, cx + 46, baseY - 64, cx + 24, baseY - 16);
+      ctx.lineTo(cx + 32, baseY - 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Engraved ornamental waist band & vertical specular highlight
+      ctx.strokeStyle = "rgba(255, 250, 224, 0.72)";
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(cx - 26, baseY - 76);
+      ctx.quadraticCurveTo(cx, baseY - 68, cx + 26, baseY - 76);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255, 252, 232, 0.45)";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, baseY - 124);
+      ctx.quadraticCurveTo(cx - 18, baseY - 76, cx - 12, baseY - 28);
+      ctx.stroke();
+
+      // Graceful curved brass spout & crescent spire lid
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(cx + 24, baseY - 82);
+      ctx.quadraticCurveTo(cx + 76, baseY - 128, cx + 88, baseY - 154);
+      ctx.stroke();
+      ctx.fillStyle = "#F59E0B";
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(cx - 14, baseY - 144);
+      ctx.quadraticCurveTo(cx, baseY - 190, cx + 14, baseY - 144);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Small porcelain finjan hospitality cup beside dallah on tray
+      ctx.fillStyle = "#FFFBEB";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(cx + 50, baseY - 28);
+      ctx.lineTo(cx + 74, baseY - 28);
+      ctx.lineTo(cx + 68, baseY - 6);
+      ctx.lineTo(cx + 56, baseY - 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Rising golden aromatic cardamom steam ribbons
+      for (let s = 0; s < 4; s++) {
+        const su = (((localT * 0.46 + s * 0.25) % 1) + 1) % 1;
+        const sSin = Math.sin(su * Math.PI);
+        const sx = cx + 48 + (s - 1.5) * 26;
+        const sy = baseY - 156 - su * 136;
+        ctx.strokeStyle = `rgba(255, 244, 198, ${(sSin * sSin * (0.42 + 0.50 * warmP)).toFixed(3)})`;
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 28);
+        ctx.bezierCurveTo(
+          sx + Math.sin(localT * 2.2 + s) * 16,
+          sy + 10,
+          sx - Math.sin(localT * 2.2 + s) * 14,
+          sy - 10,
+          sx + 6,
+          sy - 28,
+        );
+        ctx.stroke();
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 268 * (0.28 + 0.72 * warmP), 4, localT, pal, 0.48 * sceneAlpha);
       break;
     }
   }

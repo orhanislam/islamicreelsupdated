@@ -417,6 +417,16 @@ const SceneContents: React.FC<{
                   depthWrite={false}
                 />
               </mesh>
+              {/* Pass 29: Low-poly counter-rotating inner octagonal emerald-gold sanctuary compass star ring */}
+              <mesh rotation={[-Math.PI / 2, 0, -tSec * 0.035]} position={[0, 0.028, 0.65]}>
+                <ringGeometry args={[0.62, 0.72, 8]} />
+                <meshBasicMaterial
+                  color={secondaryColor}
+                  transparent
+                  opacity={0.18 + 0.05 * Math.sin(tSec * 2.0 + 1.1)}
+                  depthWrite={false}
+                />
+              </mesh>
             </group>
 
             {/* Flanking 3D Colonnade Pillars receding into depth + Pass 11/Pass 12 glowing brass pillar sconces */}
