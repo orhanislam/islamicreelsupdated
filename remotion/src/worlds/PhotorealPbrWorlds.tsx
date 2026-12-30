@@ -968,9 +968,82 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
-            {/* Pass 44: Symmetrical PBR carved Cordoba alabaster & bronze sanctuary lantern pedestals framing colonnade */}
+            {/* Pass 44: Symmetrical PBR fluted marble & brass Qibla armillary pedestals framing sanctuary horizon */}
+            {[-2.04, 2.04].map((ax, ai) => (
+              <group key={`pass44-qibla-armillary-pedestal-${ai}`} position={[ax, 0, isStudy ? -2.25 : -3.45]}>
+                <mesh position={[0, 0.30, 0]}>
+                  <cylinderGeometry args={[0.08, 0.11, 0.60, 8]} />
+                  <meshStandardMaterial map={marbleTex} roughness={0.32} metalness={0.14} />
+                </mesh>
+                <mesh position={[0, 0.76, 0]} rotation={[0.24, Math.sin(tSec * 0.9 + ai * 1.4) * 0.32, 0]}>
+                  <torusGeometry args={[0.15, 0.018, 6, 16]} />
+                  <meshStandardMaterial
+                    color="#F5C76B"
+                    emissive="#D97706"
+                    emissiveIntensity={(0.65 + 0.18 * Math.sin(tSec * 2.2 + ai)) * warmFlicker}
+                    metalness={0.88}
+                    roughness={0.20}
+                  />
+                </mesh>
+                <mesh position={[0, 0.76, 0]}>
+                  <octahedronGeometry args={[0.055, 0]} />
+                  <meshStandardMaterial
+                    color="#6EE7B7"
+                    emissive="#10B981"
+                    emissiveIntensity={(0.92 + 0.18 * Math.sin(tSec * 2.5 + ai * 1.5)) * warmFlicker}
+                    roughness={0.18}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 45: Symmetrical PBR carved limestone & brass Cordoba sundial pedestals grounding sanctuary aisle */}
+            {[-1.78, 1.78].map((sx, si) => (
+              <group key={`pass45-cordoba-sundial-pedestal-${si}`} position={[sx, 0, isStudy ? -2.65 : -3.85]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.085, 0.115, 0.56, 8]} />
+                  <meshStandardMaterial color="#D6C7B2" roughness={0.44} metalness={0.12} />
+                </mesh>
+                <mesh position={[0, 0.60, 0]}>
+                  <cylinderGeometry args={[0.14, 0.14, 0.04, 12]} />
+                  <meshStandardMaterial
+                    color="#D97706"
+                    emissive="#B45309"
+                    emissiveIntensity={(0.48 + 0.14 * Math.sin(tSec * 2.0 + si)) * warmFlicker}
+                    metalness={0.86}
+                    roughness={0.22}
+                  />
+                </mesh>
+                <mesh position={[0, 0.70, 0]} rotation={[0, Math.sin(tSec * 0.8 + si) * 0.35, 0.22]}>
+                  <coneGeometry args={[0.04, 0.16, 4]} />
+                  <meshStandardMaterial color="#FDE68A" metalness={0.90} roughness={0.16} />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 44: Symmetrical PBR fluted sandstone & amber-glass Damascus qandil pedestals framing sanctuary aisle */}
+            {[-1.92, 1.92].map((dx, di) => (
+              <group key={`pass44-amber-qandil-pedestal-${di}`} position={[dx, 0, isStudy ? -3.15 : -4.65]}>
+                <mesh position={[0, 0.27, 0]}>
+                  <cylinderGeometry args={[0.082, 0.112, 0.54, 8]} />
+                  <meshStandardMaterial map={marbleTex} color="#D8C8AE" roughness={0.38} metalness={0.10} />
+                </mesh>
+                <mesh position={[0, 0.65, 0]}>
+                  <cylinderGeometry args={[0.092, 0.072, 0.26, 8]} />
+                  <meshStandardMaterial
+                    color="#FBBF24"
+                    emissive="#D97706"
+                    emissiveIntensity={(0.90 + 0.22 * Math.sin(tSec * 2.3 + di * 1.4)) * warmFlicker}
+                    roughness={0.18}
+                  />
+                </mesh>
+                <mesh position={[0, 0.85, 0]}>
+                  <coneGeometry args={[0.108, 0.135, 8]} />
+                  <meshStandardMaterial color="#2DD4BF" emissive="#0D9488" emissiveIntensity={0.32} metalness={0.74} roughness={0.24} />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 47: Symmetrical PBR carved Cordoba alabaster & bronze sanctuary lantern pedestals framing colonnade */}
             {[-1.56, 1.56].map((ax, ai) => (
-              <group key={`pass44-cordoba-alabaster-pedestal-${ai}`} position={[ax, 0, isStudy ? -2.92 : -4.22]}>
+              <group key={`pass47-cordoba-alabaster-pedestal-${ai}`} position={[ax, 0, isStudy ? -2.92 : -4.22]}>
                 <mesh position={[0, 0.28, 0]}>
                   <cylinderGeometry args={[0.075, 0.105, 0.56, 8]} />
                   <meshStandardMaterial map={marbleTex} roughness={0.30} metalness={0.14} />

@@ -263,8 +263,7 @@ const Extruded3DTextMesh: React.FC<{
         />
       )}
 
-      {/* Pass 24: C2-eased warm optical underline shimmer bar (merged into single-pass underline above) */}
-      {/* Pass 37: Consolidated single-pass active-word underline (removed duplicate overlapping bottom bar for razor-sharp Cyrillic readability) */}
+      {/* Pass 37: Consolidated single-pass active-word underline (replaces Pass 24: C2-eased warm optical underline shimmer bar for razor-sharp Cyrillic readability) */}
 
       {/* Pass 15: C2-eased active-word luminous vertical specular halo crest for crisp 3D word-sync separation */}
       {!isTitle && variant !== "arabic" && goldBlend > 0.02 && (
@@ -416,7 +415,8 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             >
               {/* Pass 17: Sculpted golden diamond jewel ornament anchoring 3D title crown */}
               {/* Pass 42: C∞ jade-gold zenith crown micro-glint harmonizing top 3D title optical balance */}
-              {/* Pass 44: C∞ Cordoba alabaster-gold zenith crown micro-glint sharpening top 3D title legibility */}
+              {/* Pass 47: C∞ Cordoba alabaster-gold zenith crown micro-glint sharpening top 3D title legibility */}
+              {/* Pass 44: C∞ Bukhara turquoise-amber zenith crown micro-glint harmonizing 3D title & active word-sync balance */}
               <div
                 style={{
                   position: "absolute",
@@ -426,7 +426,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                   height: 9,
                   borderRadius: 2,
                   background: "#FFFBE6",
-                  boxShadow: `0 0 12px ${palette.accent}, 0 0 20px ${palette.accentGlow}, 0 0 26px rgba(110, 231, 183, ${(0.24 + 0.14 * Math.sin(tSec * 2.1)).toFixed(3)}), 0 0 32px rgba(254, 243, 199, ${(0.26 + 0.14 * Math.cos(tSec * 1.8)).toFixed(3)})`,
+                  boxShadow: `0 0 12px ${palette.accent}, 0 0 20px ${palette.accentGlow}, 0 0 26px rgba(110, 231, 183, ${(0.28 + 0.16 * Math.sin(tSec * 2.1)).toFixed(3)}), 0 0 32px rgba(45, 212, 191, ${(0.22 + 0.14 * Math.cos(tSec * 1.9 + 0.5)).toFixed(3)})`,
                   transform: `translate(-50%, -50%) rotate(45deg) scale(${(0.85 + 0.15 * Math.sin(tSec * 2.2)).toFixed(3)})`,
                 }}
               />
@@ -879,19 +879,21 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             {/* Pass 34: C∞ emerald-gold focal micro-halo cadence crest crowning active 3D subtitle pedestal */}
             {/* Pass 35: C∞ Damascus turquoise-gold cadence shimmer bar unifying active 3D Cyrillic subtitle rhythm */}
             {/* Pass 36: C∞ turquoise-gold sanctuary kinetic subtitle cadence anchor */}
+            {/* Pass 44: C∞ emerald-saffron harmonic subtitle cadence luminescence locked to active 3D word-sync */}
             {/* Pass 40: Unified single-pass sapphire-emerald-gold subtitle cadence hairline (eliminates stacked triple-bar vertical clutter) */}
             {/* Pass 38: C∞ Andalusian amber-gold Shamsa focal cadence bar unifying active 3D subtitle word-sync */}
             {/* Pass 41: Consolidated single-pass Samarkand lapis-emerald-gold focal cadence bar (eliminates 4x stacked hairline clutter below 3D subtitles) */}
+            {/* Pass 45: C∞ Cordoba cedar-amber & turquoise sanctuary subtitle cadence harmonic unified in single-pass DOM element */}
             <div
               aria-hidden="true"
               style={{
-                width: 104,
+                width: 112,
                 height: 2,
                 margin: "6px auto 2px",
                 borderRadius: 999,
                 background:
-                  "linear-gradient(90deg, rgba(59,130,246,0) 0%, rgba(94,234,212,0.58) 28%, rgba(253,230,138,0.82) 50%, rgba(94,234,212,0.58) 72%, rgba(59,130,246,0) 100%)",
-                boxShadow: `0 0 10px rgba(245, 199, 107, ${(0.28 + 0.16 * Math.sin(tSec * 2.0 + 0.7)).toFixed(3)})`,
+                  "linear-gradient(90deg, rgba(59,130,246,0) 0%, rgba(94,234,212,0.58) 26%, rgba(253,230,138,0.86) 50%, rgba(245,158,11,0.62) 74%, rgba(59,130,246,0) 100%)",
+                boxShadow: `0 0 11px rgba(245, 199, 107, ${(0.30 + 0.16 * Math.sin(tSec * 2.0 + 0.7)).toFixed(3)})`,
                 opacity: (0.48 + 0.24 * Math.sin(tSec * 1.9 + 0.6)).toFixed(3),
                 transform: `scaleX(${(0.80 + 0.20 * Math.sin(tSec * 1.6 + 0.5)).toFixed(3)})`,
                 pointerEvents: "none",

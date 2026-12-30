@@ -1943,12 +1943,24 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(лазур.*плоч|самарканд.*плоч|мозаеч.*статив)/iu.test(cl.text)
+                    ? /(кордоб.*слънчев|слънчев.*гномон|варовик.*слънчев)/iu.test(cl.text)
+                      ? "calibrate_sanctuary_cordoba_sundial"
+                      : /(кордоб.*кандил|полумесец.*кандил|мрамор.*кандил)/iu.test(cl.text)
+                        ? "hoist_cordoba_crescent_qandil_crane"
+                        : /(куфич.*свитък|разгъва.*куфич|кедров.*статив.*свитък)/iu.test(cl.text)
+                          ? "unfurl_cedar_kufic_scroll_lectern"
+                          : /(лазур.*плоч|самарканд.*плоч|мозаеч.*статив)/iu.test(cl.text)
                       ? "gild_lapis_mosaic_easel"
                       : /(кайруан.*полилей|полилей.*лебедк|издиг.*полилей)/iu.test(cl.text)
                         ? "hoist_qayrawan_sanctuary_lamp"
                         : /(армилар|небес.*сфер.*кибл|орехов.*армилар)/iu.test(cl.text)
                           ? "align_walnut_armillary_meridian"
+                        : /(кибл.*армиляр|азимут.*кибл|настройва.*кибл.*сфер)/iu.test(cl.text)
+                          ? "align_sanctuary_qibla_armillary"
+                        : /(изумруд.*фанус|дворен.*изумруд.*фенер|окач.*изумруд.*фанус)/iu.test(cl.text)
+                          ? "raise_emerald_fanous_courtyard_post"
+                        : /(подвърз.*хадис|кодекс.*хадис|орехов.*прес)/iu.test(cl.text)
+                          ? "bind_walnut_hadith_codex_press"
                           : /(шамса|злат.*медальон|андалус.*орнамент)/iu.test(cl.text)
                       ? "illuminate_shamsa_folio_lectern"
                       : /(мишкат|кехлибар.*глобус|стъкл.*фенер.*арк)/iu.test(cl.text)
@@ -2021,6 +2033,12 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                           ? "adjust_baghdad_astrolabe_courtyard"
                         : /(алабастр.*фенер|михраб.*алабастр|издиг.*алабастр)/iu.test(cl.text)
                           ? "raise_alabaster_mihrab_lantern"
+                        : /(бухар.*тюркоаз.*купол|полир.*купол.*полумесец|пясъчник.*шпил)/iu.test(cl.text)
+                          ? "polish_bukhara_turquoise_finial_sanctuary"
+                        : /(дамаск.*кехлибар.*кандил|издиг.*кехлибар.*кандил|орехов.*стойк.*кандил)/iu.test(cl.text)
+                          ? "hoist_damascus_amber_qandil_arch"
+                        : /(кордоб.*сулюс|позлат.*сулюс.*пано|кедр.*статив.*сулюс)/iu.test(cl.text)
+                          ? "inscribe_cordoba_thuluth_sanctuary"
 
                           : /(мабхара|благовон.*тамян|тамян.*жарав)/iu.test(cl.text)
                       ? "kindle_courtyard_brass_mabkhara"
@@ -2112,8 +2130,14 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(меден.*халв|сусамов.*халв|карамфил.*чай|портокал.*чай)/iu.test(cl.text)
+                      ? /(карамфил.*чай|портокал.*чай|кордов.*халв)/iu.test(cl.text)
                         ? "share_honey_halwa_clove_tea_hospitality"
+                        : /(шамфъстък.*халв|сусам.*халв|кедров.*софр.*халв)/iu.test(cl.text)
+                        ? "share_pistachio_halwa_sofra_hospitality"
+                        : /(шафран.*фурм|меджул.*шафран|поднос.*шафран)/iu.test(cl.text)
+                        ? "share_saffron_dates_sofra_hospitality"
+                        : /(меден.*сусам.*халв|халв.*сусам.*мед|кардамон.*роз.*дала|дала.*роз.*кафе)/iu.test(cl.text)
+                        ? "share_honey_halwa_dallah_hospitality"
                         : /(шафран.*мед.*самовар|самарканд.*самовар|смокин.*сусам)/iu.test(cl.text)
                         ? "share_saffron_honey_figs_hospitality"
                         : /(маамул|смокин.*орех.*сладк|наров.*сироп)/iu.test(cl.text)

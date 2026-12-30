@@ -199,7 +199,22 @@ export function resolveTransitionDurationSec(
     transition === "marquetry_cedar_star_veil" ||
     transition === "saffron_quill_folio_sweep"
   ) {
-    base = 1.000; // 60 intermediate frames @ 60fps for Pass 44 Cordoba alabaster arch iris, marquetry cedar star veil & saffron quill folio sweep
+    base = 1.067; // 64 intermediate frames @ 60fps for Pass 47 Cordoba alabaster arch iris, marquetry cedar star veil & saffron quill folio sweep
+  } else if (
+    transition === "cordoba_sundial_gnomon_iris" ||
+    transition === "cedar_muqarnas_star_veil" ||
+    transition === "kufic_parchment_arch_unfurl"
+  ) {
+    base = 1.033; // 62 intermediate frames @ 60fps for Pass 45 Cordoba sundial gnomon iris, cedar muqarnas star veil & Kufic parchment arch unfurl
+  } else if (
+    transition === "qibla_armillary_azimuth_iris" ||
+    transition === "emerald_fanous_sanctuary_veil" ||
+    transition === "iznik_octagram_tile_parting" ||
+    transition === "bukhara_turquoise_dome_iris" ||
+    transition === "cordoba_amber_arch_curtain" ||
+    transition === "obsidian_kufic_brass_sweep"
+  ) {
+    base = 1.000; // 60 intermediate frames @ 60fps for Pass 44/45 optical transitions
   } else if (
     transition === "lapis_muqarnas_vault_iris" ||
     transition === "samarkand_calligraphy_scroll_unfurl" ||

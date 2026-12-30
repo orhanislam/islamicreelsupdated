@@ -133,6 +133,12 @@ export type DawahLightingMoodId =
   | "samarkand_lapis_folio_fajr"
   | "samarkand_lapis_gold_duha"
   | "qayrawan_cedar_amber_maghrib"
+  | "samarkand_emerald_fanous_tahajjud"
+  | "damascus_saffron_courtyard_duha"
+  | "cordoba_cedar_amber_sanctuary"
+  | "andalus_turquoise_courtyard_dusk"
+  | "bukhara_turquoise_dome_fajr"
+  | "cordoba_amber_colonnade_maghrib"
   | "cordoba_alabaster_twilight_gold"
   | "baghdad_observatory_amber_lapis";
 
@@ -292,6 +298,12 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "samarkand_lapis_folio_fajr",
   "samarkand_lapis_gold_duha",
   "qayrawan_cedar_amber_maghrib",
+  "samarkand_emerald_fanous_tahajjud",
+  "damascus_saffron_courtyard_duha",
+  "cordoba_cedar_amber_sanctuary",
+  "andalus_turquoise_courtyard_dusk",
+  "bukhara_turquoise_dome_fajr",
+  "cordoba_amber_colonnade_maghrib",
   "cordoba_alabaster_twilight_gold",
   "baghdad_observatory_amber_lapis",
 ] as const;
@@ -2331,6 +2343,84 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.22,
     warmthShift: -0.16,
   },
+  samarkand_emerald_fanous_tahajjud: {
+    id: "samarkand_emerald_fanous_tahajjud",
+    labelBg: "Самарканд Изумруден Фанус Тахаджуд",
+    skyTopTint: "#06161C",
+    skyBottomTint: "#0F4C5C",
+    accentGlow: "#6EE7B7",
+    shadowTint: "#040E12",
+    fogColor: "rgba(52, 211, 153, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.30,
+    warmthShift: -0.18,
+  },
+  damascus_saffron_courtyard_duha: {
+    id: "damascus_saffron_courtyard_duha",
+    labelBg: "Дамаски Шафранов Двор Духа",
+    skyTopTint: "#2C1D0E",
+    skyBottomTint: "#D97706",
+    accentGlow: "#FEF08A",
+    shadowTint: "#1C1208",
+    fogColor: "rgba(253, 224, 71, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.19,
+    sunAngleRad: 0.26,
+    warmthShift: 0.38,
+  },
+  cordoba_cedar_amber_sanctuary: {
+    id: "cordoba_cedar_amber_sanctuary",
+    labelBg: "Кордобски Кедров и Кехлибарен Михраб",
+    skyTopTint: "#1B120C",
+    skyBottomTint: "#B45309",
+    accentGlow: "#FDE68A",
+    shadowTint: "#130B06",
+    fogColor: "rgba(245, 199, 107, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: 0.22,
+    warmthShift: 0.36,
+  },
+  andalus_turquoise_courtyard_dusk: {
+    id: "andalus_turquoise_courtyard_dusk",
+    labelBg: "Андалуски Тюркоазен Двор в Здрача",
+    skyTopTint: "#081C24",
+    skyBottomTint: "#0F766E",
+    accentGlow: "#5EEAD4",
+    shadowTint: "#041118",
+    fogColor: "rgba(94, 234, 212, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.20,
+    sunAngleRad: -0.28,
+    warmthShift: -0.14,
+  },
+  bukhara_turquoise_dome_fajr: {
+    id: "bukhara_turquoise_dome_fajr",
+    labelBg: "Бухара Тюркоазен Купол Фаджр",
+    skyTopTint: "#071D26",
+    skyBottomTint: "#125E66",
+    accentGlow: "#FDE68A",
+    shadowTint: "#041218",
+    fogColor: "rgba(45, 212, 191, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: 0.24,
+    warmthShift: -0.12,
+  },
+  cordoba_amber_colonnade_maghrib: {
+    id: "cordoba_amber_colonnade_maghrib",
+    labelBg: "Кордоба Кехлибарена Колонада Магриб",
+    skyTopTint: "#26120B",
+    skyBottomTint: "#9A4A1C",
+    accentGlow: "#FEF08A",
+    shadowTint: "#170A06",
+    fogColor: "rgba(251, 191, 36, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.28,
+    warmthShift: 0.36,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -2585,6 +2675,15 @@ export type CinemaTransitionId =
   | "lapis_muqarnas_vault_iris"
   | "samarkand_calligraphy_scroll_unfurl"
   | "qayrawan_lantern_arch_curtain"
+  | "qibla_armillary_azimuth_iris"
+  | "emerald_fanous_sanctuary_veil"
+  | "iznik_octagram_tile_parting"
+  | "cordoba_sundial_gnomon_iris"
+  | "cedar_muqarnas_star_veil"
+  | "kufic_parchment_arch_unfurl"
+  | "bukhara_turquoise_dome_iris"
+  | "cordoba_amber_arch_curtain"
+  | "obsidian_kufic_brass_sweep"
   | "cordoba_alabaster_arch_iris"
   | "marquetry_cedar_star_veil"
   | "saffron_quill_folio_sweep";
@@ -2773,6 +2872,15 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "lapis_muqarnas_vault_iris",
   "samarkand_calligraphy_scroll_unfurl",
   "qayrawan_lantern_arch_curtain",
+  "qibla_armillary_azimuth_iris",
+  "emerald_fanous_sanctuary_veil",
+  "iznik_octagram_tile_parting",
+  "cordoba_sundial_gnomon_iris",
+  "cedar_muqarnas_star_veil",
+  "kufic_parchment_arch_unfurl",
+  "bukhara_turquoise_dome_iris",
+  "cordoba_amber_arch_curtain",
+  "obsidian_kufic_brass_sweep",
   "cordoba_alabaster_arch_iris",
   "marquetry_cedar_star_veil",
   "saffron_quill_folio_sweep",

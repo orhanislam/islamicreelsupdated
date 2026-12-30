@@ -534,7 +534,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                     pointerEvents: "none",
                   }}
                 />
-                {/* Pass 44: C∞ Cordoba alabaster-gold lower arch rim hairline grounding comparison_split typography */}
+                {/* Pass 47: C∞ Cordoba alabaster-gold lower arch rim hairline grounding comparison_split typography */}
                 <div
                   aria-hidden="true"
                   style={{
@@ -547,6 +547,22 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                     background: `linear-gradient(90deg, transparent 0%, rgba(254, 243, 199, 0.76) 35%, ${palette.accent} 50%, rgba(254, 243, 199, 0.76) 65%, transparent 100%)`,
                     transform: `translateX(-50%) scaleX(${(0.74 + 0.26 * splitSheenEnv).toFixed(3)})`,
                     opacity: (0.46 + 0.26 * splitSheenEnv).toFixed(3),
+                    pointerEvents: "none",
+                  }}
+                />
+                {/* Pass 44: C∞ Cordoba amber-turquoise micro-filigree lower shimmer balancing comparison_split eternal card */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    bottom: 6,
+                    left: "50%",
+                    width: 78,
+                    height: 2,
+                    borderRadius: 999,
+                    background: `linear-gradient(90deg, transparent 0%, rgba(45, 212, 191, 0.70) 30%, #FBBF24 50%, rgba(45, 212, 191, 0.70) 70%, transparent 100%)`,
+                    transform: `translateX(-50%) scaleX(${(0.70 + 0.30 * splitSheenEnv).toFixed(3)})`,
+                    opacity: (0.42 + 0.26 * splitSheenEnv).toFixed(3),
                     pointerEvents: "none",
                   }}
                 />
@@ -1024,6 +1040,24 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                   background: `linear-gradient(90deg, transparent 0%, rgba(147, 197, 253, 0.68) 32%, ${palette.accent} 50%, rgba(147, 197, 253, 0.68) 68%, transparent 100%)`,
                   transform: `translateX(-50%) scaleX(${(0.72 + 0.28 * statSheenEnv).toFixed(3)})`,
                   opacity: (0.44 + 0.28 * statSheenEnv).toFixed(3),
+                  pointerEvents: "none",
+                }}
+              />
+              {/* Pass 44: C∞ emerald-gold sanctuary micro-compass diamond spark centering lower card horizon */}
+              {/* Pass 45: C∞ Cordoba cedar-amber & turquoise sanctuary filigree diamond balance */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  bottom: 3.5,
+                  left: "50%",
+                  width: 6.5,
+                  height: 6.5,
+                  borderRadius: 1.5,
+                  background: "linear-gradient(135deg, #6EE7B7 0%, #FDE68A 100%)",
+                  boxShadow: `0 0 9px rgba(245, 199, 107, ${(0.58 * statSheenEnv).toFixed(3)})`,
+                  transform: `translateX(-50%) rotate(45deg) scale(${(0.68 + 0.32 * statSheenEnv).toFixed(3)})`,
+                  opacity: (0.48 + 0.30 * statSheenEnv).toFixed(3),
                   pointerEvents: "none",
                 }}
               />

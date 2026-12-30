@@ -143,9 +143,15 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
             `radial-gradient(ellipse 72% 22% at 50% 34%, rgba(96, 165, 250, ${(0.034 + 0.011 * Math.sin(tSec * 1.02 + 0.5)).toFixed(3)}) 0%, transparent 74%)`,
             /* Pass 42: Subtle C∞ jade-gold sanctuary floor-arch caustic lift unifying 3D architecture & 2D silhouette depth */
             `radial-gradient(ellipse 66% 18% at 50% 60%, rgba(52, 211, 153, ${(0.032 + 0.010 * Math.sin(tSec * 1.14 + 0.7)).toFixed(3)}) 0%, transparent 74%)`,
-            /* Pass 44: World-aware C∞ Cordoba alabaster-gold sanctuary arch warmth adapting cleanly to active 3D stage mood */
-            `radial-gradient(ellipse 70% 22% at 50% 42%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "147, 197, 253" : "254, 243, 199"}, ${(0.034 + 0.012 * Math.sin(tSec * 1.06 + 0.4)).toFixed(3)}) 0%, transparent 74%)`,
+            /* Pass 44: Subtle C∞ Bukhara turquoise-amber zenith clerestory glow harmonizing 3D dome crown & 2D storyteller contrast (single-pass, zero extra DOM layers) */
+            `radial-gradient(ellipse 70% 20% at 50% 28%, rgba(45, 212, 191, ${(0.032 + 0.010 * Math.sin(tSec * 1.06 + 0.9)).toFixed(3)}) 0%, rgba(251, 191, 36, ${(0.018 + 0.006 * Math.cos(tSec * 0.92)).toFixed(3)}) 44%, transparent 76%)`,
             `radial-gradient(ellipse 66% 18% at 50% 24%, rgba(96, 165, 250, ${(0.028 + 0.010 * Math.sin(tSec * 1.02 + 1.2)).toFixed(3)}) 0%, transparent 74%)`,
+            /* Pass 44: Subtle C∞ Samarkand emerald-saffron sanctuary horizon luminescence harmonizing 3D fanous & 2D silhouette */
+            `radial-gradient(ellipse 70% 20% at 50% 56%, rgba(110, 231, 183, ${(0.032 + 0.010 * Math.sin(tSec * 1.06 + 0.7)).toFixed(3)}) 0%, transparent 74%)`,
+            /* Pass 45: Subtle C∞ Cordoba cedar-amber sanctuary clerestory warmth balancing 3D crescent qandil & 2D figure separation */
+            `radial-gradient(ellipse 66% 18% at 50% 28%, rgba(245, 199, 107, ${(0.034 + 0.011 * Math.sin(tSec * 1.04 + 0.9)).toFixed(3)}) 0%, transparent 74%)`,
+            /* Pass 47: World-aware C∞ Cordoba alabaster-gold sanctuary arch warmth adapting cleanly to active 3D stage mood */
+            `radial-gradient(ellipse 70% 22% at 50% 42%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "147, 197, 253" : "254, 243, 199"}, ${(0.034 + 0.012 * Math.sin(tSec * 1.06 + 0.4)).toFixed(3)}) 0%, transparent 74%)`,
           ].join(", "),
           pointerEvents: "none",
         }}

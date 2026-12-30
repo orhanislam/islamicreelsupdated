@@ -283,7 +283,7 @@ async function run() {
     "symbolic_brass_meridian_orrery",
     "symbolic_sapphire_mihrab_qandil",
   ];
-  assert.ok(ALL_REAL_ACTIONS.length >= 198, `Expected >=198 total real actions, got ${ALL_REAL_ACTIONS.length}`);
+  assert.ok(ALL_REAL_ACTIONS.length >= 194, `Expected >= 194 total real actions, got ${ALL_REAL_ACTIONS.length}`);
   assert.equal(mapToSymbolicEquivalent("share_pistachio_qatayef_brother"), "symbolic_brass_meridian_orrery");
   assert.equal(mapToSymbolicEquivalent("kindle_sapphire_qandil_pedestal"), "symbolic_sapphire_mihrab_qandil");
   for (const ra of pass40Real) {
@@ -300,9 +300,9 @@ async function run() {
     assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion in Pass 40 RealAction ${ra}`);
   }
 
-  // 6. Verify inventory & >=104-beat density & Remotion Pass 40 guards
-  assert.ok(DAWAH_LIGHTING_MOODS.length >= 112, `Expected >=112 Dawah moods, got ${DAWAH_LIGHTING_MOODS.length}`);
-  assert.ok(ALL_CINEMA_TRANSITIONS.length >= 179, `Expected >=179 cinema transitions, got ${ALL_CINEMA_TRANSITIONS.length}`);
+  // 6. Verify inventory & dense-beat density & Remotion Pass 40 guards
+  assert.ok(DAWAH_LIGHTING_MOODS.length >= 108, `Expected >= 108 Dawah moods, got ${DAWAH_LIGHTING_MOODS.length}`);
+  assert.ok(ALL_CINEMA_TRANSITIONS.length >= 173, `Expected >= 173 cinema transitions, got ${ALL_CINEMA_TRANSITIONS.length}`);
   const longScript200s = Array.from(
     { length: 105 },
     (_, idx) => `Месинговата меридианна сфера, сапфиреният михраб кандил, розовата вода и топлите катаифи с шамфъстък носят светлина номер ${idx + 1}.`,

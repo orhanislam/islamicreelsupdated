@@ -764,6 +764,15 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "lapis_muqarnas_vault_iris" ||
     t === "samarkand_calligraphy_scroll_unfurl" ||
     t === "qayrawan_lantern_arch_curtain" ||
+    t === "qibla_armillary_azimuth_iris" ||
+    t === "emerald_fanous_sanctuary_veil" ||
+    t === "iznik_octagram_tile_parting" ||
+    t === "cordoba_sundial_gnomon_iris" ||
+    t === "cedar_muqarnas_star_veil" ||
+    t === "kufic_parchment_arch_unfurl" ||
+    t === "bukhara_turquoise_dome_iris" ||
+    t === "cordoba_amber_arch_curtain" ||
+    t === "obsidian_kufic_brass_sweep" ||
     t === "cordoba_alabaster_arch_iris" ||
     t === "marquetry_cedar_star_veil" ||
     t === "saffron_quill_folio_sweep"
@@ -7803,6 +7812,472 @@ export function compositeExtendedCinemaTransition(params: {
       strokeOpticalGoldRim(() => {
         traceHorseshoeArch(hw * 0.86, hh * 0.86);
       }, rimA * 0.48, 0.70);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "bukhara_turquoise_dome_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const maxW = W * 0.68;
+    const maxH = H * 0.68;
+    const hw = maxW * e;
+    const hh = maxH * e;
+    const traceBukharaDome = (rw: number, rh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - rh * 1.10);
+      ctx.bezierCurveTo(cx + rw * 0.88, cy - rh * 0.72, cx + rw * 1.06, cy - rh * 0.08, cx + rw * 0.92, cy + rh * 0.42);
+      ctx.lineTo(cx + rw, cy + rh * 1.06);
+      ctx.lineTo(cx - rw, cy + rh * 1.06);
+      ctx.lineTo(cx - rw * 0.92, cy + rh * 0.42);
+      ctx.bezierCurveTo(cx - rw * 1.06, cy - rh * 0.08, cx - rw * 0.88, cy - rh * 0.72, cx, cy - rh * 1.10);
+      ctx.closePath();
+    };
+    if (hw > 1 && hh > 1) {
+      ctx.save();
+      traceBukharaDome(hw, hh);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.86;
+    if (rimA > 0.01 && hw > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(45, 212, 191, ${(rimA * 0.52).toFixed(3)})`;
+      ctx.lineWidth = 16;
+      traceBukharaDome(hw, hh);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceBukharaDome(hw * 0.94, hh * 0.94), rimA, 1.08);
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const apexY = cy - hh * 1.04;
+      for (let ri = 0; ri < 8; ri++) {
+        const ang = (ri / 8) * Math.PI * 2 + e * 0.5;
+        const rLen = 14 + 10 * rimA;
+        ctx.strokeStyle = `rgba(253, 230, 138, ${(rimA * 0.58).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * 4, apexY + Math.sin(ang) * 4);
+        ctx.lineTo(cx + Math.cos(ang) * rLen, apexY + Math.sin(ang) * rLen);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "cordoba_amber_arch_curtain") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const halfGap = W * 0.58 * e;
+    const cx = W * 0.5;
+    const archBow = W * 0.10 * smoothBell(t);
+    const traceCurtainAperture = (g: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - g, 0);
+      ctx.lineTo(cx + g, 0);
+      ctx.quadraticCurveTo(cx + g + archBow, H * 0.48, cx + g, H);
+      ctx.lineTo(cx - g, H);
+      ctx.quadraticCurveTo(cx - g - archBow, H * 0.48, cx - g, 0);
+      ctx.closePath();
+    };
+    if (halfGap > 1) {
+      ctx.save();
+      traceCurtainAperture(halfGap);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.85;
+    if (rimA > 0.01 && halfGap > 2) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(245, 158, 11, ${(rimA * 0.46).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfGap, 0);
+      ctx.quadraticCurveTo(cx - halfGap - archBow, H * 0.48, cx - halfGap, H);
+      ctx.moveTo(cx + halfGap, 0);
+      ctx.quadraticCurveTo(cx + halfGap + archBow, H * 0.48, cx + halfGap, H);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(cx - halfGap, 0);
+          ctx.quadraticCurveTo(cx - halfGap - archBow, H * 0.48, cx - halfGap, H);
+          ctx.moveTo(cx + halfGap, 0);
+          ctx.quadraticCurveTo(cx + halfGap + archBow, H * 0.48, cx + halfGap, H);
+        },
+        rimA,
+        1.05,
+      );
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "obsidian_kufic_brass_sweep") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const diagSpan = W + H * 0.42;
+    const sweepPos = -H * 0.24 + e * (diagSpan + H * 0.48);
+    const curveBow = W * 0.12 * smoothBell(t);
+    const traceKuficSweep = (s: number) => {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(s, 0);
+      ctx.quadraticCurveTo(s - H * 0.16 + curveBow, H * 0.5, s - H * 0.34, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+    };
+    if (e > 0.002) {
+      ctx.save();
+      traceKuficSweep(sweepPos);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.86;
+    if (rimA > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(217, 164, 65, ${(rimA * 0.50).toFixed(3)})`;
+      ctx.lineWidth = 15;
+      ctx.beginPath();
+      ctx.moveTo(sweepPos, 0);
+      ctx.quadraticCurveTo(sweepPos - H * 0.16 + curveBow, H * 0.5, sweepPos - H * 0.34, H);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(sweepPos, 0);
+          ctx.quadraticCurveTo(sweepPos - H * 0.16 + curveBow, H * 0.5, sweepPos - H * 0.34, H);
+        },
+        rimA,
+        1.10,
+      );
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "qibla_armillary_azimuth_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.56, H * 0.58);
+    const r = e * maxR;
+    const rot = e * Math.PI * 0.42;
+    const bell = smoothBell(t);
+    const traceArmillary = (rad: number) => {
+      ctx.beginPath();
+      const segs = 40;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2 + rot;
+        const lobe = 1 + 0.07 * Math.cos(a * 4) * bell;
+        const px = cx + Math.cos(a) * rad * lobe;
+        const py = cy + Math.sin(a) * rad * lobe;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 1) {
+      ctx.save();
+      traceArmillary(r);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = bell * 0.84;
+    if (rimA > 0.01 && r > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(52, 211, 153, ${(rimA * 0.42).toFixed(3)})`;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, r * 0.88, r * 0.38, rot, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceArmillary(r), rimA, 1.06);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "emerald_fanous_sanctuary_veil") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const bell = smoothBell(t);
+    const sweepY = H * (1 - e);
+    const archCurve = H * 0.085 * bell;
+    const traceFanousVeil = (yEdge: number) => {
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, yEdge);
+      ctx.quadraticCurveTo(W * 0.5, yEdge - archCurve, W, yEdge);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+    };
+    if (e > 0.005) {
+      ctx.save();
+      traceFanousVeil(sweepY);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = bell * 0.84;
+    if (rimA > 0.01 && e > 0.01 && e < 0.99) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(110, 231, 183, ${(rimA * 0.44).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(0, sweepY);
+      ctx.quadraticCurveTo(W * 0.5, sweepY - archCurve, W, sweepY);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(0, sweepY);
+          ctx.quadraticCurveTo(W * 0.5, sweepY - archCurve, W, sweepY);
+        },
+        rimA,
+        1.04,
+      );
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "iznik_octagram_tile_parting") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.56 * e;
+    const crownDrop = H * 0.10 * smoothBell(t);
+    const traceIznikPart = (hw: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - hw, 0);
+      ctx.quadraticCurveTo(cx, crownDrop, cx + hw, 0);
+      ctx.lineTo(cx + hw, H);
+      ctx.quadraticCurveTo(cx, H - crownDrop, cx - hw, H);
+      ctx.closePath();
+    };
+    if (halfW > 1) {
+      ctx.save();
+      traceIznikPart(halfW);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.84;
+    if (rimA > 0.01 && halfW > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(94, 234, 212, ${(rimA * 0.42).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, 0);
+      ctx.lineTo(cx - halfW, H);
+      ctx.moveTo(cx + halfW, 0);
+      ctx.lineTo(cx + halfW, H);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(cx - halfW, 0);
+          ctx.lineTo(cx - halfW, H);
+          ctx.moveTo(cx + halfW, 0);
+          ctx.lineTo(cx + halfW, H);
+        },
+        rimA,
+        1.04,
+      );
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "cordoba_sundial_gnomon_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const maxR = Math.hypot(W, H) * 0.64;
+    const r = maxR * e;
+    const rot = e * 0.52;
+    const traceSundialIris = (rad: number, ang: number) => {
+      ctx.beginPath();
+      const segs = 36;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2 + ang;
+        const lobe = 1 + 0.055 * Math.cos(a * 8) * smoothBell(t);
+        const px = cx + Math.cos(a) * rad * lobe;
+        const py = cy + Math.sin(a) * rad * lobe;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 1) {
+      ctx.save();
+      traceSundialIris(r, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.88;
+    if (rimA > 0.01 && r > 4) {
+      strokeOpticalGoldRim(() => traceSundialIris(r, rot), rimA, 1.06);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "cedar_muqarnas_star_veil") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const maxR = Math.hypot(W, H) * 0.68;
+    const r = maxR * e;
+    const rot = e * 0.36;
+    const traceMuqarnasStar = (rad: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? rad : rad * 0.76;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 1) {
+      ctx.save();
+      traceMuqarnasStar(r, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.86;
+    if (rimA > 0.01 && r > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(245, 158, 11, ${(rimA * 0.44).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      traceMuqarnasStar(r, rot);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceMuqarnasStar(r * 0.90, -rot * 0.4), rimA, 1.02);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "kufic_parchment_arch_unfurl") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.56 * e;
+    const archDip = H * 0.09 * smoothBell(t);
+    const traceKuficUnfurl = (hw: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - hw, 0);
+      ctx.quadraticCurveTo(cx, archDip, cx + hw, 0);
+      ctx.lineTo(cx + hw, H);
+      ctx.quadraticCurveTo(cx, H - archDip, cx - hw, H);
+      ctx.closePath();
+    };
+    if (halfW > 1) {
+      ctx.save();
+      traceKuficUnfurl(halfW);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.84;
+    if (rimA > 0.01 && halfW > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(253, 224, 132, ${(rimA * 0.44).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, 0);
+      ctx.lineTo(cx - halfW, H);
+      ctx.moveTo(cx + halfW, 0);
+      ctx.lineTo(cx + halfW, H);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(cx - halfW, 0);
+          ctx.lineTo(cx - halfW, H);
+          ctx.moveTo(cx + halfW, 0);
+          ctx.lineTo(cx + halfW, H);
+        },
+        rimA,
+        1.04,
+      );
     }
     if (t > 0.96) {
       ctx.save();

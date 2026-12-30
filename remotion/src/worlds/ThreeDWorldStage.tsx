@@ -337,12 +337,90 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
-        {/* Pass 44: Low-poly suspended Cordoba alabaster-and-bronze horseshoe sanctuary sconces with C∞ pendulum breath */}
+        {/* Pass 44: Low-poly suspended Bukhara turquoise-and-gold octagonal dome crown lantern rings with C∞ harmonic sway */}
+        {[-2.86, 2.86].map((bx, bi) => {
+          const bSway = Math.sin(tSec * 0.98 + bi * 2.1) * 0.20;
+          const bGlow = 0.86 + 0.14 * Math.sin(tSec * 2.4 + bi * 1.5);
+          return (
+            <group key={`pass44-bukhara-dome-ring-${bi}`} position={[bx, 2.12, -6.9]} rotation={[0.12, bSway, 0]}>
+              <mesh>
+                <torusGeometry args={[0.21, 0.020, 6, 16]} />
+                <meshStandardMaterial
+                  color="#2DD4BF"
+                  emissive="#0D9488"
+                  emissiveIntensity={0.62 * bGlow}
+                  metalness={0.78}
+                  roughness={0.22}
+                />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.080, 0]} />
+                <meshStandardMaterial
+                  color="#FDE68A"
+                  emissive="#D97706"
+                  emissiveIntensity={0.92 * bGlow}
+                  metalness={0.42}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
+        {/* Pass 44: Symmetrical low-poly brass-and-emerald sanctuary courtyard fanous octagrams with C∞ gentle sway */}
+        {[-1.56, 1.56].map((fx, fi) => {
+          const swayZ = Math.sin(tSec * 1.05 + fi * 1.9) * 0.06;
+          const fGlow = 0.85 + 0.15 * Math.sin(tSec * 2.5 + fi * 1.4);
+          return (
+            <group key={`pass44-emerald-fanous-${fi}`} position={[fx, 1.72, -4.65]} rotation={[0, 0, swayZ]}>
+              <mesh position={[0, 0.14, 0]}>
+                <coneGeometry args={[0.12, 0.14, 8]} />
+                <meshStandardMaterial color="#D9A441" metalness={0.86} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.13, 0]} />
+                <meshStandardMaterial
+                  color="#6EE7B7"
+                  emissive="#10B981"
+                  emissiveIntensity={0.94 * fGlow}
+                  metalness={0.32}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
+        {/* Pass 45: Symmetrical low-poly pierced-brass Cordoba crescent sanctuary qandils with C∞ pendulum sway */}
+        {[-2.18, 2.18].map((cx3, ci3) => {
+          const cSway = Math.sin(tSec * 1.18 + ci3 * 1.7) * 0.055;
+          const cGlow = 0.86 + 0.14 * Math.sin(tSec * 2.35 + ci3 * 1.5);
+          return (
+            <group key={`pass45-cordoba-qandil-${ci3}`} position={[cx3, 2.08, -5.05]} rotation={[0, 0, cSway]}>
+              <mesh position={[0, 0.16, 0]}>
+                <coneGeometry args={[0.11, 0.13, 8]} />
+                <meshStandardMaterial color="#B45309" metalness={0.86} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <sphereGeometry args={[0.115, 8, 8]} />
+                <meshStandardMaterial
+                  color="#FDE68A"
+                  emissive="#F59E0B"
+                  emissiveIntensity={0.96 * cGlow}
+                  metalness={0.26}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
+        {/* Pass 47: Low-poly suspended Cordoba alabaster-and-bronze horseshoe sanctuary sconces with C∞ pendulum breath */}
         {[-2.62, 2.62].map((cx3, ci) => {
           const cSway = Math.sin(tSec * 0.98 + ci * 1.7) * 0.18;
           const cGlow = 0.88 + 0.12 * Math.sin(tSec * 2.4 + ci * 1.5);
           return (
-            <group key={`pass44-cordoba-alabaster-sconce-${ci}`} position={[cx3, 1.96, -6.8]} rotation={[0.12, cSway, 0]}>
+            <group key={`pass47-cordoba-alabaster-sconce-${ci}`} position={[cx3, 1.96, -6.8]} rotation={[0.12, cSway, 0]}>
               <mesh>
                 <torusGeometry args={[0.18, 0.018, 6, 16]} />
                 <meshStandardMaterial
