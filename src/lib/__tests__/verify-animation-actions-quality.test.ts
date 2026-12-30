@@ -216,6 +216,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "bind_gilded_hadith_codex", "raise_emerald_courtyard_fanous", "present_warm_saffron_dates_sofra",
   "calibrate_cordoba_brass_sundial", "pour_damascus_orange_blossom_ewer", "inlay_cedar_muqarnas_star",
   "unfurl_kufic_scroll_lectern", "hoist_cordoba_crescent_qandil", "serve_warm_pistachio_halwa_sofra",
+  "pour_cardamom_rose_dallah", "polish_bukhara_turquoise_dome_finial", "inscribe_cordoba_gold_thuluth_panel",
+  "hoist_damascus_amber_qandil", "water_courtyard_citrus_sapling", "offer_warm_honey_sesame_halwa_tray",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [

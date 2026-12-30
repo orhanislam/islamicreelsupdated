@@ -325,7 +325,7 @@ async function run() {
   }
   console.log("  • All 4 Pass 44 Noor choreographies (189) & 4 Real-Action scenes (198) verified ... OK");
 
-  // 6. Verify inventory & 104-beat density & Remotion Pass 44 guards
+  // 6. Verify inventory & 108-beat density & Remotion Pass 44 guards
   assert.ok(DAWAH_LIGHTING_MOODS.length >= 116, `Expected >= 116 Dawah moods, got ${DAWAH_LIGHTING_MOODS.length}`);
   assert.ok(ALL_CINEMA_TRANSITIONS.length >= 185, `Expected >= 185 cinema transitions, got ${ALL_CINEMA_TRANSITIONS.length}`);
   const longScript212s = Array.from(

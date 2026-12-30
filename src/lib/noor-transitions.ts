@@ -102,7 +102,9 @@ export type NoorTransitionKind =
   | "emerald_fanous_prism_bloom"
   | "qibla_armillary_meridian_sweep"
   | "cordoba_crescent_qandil_bloom"
-  | "cordoba_marquetry_arch_curtain";
+  | "cordoba_marquetry_arch_curtain"
+  | "bukhara_turquoise_star_prism"
+  | "cordoba_amber_colonnade_curtain";
 
 /**
  * Resolves silky 28-68 frame (@60fps) adaptive transition duration for Noor Cinema shots,
@@ -121,7 +123,9 @@ export function resolveNoorTransitionDurationSec(
     base = 1.133; // 68 intermediate frames @ 60fps for Pass 45 Cordoba crescent qandil bloom & marquetry arch curtain
   } else if (
     kind === "emerald_fanous_prism_bloom" ||
-    kind === "qibla_armillary_meridian_sweep"
+    kind === "qibla_armillary_meridian_sweep" ||
+    kind === "bukhara_turquoise_star_prism" ||
+    kind === "cordoba_amber_colonnade_curtain"
   ) {
     base = 1.100; // 66 intermediate frames @ 60fps for Pass 44 emerald fanous prism bloom & Qibla armillary meridian sweep
   } else if (
@@ -339,6 +343,8 @@ export function pickTransitionKind(
     const starCycle: readonly NoorTransitionKind[] = [
       "cordoba_crescent_qandil_bloom",
       "emerald_fanous_prism_bloom",
+      "bukhara_turquoise_star_prism",
+      "cordoba_amber_colonnade_curtain",
       "samarkand_lapis_star_bloom",
       "qayrawan_mihrab_amber_curtain",
       "jade_mishkat_emerald_prism",
@@ -4682,6 +4688,107 @@ export function renderShotTransition(params: {
       ctx.strokeStyle = hexAlpha("#FFF8DC", pulse * 0.66);
       ctx.lineWidth = 5.5;
       traceQayrawanArch(halfW * 0.88, halfH * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "bukhara_turquoise_star_prism") {
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const maxR = Math.hypot(W, H) * 0.68;
+    const rad = maxR * ease;
+    const rot = ease * 0.46;
+    const pulse = Math.sin(u * Math.PI);
+    const traceBukharaStar = (r: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? r : r * 0.74;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceBukharaStar(rad, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#2DD4BF", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceBukharaStar(rad, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FDE68A", pulse * 0.70);
+      ctx.lineWidth = 5.5;
+      traceBukharaStar(rad * 0.86, -rot * 0.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "cordoba_amber_colonnade_curtain") {
+    const cx = W * 0.5;
+    const halfGap = W * 0.58 * ease;
+    const bow = W * 0.11 * Math.sin(u * Math.PI);
+    const pulse = Math.sin(u * Math.PI);
+    const traceCordobaCurtain = (g: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - g, 0);
+      ctx.lineTo(cx + g, 0);
+      ctx.quadraticCurveTo(cx + g + bow, H * 0.5, cx + g, H);
+      ctx.lineTo(cx - g, H);
+      ctx.quadraticCurveTo(cx - g - bow, H * 0.5, cx - g, 0);
+      ctx.closePath();
+    };
+    if (halfGap > 2) {
+      ctx.save();
+      traceCordobaCurtain(halfGap);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfGap > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F59E0B", pulse * 0.48);
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfGap, 0);
+      ctx.quadraticCurveTo(cx - halfGap - bow, H * 0.5, cx - halfGap, H);
+      ctx.moveTo(cx + halfGap, 0);
+      ctx.quadraticCurveTo(cx + halfGap + bow, H * 0.5, cx + halfGap, H);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FFF8DC", pulse * 0.68);
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfGap * 0.92, 0);
+      ctx.quadraticCurveTo(cx - halfGap * 0.92 - bow * 0.85, H * 0.5, cx - halfGap * 0.92, H);
+      ctx.moveTo(cx + halfGap * 0.92, 0);
+      ctx.quadraticCurveTo(cx + halfGap * 0.92 + bow * 0.85, H * 0.5, cx + halfGap * 0.92, H);
       ctx.stroke();
       ctx.restore();
     }

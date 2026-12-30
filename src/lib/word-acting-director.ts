@@ -151,7 +151,10 @@ export type ActorBeatKind =
   | "raise_emerald_fanous_act"
   | "calibrate_cordoba_sundial_act"
   | "hoist_cordoba_qandil_act"
-  | "serve_pistachio_halwa_act";
+  | "serve_pistachio_halwa_act"
+  | "polish_bukhara_finial_act"
+  | "inscribe_thuluth_panel_act"
+  | "hoist_amber_qandil_act";
 
 
 export type StageEventKind =
@@ -289,7 +292,10 @@ export type StageEventKind =
   | "emerald_fanous_sanctuary_rays"
   | "cordoba_sundial_shadow_rays"
   | "cordoba_qandil_amber_halo"
-  | "pistachio_halwa_hospitality_motes";
+  | "pistachio_halwa_hospitality_motes"
+  | "bukhara_turquoise_dome_rays"
+  | "cordoba_amber_arch_caustics"
+  | "damascus_qandil_lantern_bloom";
 
 
 export interface WordActingBeat {
@@ -1008,6 +1014,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(нефрит.*мишкат|нефрит.*фенер|двор.*нефрит|нефрит)/iu,
     actorKind: "kindle_jade_mishkat_act",
     stageKind: "jade_mishkat_sanctuary_rays",
+    priority: 10,
+  },
+  {
+    re: /^(бухар.*тюркоаз|купол.*полумесец|пясъчник.*шпил|бухар)/iu,
+    actorKind: "polish_bukhara_finial_act",
+    stageKind: "bukhara_turquoise_dome_rays",
+    priority: 10,
+  },
+  {
+    re: /^(кордоб.*сулюс|позлат.*сулюс|кедр.*статив|кордоб)/iu,
+    actorKind: "inscribe_thuluth_panel_act",
+    stageKind: "cordoba_amber_arch_caustics",
+    priority: 10,
+  },
+  {
+    re: /^(дамаск.*кехлибар.*кандил|издиг.*кехлибар.*кандил|орехов.*стойк.*кандил)/iu,
+    actorKind: "hoist_amber_qandil_act",
+    stageKind: "damascus_qandil_lantern_bloom",
     priority: 10,
   },
   {

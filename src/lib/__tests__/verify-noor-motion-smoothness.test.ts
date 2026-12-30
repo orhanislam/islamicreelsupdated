@@ -210,6 +210,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "calibrate_sanctuary_cordoba_sundial",
   "hoist_cordoba_crescent_qandil_crane",
   "unfurl_cedar_kufic_scroll_lectern",
+  "share_honey_halwa_dallah_hospitality",
+  "polish_bukhara_turquoise_finial_sanctuary",
+  "hoist_damascus_amber_qandil_arch",
+  "inscribe_cordoba_thuluth_sanctuary",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [
