@@ -55,6 +55,8 @@ export type NoorTransitionKind =
   | "kufic_scroll_unfurl_dissolve"
   | "candelabra_amber_veil_bloom"
   | "aqueduct_prism_ribbon_dissolve"
+  | "starlight_muqarnas_halo_bloom"
+  | "oasis_mirror_ripple_curtain"
   | "astrolabe_star_wheel_iris"
   | "caravanserai_arch_ribbon_dissolve";
 
@@ -68,8 +70,13 @@ export function resolveNoorTransitionDurationSec(
 ): number {
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
-  if (kind === "astrolabe_star_wheel_iris" || kind === "caravanserai_arch_ribbon_dissolve") {
-    base = 0.767; // 46 intermediate frames @ 60fps for Pass 22 astrolabe star wheel iris & caravanserai arch ribbon dissolves
+  if (
+    kind === "astrolabe_star_wheel_iris" ||
+    kind === "caravanserai_arch_ribbon_dissolve" ||
+    kind === "starlight_muqarnas_halo_bloom" ||
+    kind === "oasis_mirror_ripple_curtain"
+  ) {
+    base = 0.767; // 46 intermediate frames @ 60fps for Pass 22/23 astrolabe star wheel, caravanserai arch ribbon, starlight muqarnas & oasis mirror dissolves
   } else if (kind === "candelabra_amber_veil_bloom" || kind === "aqueduct_prism_ribbon_dissolve") {
     base = 0.733; // 44 intermediate frames @ 60fps for Pass 18/21 candelabra amber veil & aqueduct prism ribbon dissolves
   } else if (kind === "mashrabiya_prism_curtain_reveal" || kind === "kufic_scroll_unfurl_dissolve") {
@@ -214,6 +221,7 @@ export function pickTransitionKind(
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
       "astrolabe_star_wheel_iris",
+      "starlight_muqarnas_halo_bloom",
       "arabesque_star_iris_bloom",
       "celestial_astrolabe_bloom_iris",
       "zellige_diamond_veil_bloom",
@@ -230,6 +238,7 @@ export function pickTransitionKind(
   ) {
     const dawnCycle: readonly NoorTransitionKind[] = [
       "caravanserai_arch_ribbon_dissolve",
+      "oasis_mirror_ripple_curtain",
       "aqueduct_prism_ribbon_dissolve",
       "clepsydra_ripple_veil_dissolve",
       "zamzam_caustic_ripple_bloom",
@@ -2363,6 +2372,129 @@ export function renderShotTransition(params: {
         else ctx.lineTo(wx, y);
       }
       ctx.stroke();
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "starlight_muqarnas_halo_bloom") {
+    const pulse = smoothBell(u);
+    const irisEase = smootherstep01(u);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.56, H * 0.56);
+    const r = irisEase * maxR;
+
+    if (r > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004 && r > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.48);
+      ctx.lineWidth = 22;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = hexAlpha("#FFF6D4", pulse * 0.62);
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Secondary inner 8-point celestial star rim
+      ctx.translate(cx, cy);
+      ctx.rotate(irisEase * Math.PI * 0.25);
+      const starR = r * 0.72;
+      ctx.strokeStyle = hexAlpha("#FFE8A6", pulse * 0.36);
+      ctx.lineWidth = 3.2;
+      for (let sq = 0; sq < 2; sq++) {
+        ctx.save();
+        ctx.rotate((sq * Math.PI) / 4);
+        ctx.strokeRect(-starR * 0.62, -starR * 0.62, starR * 1.24, starR * 1.24);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "oasis_mirror_ripple_curtain") {
+    const pulse = smoothBell(u);
+    const waveEase = smootherstep01(u);
+    const halfH = H * 0.54 * waveEase;
+    const cy = H * 0.5;
+    const rippleAmp = 24 * pulse;
+
+    if (halfH > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, cy - halfH);
+      for (let x = 0; x <= W; x += 60) {
+        const nx = x / W;
+        const wy = cy - halfH + Math.sin(nx * Math.PI * 3.0 + waveEase * 2.6) * rippleAmp;
+        ctx.lineTo(x, wy);
+      }
+      for (let x = W; x >= 0; x -= 60) {
+        const nx = x / W;
+        const wy = cy + halfH - Math.sin(nx * Math.PI * 3.0 + waveEase * 2.6) * rippleAmp;
+        ctx.lineTo(x, wy);
+      }
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004 && halfH > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (const sign of [-1, 1]) {
+        ctx.strokeStyle = hexAlpha("#B8F4FF", pulse * 0.44);
+        ctx.lineWidth = 18;
+        ctx.beginPath();
+        for (let x = 0; x <= W; x += 60) {
+          const nx = x / W;
+          const wy = cy + sign * halfH - sign * Math.sin(nx * Math.PI * 3.0 + waveEase * 2.6) * rippleAmp;
+          if (x === 0) ctx.moveTo(x, wy);
+          else ctx.lineTo(x, wy);
+        }
+        ctx.stroke();
+
+        ctx.strokeStyle = hexAlpha("#FFF6D2", pulse * 0.58);
+        ctx.lineWidth = 5.5;
+        ctx.beginPath();
+        for (let x = 0; x <= W; x += 60) {
+          const nx = x / W;
+          const wy = cy + sign * halfH - sign * Math.sin(nx * Math.PI * 3.0 + waveEase * 2.6) * rippleAmp;
+          if (x === 0) ctx.moveTo(x, wy);
+          else ctx.lineTo(x, wy);
+        }
+        ctx.stroke();
+      }
       ctx.restore();
     }
 

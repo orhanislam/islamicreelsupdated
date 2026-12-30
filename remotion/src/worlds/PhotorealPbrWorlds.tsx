@@ -301,6 +301,28 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 <cylinderGeometry args={[0.04, 0.09, 0.28, 16]} />
                 <meshStandardMaterial color="#F2C44E" roughness={0.22} metalness={0.88} />
               </mesh>
+              {/* Pass 22: Deterministic C∞ rising warm steam wisps above brass Dallah hospitality pot */}
+              {[0, 1, 2].map((wi) => {
+                const wLoop = (((tSec * 0.42 + wi * 0.333) % 1) + 1) % 1;
+                const wSin = Math.sin(wLoop * Math.PI);
+                return (
+                  <mesh
+                    key={`dallah-steam-${wi}`}
+                    position={[-0.05 + Math.sin(tSec * 1.6 + wi * 2.1) * 0.04, 0.92 + wLoop * 0.48, 0]}
+                    rotation={[Math.PI / 2, 0, 0]}
+                    scale={0.6 + wLoop * 0.9}
+                  >
+                    <ringGeometry args={[0.028, 0.042, 12]} />
+                    <meshBasicMaterial
+                      color="#FFF7DF"
+                      transparent
+                      opacity={wSin * wSin * 0.26}
+                      side={THREE.DoubleSide}
+                      depthWrite={false}
+                    />
+                  </mesh>
+                );
+              })}
             </group>
           </group>
         ) : (

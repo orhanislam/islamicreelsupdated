@@ -197,9 +197,12 @@ export function resolveTransitionDurationSec(
   if (
     transition === "astrolabe_celestial_ring_aperture" ||
     transition === "damascene_muqarnas_cascade_wipe" ||
-    transition === "crescent_minaret_dawn_curtain"
+    transition === "crescent_minaret_dawn_curtain" ||
+    transition === "mihrab_muqarnas_prism_curtain" ||
+    transition === "crescent_astrolabe_horizon_iris" ||
+    transition === "sanctuary_qandil_gold_veil"
   ) {
-    base = 0.667; // 40 intermediate frames @ 60fps for Pass 22 celestial astrolabe aperture, Damascene muqarnas cascade & minaret dawn curtain
+    base = 0.667; // 40 intermediate frames @ 60fps for Pass 22/23 celestial astrolabe, Damascene muqarnas, minaret dawn & sanctuary qandil transitions
   } else if (
     transition === "andalusian_courtyard_arch_bloom" ||
     transition === "qibla_meridian_radial_sweep" ||

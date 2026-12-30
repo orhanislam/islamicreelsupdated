@@ -708,7 +708,11 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
       rElbow: RIG_DUA.rElbow + duaSway * 0.6,
     };
     rig = blendRig(realAction === "wake_fajr_dawn" ? RIG_KNEEL : RIG_IDLE, baseDua, raiseU);
-  } else if (realAction === "give_sadaqah") {
+  } else if (
+    realAction === "give_sadaqah" ||
+    realAction === "offer_iftar_dates_brother" ||
+    realAction === "share_charity_bowl_brother"
+  ) {
     showSecond = true;
     const approach = clamp01(p / 0.45);
     const settleBlend = easeInOut(clamp01((p - 0.36) / 0.14));
@@ -718,6 +722,23 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     const giveRig = blendRig(RIG_IDLE, RIG_GIVE, handoff);
     rig = blendRig(makeWalkRig(phase, { carry: true }), giveRig, settleBlend);
     secondRig = blendRig(RIG_IDLE, RIG_RECEIVE, handoff);
+  } else if (realAction === "kindle_sanctuary_beacon_torch") {
+    curX = cx - 42;
+    curFacing = 1;
+    const igniteU = easeInOut(clamp01((p - 0.12) / 0.48));
+    const flameHold = Math.sin(tSec * 2.6) * 0.045 * igniteU;
+    const kindleRig: SvgPoseRig = {
+      ...RIG_IDLE,
+      pelvisDrop: 3,
+      torsoLean: 0.12 - igniteU * 0.04,
+      headTilt: -0.22 * igniteU,
+      lShoulder: -0.22,
+      lElbow: 0.48,
+      rShoulder: 1.92 + flameHold,
+      rElbow: 0.34 - flameHold * 0.6,
+      robeFlare: 0.18 + igniteU * 0.06,
+    };
+    rig = blendRig(RIG_IDLE, kindleRig, igniteU);
   } else if (realAction === "reconcile_two_brothers") {
     showSecond = true;
     // Start facing each other from distance (avoid abrupt 1-frame 180° flip!) -> hesitant pause -> warm walk together -> embrace/handshake!
@@ -1146,7 +1167,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           />
         )}
 
-        {/* Pass 22: Engraved brass mariner astrolabe with golden celestial sighting arcs */}
+        {/* Pass 23: Engraved brass mariner astrolabe with golden celestial sighting arcs */}
         {realAction === "calibrate_brass_astrolabe_sky" && (() => {
           const sightU = easeInOut(clamp01((p - 0.14) / 0.52));
           const ax = skMain.rHand.x + curFacing * 18;
@@ -1174,20 +1195,84 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           );
         })()}
 
-        {/* Give Sadaqah / Pass 18 Offer Iftar Dates / Pass 22 Share Charity Bread: luminous golden parcel or basket transferring smoothly from giver to receiver */}
-        {(realAction === "give_sadaqah" || realAction === "offer_iftar_dates_brother" || realAction === "share_charity_bread_brother") && skSecond && (() => {
+        {/* Give Sadaqah / Pass 18 Offer Iftar Dates / Pass 22 Share Charity Bowl / Pass 23 Share Charity Bread: luminous golden parcel, tray, bowl, or bread basket transferring smoothly from giver to receiver */}
+        {(realAction === "give_sadaqah" ||
+          realAction === "offer_iftar_dates_brother" ||
+          realAction === "share_charity_bowl_brother" ||
+          realAction === "share_charity_bread_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
           const arcLift = arcBell * arcBell;
           const gx = lerp(skMain.rHand.x, skSecond.rHand.x, transferU);
           const gy = lerp(skMain.rHand.y, skSecond.rHand.y, transferU) - arcLift * 28;
           const bridgeX = (curX + secondX) * 0.5;
+          const isBowl = realAction === "share_charity_bowl_brother";
           return (
             <g>
-              {/* Pass 18: Warm floor hospitality light bridge unifying both silhouettes */}
+              {/* Pass 18: Warm floor hospitality light bridge unifying both silhouettes (Pass 22 extended for charity bowl) */}
               <ellipse cx={bridgeX} cy={groundY + 3} rx={124 + arcLift * 36} ry={18} fill={rim} opacity={0.14 + transferU * 0.10} />
               <circle cx={gx} cy={gy} r={34 + arcLift * 20} fill={rim} opacity={0.28 + transferU * 0.16} />
-              <circle cx={gx} cy={gy} r={12} fill="#FFFBEB" stroke={rim} strokeWidth={3} />
+              {isBowl ? (
+                <g transform={`translate(${gx}, ${gy})`}>
+                  <path d="M -22 -4 Q -18 16 0 16 Q 18 16 22 -4 Z" fill="#FFF7DF" stroke={rim} strokeWidth={3} />
+                  <ellipse cx={0} cy={-4} rx={22} ry={6} fill={rim} opacity={0.85} />
+                  {[0, 1, 2].map((si) => {
+                    const sp = (((tSec * 0.72 + si * 0.333) % 1) + 1) % 1;
+                    const sSin = Math.sin(sp * Math.PI);
+                    return (
+                      <circle
+                        key={`bowl-steam-${si}`}
+                        cx={(si - 1) * 10 + Math.sin(tSec * 2.4 + si) * 4}
+                        cy={-12 - sp * 46}
+                        r={3 + sSin * 4}
+                        fill="#FFFDF2"
+                        opacity={sSin * sSin * 0.55}
+                      />
+                    );
+                  })}
+                </g>
+              ) : (
+                <circle cx={gx} cy={gy} r={12} fill="#FFFBEB" stroke={rim} strokeWidth={3} />
+              )}
+            </g>
+          );
+        })()}
+
+        {/* Pass 22: Kindle Sanctuary Beacon Torch — carved brass courtyard torch with C∞ flame ignition & rising ember motes */}
+        {realAction === "kindle_sanctuary_beacon_torch" && (() => {
+          const igniteU = easeInOut(clamp01((p - 0.24) / 0.44));
+          const tx = curX + curFacing * 124;
+          const flameBreath = 0.85 + 0.15 * Math.sin(tSec * 4.4);
+          return (
+            <g>
+              <ellipse cx={tx} cy={groundY + 3} rx={76 + igniteU * 58} ry={15 + igniteU * 9} fill={rim} opacity={0.12 + igniteU * 0.18 * flameBreath} />
+              <line x1={tx} y1={groundY} x2={tx} y2={groundY - 210} stroke={rim} strokeWidth={9} strokeLinecap="round" />
+              <polygon points={`${tx - 24},${groundY - 214} ${tx + 24},${groundY - 214} ${tx + 14},${groundY - 190} ${tx - 14},${groundY - 190}`} fill={palette.cardBg} stroke={rim} strokeWidth={3} />
+              {igniteU > 0.01 && (
+                <g opacity={igniteU}>
+                  <circle cx={tx} cy={groundY - 234} r={54 * igniteU * flameBreath} fill={rim} opacity={0.28} />
+                  <path
+                    d={`M ${tx} ${groundY - 216 - 46 * igniteU * flameBreath} Q ${tx + 16} ${groundY - 230} ${tx} ${groundY - 214} Q ${tx - 16} ${groundY - 230} ${tx} ${groundY - 216 - 46 * igniteU * flameBreath} Z`}
+                    fill="#FFF7D4"
+                    stroke={rim}
+                    strokeWidth={2.4}
+                  />
+                  {[0, 1, 2].map((ei) => {
+                    const ep = (((tSec * 0.68 + ei * 0.333) % 1) + 1) % 1;
+                    const eSin = Math.sin(ep * Math.PI);
+                    return (
+                      <circle
+                        key={`beacon-ember-${ei}`}
+                        cx={tx + Math.sin(tSec * 2.2 + ei * 1.9) * 18}
+                        cy={groundY - 242 - ep * 96}
+                        r={2.8 * eSin + 0.8}
+                        fill="#FFF8D6"
+                        opacity={eSin * eSin * 0.78 * igniteU}
+                      />
+                    );
+                  })}
+                </g>
+              )}
             </g>
           );
         })()}

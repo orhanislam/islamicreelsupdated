@@ -117,15 +117,30 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
         }}
       />
 
-      {/* Soft cinematic beat-boundary velvet bridge with subtle warm optical bloom (keeps title/subtitles crisp above) */}
+      {/* Soft cinematic beat-boundary velvet bridge with Pass 22 warm golden optical horizon ribbon (keeps title/subtitles crisp above) */}
       {beatBridgeAlpha > 0.005 && (
         <AbsoluteFill
           style={{
-            background: `radial-gradient(circle at 50% 48%, rgba(245, 200, 102, ${(beatBridgeAlpha * 0.14).toFixed(3)}) 0%, ${edl.palette.bgOuter || "#070B14"} 76%)`,
+            background: `radial-gradient(circle at 50% 48%, rgba(245, 200, 102, ${(beatBridgeAlpha * 0.16).toFixed(3)}) 0%, ${edl.palette.bgOuter || "#070B14"} 76%)`,
             opacity: beatBridgeAlpha,
             pointerEvents: "none",
           }}
-        />
+        >
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              left: "12%",
+              right: "12%",
+              top: "58%",
+              height: 3,
+              borderRadius: 999,
+              background: `linear-gradient(90deg, transparent 0%, ${edl.palette.accent || "#F5C76B"} 50%, transparent 100%)`,
+              opacity: Math.min(1, beatBridgeAlpha * 1.35),
+              transform: `scaleX(${(0.3 + 0.7 * Math.min(1, beatBridgeAlpha * 1.7)).toFixed(3)})`,
+            }}
+          />
+        </AbsoluteFill>
       )}
 
       {/* Layer 3: Herk Edit Kit Modular Motion Graphics Cards + Safe-Zone Chrome */}

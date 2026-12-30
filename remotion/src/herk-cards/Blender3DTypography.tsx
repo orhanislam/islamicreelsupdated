@@ -603,17 +603,19 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
           }}
         >
           {/* Pass 15: Soft C2-synced dark contrast scrim & warm golden halo behind active 3D subtitle block */}
+          {/* Pass 15: C2-eased ambient studio contrast halo behind active 3D Cyrillic subtitle stack */}
           {/* Pass 16: Soft C2-eased radial contrast bed behind active 3D Cyrillic subtitles (0% hard box edge) */}
+          {/* Pass 22: Unified single-pass studio contrast halo behind active 3D Cyrillic subtitles (0% double-bed muddiness) */}
           <div
             aria-hidden="true"
             style={{
               position: "absolute",
-              inset: "-28px -34px",
+              inset: "-26px -38px",
               borderRadius: 999,
               pointerEvents: "none",
-              opacity: Math.min(1, cueEnter * 1.15) * cueExitSmooth * 0.78,
+              opacity: Math.min(1, cueEnter * 1.15) * cueExitSmooth * 0.84,
               background:
-                "radial-gradient(ellipse 68% 62% at 50% 52%, rgba(5, 9, 18, 0.52) 0%, rgba(5, 9, 18, 0.22) 55%, rgba(5, 9, 18, 0) 100%)",
+                "radial-gradient(ellipse 70% 64% at 50% 52%, rgba(5, 9, 18, 0.58) 0%, rgba(5, 9, 18, 0.24) 56%, rgba(5, 9, 18, 0) 100%)",
             }}
           />
           <div
@@ -628,19 +630,6 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
               transform: `translateY(${cueTranslateY - (1 - cueExitSmooth) * 10}px) translateZ(${cueTranslateZ}px) rotateX(${cueRotateX}deg) rotateY(${Math.sin(tSec * 1.1) * 2.4}deg)`,
             }}
           >
-            {/* Pass 15: C2-eased ambient studio contrast halo behind active 3D Cyrillic subtitle stack */}
-            <div
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                inset: "-18px -42px",
-                borderRadius: 999,
-                background:
-                  "radial-gradient(ellipse 72% 68% at 50% 52%, rgba(5, 9, 18, 0.44) 0%, rgba(5, 9, 18, 0.16) 56%, rgba(5, 9, 18, 0) 100%)",
-                transform: "translateZ(-18px)",
-                pointerEvents: "none",
-              }}
-            />
             {/* Pass 18: C2-eased golden studio reflection hairline anchoring active 3D Cyrillic subtitle stack */}
             <div
               aria-hidden="true"

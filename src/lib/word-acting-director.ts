@@ -80,6 +80,9 @@ export type ActorBeatKind =
   | "polish_candelabra_act"
   | "offer_dates_tray_act"
   | "align_sundial_act"
+  | "kindle_beacon_act"
+  | "offer_charity_bowl_act"
+  | "carve_cedar_arch_act"
   | "sight_astrolabe_act"
   | "share_bread_basket_act"
   | "inlay_zellige_tile_act";
@@ -148,6 +151,9 @@ export type StageEventKind =
   | "candelabra_amber_flares"
   | "iftar_hospitality_lantern_glow"
   | "qibla_meridian_light_compass"
+  | "sanctuary_beacon_ember_rise"
+  | "oasis_channel_shimmer_stream"
+  | "muqarnas_celestial_gold_lattice"
   | "astrolabe_celestial_reticle_rings"
   | "charity_hearth_warmth_wisps"
   | "zellige_turquoise_prism_glints";
@@ -628,6 +634,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(слънч.*часов|меридиан|кибл.*часов|ориентир.*кибл)/iu,
     actorKind: "align_sundial_act",
     stageKind: "qibla_meridian_light_compass",
+    priority: 10,
+  },
+  {
+    re: /^(факел|висок.*светилник|пламък.*двор|искр.*нощ)/iu,
+    actorKind: "kindle_beacon_act",
+    stageKind: "sanctuary_beacon_ember_rise",
+    priority: 10,
+  },
+  {
+    re: /^(оазис|кладен.*ведро|купа.*ечемик|канал.*оазис)/iu,
+    actorKind: "offer_charity_bowl_act",
+    stageKind: "oasis_channel_shimmer_stream",
+    priority: 10,
+  },
+  {
+    re: /^(мукарнас|кедров.*гред|звезд.*свод|резбов.*арк)/iu,
+    actorKind: "carve_cedar_arch_act",
+    stageKind: "muqarnas_celestial_gold_lattice",
     priority: 10,
   },
   {
