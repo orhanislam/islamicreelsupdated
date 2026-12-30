@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "turquoise_mosaic_rosette_iris" ||
+    transition === "thuluth_gilded_folio_unfurl" ||
+    transition === "sundial_meridian_sweep_veil"
+  ) {
+    base = 0.900; // 54 intermediate frames @ 60fps for Pass 35 turquoise mosaic rosette iris, thuluth gilded folio unfurl & sundial meridian sweep veil
+  } else if (
     transition === "fanous_starlight_lattice_iris" ||
     transition === "waqf_parchment_emerald_unfurl" ||
     transition === "myrtle_courtyard_dew_veil"

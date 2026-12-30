@@ -181,6 +181,14 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
         }}
       />
 
+      {/* Pass 35: Subtle C∞ Damascus turquoise-gold twilight arch rim harmonizing 3D mosque vault & 2D storyteller contrast */}
+      <AbsoluteFill
+        style={{
+          background: `radial-gradient(ellipse 68% 20% at 50% 38%, rgba(94, 234, 212, ${(0.032 + 0.010 * Math.sin(tSec * 1.16 + 0.6)).toFixed(3)}) 0%, transparent 74%)`,
+          pointerEvents: "none",
+        }}
+      />
+
       {/* Pass 30: Subtle C∞ lower-arch golden ground-mist horizon feather unifying 3D floor & 2D actor shadow */}
       <AbsoluteFill
         style={{
