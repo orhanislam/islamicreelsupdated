@@ -538,6 +538,10 @@ export function pickTanzilWorldForScene(params: {
       raise_alabaster_mihrab_lantern_act: "tanzil_night_masjid",
       symbolic_cordoba_alabaster_archway: "tanzil_palm_courtyard",
       symbolic_baghdad_astrolabe_meridian: "tanzil_night_masjid",
+      share_fez_sfouf_brother: "tanzil_home_doorway",
+      hoist_fez_emerald_qandil_act: "tanzil_night_masjid",
+      symbolic_fez_cedar_octagram_arch: "tanzil_palm_courtyard",
+      symbolic_qayrawan_meridian_sphere: "tanzil_night_masjid",
       share_honey_halwa_brother: "tanzil_home_doorway",
       hoist_damascus_amber_qandil_scene: "tanzil_night_masjid",
       symbolic_bukhara_turquoise_dome_glow: "tanzil_palm_courtyard",
@@ -562,10 +566,15 @@ export function pickTanzilWorldForScene(params: {
       hoist_alhambra_qandil_act: "tanzil_night_masjid",
       symbolic_alhambra_muqarnas_arch: "tanzil_palm_courtyard",
       symbolic_granada_brass_quadrant: "tanzil_night_masjid",
+      share_maqrud_pastry_brother: "tanzil_home_doorway",
+      hoist_alhambra_qandil_hoist: "tanzil_night_masjid",
+      symbolic_granada_celestial_globe: "tanzil_palm_courtyard",
+      symbolic_alhambra_cobalt_qandil: "tanzil_night_masjid",
       share_baklava_sofra_brother: "tanzil_home_doorway",
       hoist_qayrawan_chandelier_act: "tanzil_night_masjid",
       symbolic_qayrawan_teak_minbar_arch: "tanzil_palm_courtyard",
       symbolic_samarkand_brass_sextant: "tanzil_night_masjid",
+
     };
     matched = actionToWorld[realAction] || null;
   }

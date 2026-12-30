@@ -161,9 +161,15 @@ export type ActorBeatKind =
   | "carve_cordoba_alabaster_act"
   | "pour_clove_orange_tea_act"
   | "adjust_baghdad_astrolabe_act"
+  | "engrave_fez_octagram_act"
+  | "pour_fez_mint_tea_act"
+  | "sight_qayrawan_meridian_act"
   | "inlay_alhambra_muqarnas_act"
   | "pour_isfahan_quince_tea_act"
   | "align_granada_quadrant_act"
+  | "tune_granada_globe_act"
+  | "hoist_alhambra_cobalt_qandil_act"
+  | "offer_maqrud_sofra_act"
   | "carve_qayrawan_minbar_act"
   | "pour_damascus_cardamom_act"
   | "calibrate_samarkand_sextant_act";
@@ -315,9 +321,15 @@ export type StageEventKind =
   | "cordoba_alabaster_golden_shafts"
   | "clove_orange_amber_steam_ribbon"
   | "baghdad_astrolabe_celestial_arcs"
+  | "fez_cedar_octagram_light_beams"
+  | "fez_mint_saffron_steam_wisp"
+  | "qayrawan_meridian_zenith_arcs"
   | "alhambra_muqarnas_gold_dust_beams"
   | "isfahan_saffron_quince_steam_plume"
   | "granada_quadrant_meridian_caustics"
+  | "granada_meridian_starlight_arcs"
+  | "alhambra_cobalt_qandil_beams"
+  | "maqrud_hospitality_amber_motes"
   | "qayrawan_minbar_cedar_light_motes"
   | "damascus_cardamom_rose_steam_veil"
   | "samarkand_sextant_meridian_beam";
@@ -1043,6 +1055,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(фес.*октаграм|октаграм.*кедр|гравир.*октаграм|октаграм)/iu,
+    actorKind: "engrave_fez_octagram_act",
+    stageKind: "fez_cedar_octagram_light_beams",
+    priority: 10,
+  },
+  {
+    re: /^(марокан.*чай|ментов.*шафран.*чай|фес.*чай|сфуф)/iu,
+    actorKind: "pour_fez_mint_tea_act",
+    stageKind: "fez_mint_saffron_steam_wisp",
+    priority: 10,
+  },
+  {
+    re: /^(кайруан.*меридиан|меридиан.*кръг|кайруан.*часовник|кайруан)/iu,
+    actorKind: "sight_qayrawan_meridian_act",
+    stageKind: "qayrawan_meridian_zenith_arcs",
+    priority: 10,
+  },
+  {
     re: /^(кордов.*алабаст|алабастр.*арк|дял.*алабаст|алабаст)/iu,
     actorKind: "carve_cordoba_alabaster_act",
     stageKind: "cordoba_alabaster_golden_shafts",
@@ -1307,6 +1337,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(гранад.*небесен.*глобус|небесен.*глобус|меридиан.*глобус)/iu,
+    actorKind: "tune_granada_globe_act",
+    stageKind: "granada_meridian_starlight_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(кобалт.*кандил|алхамбр.*кобалт.*кандил|гранад.*кобалт.*кандил)/iu,
+    actorKind: "hoist_alhambra_cobalt_qandil_act",
+    stageKind: "alhambra_cobalt_qandil_beams",
+    priority: 10,
+  },
+  {
+    re: /^(смокинов.*макруд|кедров.*софр.*макруд|шамфъстък.*макруд)/iu,
+    actorKind: "offer_maqrud_sofra_act",
+    stageKind: "maqrud_hospitality_amber_motes",
+    priority: 10,
+  },
+  {
     re: /^(кайруан.*минбар|тиков.*минбар|резб.*минбар)/iu,
     actorKind: "carve_qayrawan_minbar_act",
     stageKind: "qayrawan_minbar_cedar_light_motes",
@@ -1495,9 +1543,38 @@ function computeTargetsForBeat(
     case "pour_pomegranate_syrup_act":
     case "present_saffron_dates_act":
     case "serve_pistachio_halwa_act":
+    case "pour_clove_orange_tea_act":
+    case "pour_fez_mint_tea_act":
     case "offer_almond_briouat_act":
+    case "offer_maqrud_sofra_act":
+    case "pour_healing_honey":
+    case "serve_sunnah_dates":
+    case "pour_rosewater_mercy_act":
     case "pour_clove_orange_tea_act":
     case "pour_isfahan_quince_tea_act":
+    case "pour_charity_stream":
+    case "scatter_sadaqah_grain":
+    case "pour_rosewater_guest_act":
+    case "water_jasmine_act":
+    case "spread_saff_weave_act":
+    case "hoist_cistern_bucket_act":
+    case "tend_fountain_act":
+    case "present_parcel_act":
+    case "pour_zamzam_cup_act":
+    case "ladle_charity_broth_act":
+    case "calibrate_water_clock_act":
+    case "pour_oil_cruet_act":
+    case "offer_dates_tray_act":
+    case "offer_charity_bowl_act":
+    case "pour_ibrik_act":
+    case "pour_zamzam_act":
+    case "share_bread_basket_act":
+    case "measure_grain_sa_act":
+    case "water_sapling_act":
+    case "water_citrus_act":
+    case "draw_sabil_cup_act":
+    case "pour_cardamom_qahwa_act":
+    case "nurture_cypress_act":
     case "pour_damascus_cardamom_act":
     case "pour_mint_tea_act":
     case "pour_blossom_carafe_act":
@@ -1511,35 +1588,6 @@ function computeTargetsForBeat(
     case "sweep_sahn_rain_act":
     case "tend_olive_bough_act":
     case "nurture_myrtle_act":
-    case "pour_charity_stream":
-    case "scatter_sadaqah_grain":
-    case "fold_sajjadah_shukr_act":
-    case "scoop_fountain_water_act":
-    case "pour_healing_honey":
-    case "serve_sunnah_dates":
-    case "draw_well_water":
-    case "unroll_saff_runner_act":
-    case "pour_rosewater_mercy_act":
-    case "pour_rosewater_guest_act":
-    case "water_jasmine_act":
-    case "spread_saff_weave_act":
-    case "hoist_cistern_bucket_act":
-    case "tend_fountain_act":
-    case "present_parcel_act":
-    case "pour_zamzam_cup_act":
-    case "ladle_charity_broth_act":
-    case "pour_oil_cruet_act":
-    case "offer_dates_tray_act":
-    case "offer_charity_bowl_act":
-    case "pour_ibrik_act":
-    case "pour_zamzam_act":
-    case "share_bread_basket_act":
-    case "measure_grain_sa_act":
-    case "water_sapling_act":
-    case "water_citrus_act":
-    case "draw_sabil_cup_act":
-    case "pour_cardamom_qahwa_act":
-    case "nurture_cypress_act":
       return {
         gazeTarget: { x: actorX + facing * 124, y: shoulderY + 12 },
         ikHandTarget: {
@@ -1554,36 +1602,25 @@ function computeTargetsForBeat(
     case "align_qibla_armillary_act":
     case "calibrate_cordoba_sundial_act":
     case "align_sundial_act":
-    case "tune_fez_astrolabe_act":
-    case "adjust_baghdad_astrolabe_act":
-    case "align_granada_quadrant_act":
-    case "calibrate_samarkand_sextant_act":
     case "carve_cordoba_alabaster_act":
-    case "inlay_alhambra_muqarnas_act":
-    case "carve_qayrawan_minbar_act":
-    case "weave_amber_tasbih_act":
-    case "gild_lapis_tile_act":
+    case "adjust_baghdad_astrolabe_act":
     case "polish_bukhara_finial_act":
     case "inscribe_thuluth_panel_act":
-    case "inlay_pearl_rahle_act":
-    case "calibrate_mizan_scale_act":
-    case "unroll_waqf_scroll_act":
-    case "inscribe_thuluth_act":
-    case "polish_sundial_act":
-    case "open_qibla_box_act":
-    case "gild_scriptorium_act":
-    case "gild_kufic_folio_act":
-    case "carve_cedar_mihrab_act":
-    case "turn_sand_clepsydra_act":
-    case "illuminate_shamsa_act":
+    case "engrave_fez_octagram_act":
+    case "sight_qayrawan_meridian_act":
+    case "tune_fez_astrolabe_act":
+    case "align_granada_quadrant_act":
+    case "tune_granada_globe_act":
+    case "align_qibla_dial":
+    case "place_mushaf_rahle":
+    case "kindle_oud_mabkhara_act":
+    case "inscribe_kufic_wisdom_act":
+    case "inlay_alhambra_muqarnas_act":
     case "shatter_chains":
     case "carry_heavy_burden":
     case "set_keystone_pillar":
     case "clear_road_obstacle":
     case "drive_tawakkul_peg":
-    case "align_qibla_dial":
-    case "place_mushaf_rahle":
-    case "inscribe_kufic_wisdom_act":
     case "engrave_astrolabe_act":
     case "weigh_mizan_justice_act":
     case "stack_scholar_codices_act":
@@ -1591,7 +1628,6 @@ function computeTargetsForBeat(
     case "carve_cedar_act":
     case "align_qibla_compass_act":
     case "carve_minbar_cedar_act":
-    case "calibrate_water_clock_act":
     case "carve_cedar_star_act":
     case "carve_lattice_act":
     case "unfurl_kufic_scroll_act":
@@ -1603,6 +1639,21 @@ function computeTargetsForBeat(
     case "plumb_arch_mason_act":
     case "carve_sandstone_rosette_act":
     case "inscribe_kufic_act":
+    case "carve_qayrawan_minbar_act":
+    case "calibrate_samarkand_sextant_act":
+    case "weave_amber_tasbih_act":
+    case "gild_lapis_tile_act":
+    case "inlay_pearl_rahle_act":
+    case "calibrate_mizan_scale_act":
+    case "unroll_waqf_scroll_act":
+    case "inscribe_thuluth_act":
+    case "polish_sundial_act":
+    case "open_qibla_box_act":
+    case "gild_scriptorium_act":
+    case "gild_kufic_folio_act":
+    case "carve_cedar_mihrab_act":
+    case "turn_sand_clepsydra_act":
+    case "illuminate_shamsa_act":
       return {
         gazeTarget: { x: actorX + facing * 128, y: shoulderY - 12 },
         ikHandTarget: {
@@ -1619,13 +1670,7 @@ function computeTargetsForBeat(
     case "hoist_cordoba_qandil_act":
     case "hoist_amber_qandil_act":
     case "hoist_qarawiyyin_fanous_act":
-    case "kindle_mabkhara_act":
-    case "kindle_fanous_act":
-    case "hang_turquoise_qandil_act":
-    case "kindle_turquoise_fanous_act":
     case "hang_arch_qandil":
-    case "kindle_oud_mabkhara_act":
-    case "pass_lantern_brother":
     case "hoist_beacon_staff_act":
     case "polish_qandil_act":
     case "float_basin_lantern_act":
@@ -1638,12 +1683,30 @@ function computeTargetsForBeat(
     case "kindle_ceramic_lamp_act":
     case "trim_qandil_act":
     case "hoist_lantern_winch_act":
+    case "hoist_alhambra_cobalt_qandil_act":
+    case "pass_lantern_brother":
+    case "kindle_mabkhara_act":
+    case "kindle_fanous_act":
+    case "hang_turquoise_qandil_act":
+    case "kindle_turquoise_fanous_act":
       return {
         gazeTarget: { x: actorX + facing * 116, y: shoulderY - 42 },
         ikHandTarget: {
           x: actorX + facing * 98,
           y: shoulderY - 38,
           hand: "right",
+        },
+      };
+    case "fold_sajjadah_shukr_act":
+    case "unroll_saff_runner_act":
+    case "scoop_fountain_water_act":
+    case "draw_well_water":
+      return {
+        gazeTarget: { x: actorX + facing * 104, y: approxGroundY - 68 },
+        ikHandTarget: {
+          x: actorX + facing * 88,
+          y: approxGroundY - 76,
+          hand: "both",
         },
       };
     default:

@@ -222,14 +222,23 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "carve_cordoba_alabaster_sanctuary",
   "adjust_baghdad_astrolabe_courtyard",
   "raise_alabaster_mihrab_lantern",
+  "share_fez_almond_sfouf_mint_hospitality",
+  "engrave_fez_cedar_octagram_atelier",
+  "sight_qayrawan_meridian_courtyard",
+  "hoist_fez_emerald_qandil_arch",
   "share_maqrud_quince_tea_hospitality",
   "inlay_alhambra_muqarnas_workshop",
   "align_granada_qibla_quadrant_courtyard",
   "hoist_alhambra_amber_qandil_arch",
+  "share_maqrud_sofra_hospitality",
+  "calibrate_granada_celestial_globe",
+  "hoist_alhambra_cobalt_qandil_winch",
+  "bind_andalusi_codex_scriptorium",
   "share_pistachio_baklava_cardamom_hospitality",
   "carve_qayrawan_minbar_workshop",
   "calibrate_samarkand_sextant_observatory",
   "hoist_qayrawan_chandelier_sanctuary",
+
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

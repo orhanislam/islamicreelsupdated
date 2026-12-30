@@ -222,10 +222,15 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "illuminate_maghribi_mushaf_desk", "hoist_qarawiyyin_bronze_fanous", "offer_warm_almond_briouat_sofra",
   "carve_cordoba_alabaster_arch", "pour_clove_orange_tea_samovar", "adjust_baghdad_water_astrolabe",
   "bind_cordoba_gold_mushaf_spine", "raise_alabaster_mihrab_lamp", "offer_warm_cordoba_honey_halwa",
+  "engrave_fez_cedar_octagram", "pour_fez_mint_saffron_teapot", "sight_qayrawan_meridian_dial",
+  "illuminate_fez_maghribi_folio", "hoist_fez_emerald_courtyard_qandil", "serve_warm_almond_honey_sfouf",
   "inlay_alhambra_cedar_muqarnas", "pour_isfahan_saffron_quince_samovar", "align_granada_brass_qibla_quadrant",
   "gild_andalusi_parchment_codex", "hoist_alhambra_pierced_amber_qandil", "offer_warm_walnut_date_maqrud_sofra",
+  "tune_granada_brass_celestial_globe", "pour_isfahan_rose_saffron_samovar", "carve_alhambra_muqarnas_plaque",
+  "bind_granada_andalusi_codex", "hoist_alhambra_cobalt_qandil", "offer_warm_fig_pistachio_maqrud_sofra",
   "carve_qayrawan_teak_minbar_panel", "pour_damascus_cardamom_rose_samovar", "calibrate_samarkand_mural_sextant",
   "bind_bukhara_lapis_codex_folio", "hoist_qayrawan_pierced_bronze_chandelier", "offer_warm_pistachio_baklava_sofra",
+
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [

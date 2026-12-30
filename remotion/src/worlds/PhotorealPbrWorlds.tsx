@@ -1086,6 +1086,28 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {/* Pass 48: Symmetrical PBR carved Qayrawan limestone & emerald-glass sanctuary lantern pedestals framing colonnade */}
+            {[-1.46, 1.46].map((qx4, qi4) => (
+              <group key={`pass48-qayrawan-emerald-pedestal-${qi4}`} position={[qx4, 0, isStudy ? -2.78 : -4.08]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.076, 0.106, 0.56, 8]} />
+                  <meshStandardMaterial map={marbleTex} color="#D6C7B2" roughness={0.34} metalness={0.12} />
+                </mesh>
+                <mesh position={[0, 0.68, 0]}>
+                  <cylinderGeometry args={[0.086, 0.068, 0.28, 8]} />
+                  <meshStandardMaterial
+                    color="#6EE7B7"
+                    emissive="#10B981"
+                    emissiveIntensity={(0.90 + 0.18 * Math.sin(tSec * 2.3 + qi4 * 1.6)) * warmFlicker}
+                    roughness={0.18}
+                  />
+                </mesh>
+                <mesh position={[0, 0.88, 0]}>
+                  <coneGeometry args={[0.102, 0.125, 8]} />
+                  <meshStandardMaterial color="#D9A441" metalness={0.86} roughness={0.22} />
+                </mesh>
+              </group>
+            ))}
             {/* Pass 49: Symmetrical PBR carved Granada marble & brass Qibla quadrant pedestals grounding sanctuary colonnade */}
             {[-2.24, 2.24].map((gx9, gi9) => (
               <group key={`pass49-granada-quadrant-${gi9}`} position={[gx9, 0, isStudy ? -3.15 : -4.55]}>
@@ -1105,6 +1127,27 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {/* Pass 50: Symmetrical PBR carved walnut & brass Granada celestial globe pedestals framing sanctuary aisle */}
+            {[-2.28, 2.28].map((gx, gi) => (
+              <group key={`pass50-granada-celestial-globe-${gi}`} position={[gx, 0, isStudy ? -3.35 : -4.65]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.082, 0.112, 0.56, 8]} />
+                  <meshStandardMaterial color="#5C3A21" roughness={0.44} metalness={0.12} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]}>
+                  <sphereGeometry args={[0.095, 10, 8]} />
+                  <meshStandardMaterial
+                    color="#1D4ED8"
+                    emissive="#3B82F6"
+                    emissiveIntensity={(0.46 + 0.14 * Math.sin(tSec * 2.0 + gi)) * warmFlicker}
+                    metalness={0.32}
+                    roughness={0.20}
+                  />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.45, Math.sin(tSec * 0.80 + gi) * 0.50, 0]}>
+                  <torusGeometry args={[0.132, 0.016, 6, 12]} />
+                  <meshStandardMaterial color="#F5C76B" metalness={0.90} roughness={0.18} />
+                </mesh>
             {/* Pass 50: Symmetrical PBR carved Samarkand marble & brass meridian sextant pedestals grounding sanctuary colonnade */}
             {[-2.42, 2.42].map((sx0, si0) => (
               <group key={`pass50-samarkand-sextant-${si0}`} position={[sx0, 0, isStudy ? -3.32 : -4.78]}>
@@ -1122,6 +1165,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     roughness={0.20}
                   />
                 </mesh>
+
               </group>
             ))}
           </group>

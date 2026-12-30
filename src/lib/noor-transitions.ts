@@ -111,11 +111,15 @@ export type NoorTransitionKind =
   | "fez_zellige_courtyard_curtain"
   | "alhambra_pierced_amber_bloom"
   | "granada_courtyard_arch_curtain"
+  | "fez_emerald_octagram_portal"
+  | "qayrawan_arch_lantern_curtain"
+  | "alhambra_cobalt_qandil_bloom"
+  | "isfahan_turquoise_vault_curtain"
   | "qayrawan_chandelier_amber_bloom"
   | "samarkand_observatory_arch_curtain";
 
 /**
- * Resolves silky 28-74 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-72 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -126,12 +130,16 @@ export function resolveNoorTransitionDurationSec(
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (
     kind === "qayrawan_chandelier_amber_bloom" ||
-    kind === "samarkand_observatory_arch_curtain"
+    kind === "samarkand_observatory_arch_curtain" ||
+    kind === "alhambra_cobalt_qandil_bloom" ||
+    kind === "isfahan_turquoise_vault_curtain"
   ) {
-    base = 1.233; // 74 intermediate frames @ 60fps for Pass 50 Qayrawan chandelier amber bloom & Samarkand observatory arch curtain
+    base = 1.233; // 74 intermediate frames @ 60fps for Pass 51 Alhambra cobalt qandil bloom & Isfahan turquoise vault curtain
   } else if (
     kind === "alhambra_pierced_amber_bloom" ||
-    kind === "granada_courtyard_arch_curtain"
+    kind === "granada_courtyard_arch_curtain" ||
+    kind === "fez_emerald_octagram_portal" ||
+    kind === "qayrawan_arch_lantern_curtain"
   ) {
     base = 1.200; // 72 intermediate frames @ 60fps for Pass 49 Alhambra pierced amber bloom & Granada courtyard arch curtain
   } else if (
@@ -366,7 +374,10 @@ export function pickTransitionKind(
     activeBeat.sceneId === "sabr_moonlight_prayer_dua"
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
+      "alhambra_cobalt_qandil_bloom",
       "qayrawan_chandelier_amber_bloom",
+      "fez_emerald_octagram_portal",
+      "qayrawan_arch_lantern_curtain",
       "alhambra_pierced_amber_bloom",
       "qarawiyyin_bronze_fanous_bloom",
       "cordoba_alabaster_prism_reveal",
@@ -417,6 +428,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_serene_lake_reflection"
   ) {
     const dawnCycle: readonly NoorTransitionKind[] = [
+      "isfahan_turquoise_vault_curtain",
       "samarkand_observatory_arch_curtain",
       "granada_courtyard_arch_curtain",
       "fez_zellige_courtyard_curtain",
@@ -5296,6 +5308,195 @@ export function renderShotTransition(params: {
       ctx.strokeStyle = hexAlpha("#2DD4BF", pulse * 0.64);
       ctx.lineWidth = 5.5;
       traceGranadaArch(halfW * 0.88, halfH * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  // Pass 49 (72f @ 60fps): Fez Emerald Octagram Portal — centered 8-fold emerald-gold octagram iris with dual rim sheen
+  if (kind === "fez_emerald_octagram_portal") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const maxR = Math.hypot(W, H) * 0.64;
+    const rad = maxR * ease;
+    const rot = ease * 0.36;
+    const pulse = Math.sin(u * Math.PI);
+    const traceFezPortal = (r: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? r : r * 0.69;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceFezPortal(rad, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#34D399", pulse * 0.50);
+      ctx.lineWidth = 18;
+      traceFezPortal(rad, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FEF08A", pulse * 0.68);
+      ctx.lineWidth = 5.5;
+      traceFezPortal(rad * 0.87, -rot * 0.42);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  // Pass 49 (72f @ 60fps): Qayrawan Arch Lantern Curtain — centered pointed Maghribi horseshoe arch reveal with teal-gold rim
+  if (kind === "qayrawan_arch_lantern_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const hw = W * 0.62 * ease;
+    const hh = H * 0.64 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceQayrawanPortal = (rw: number, rh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - rh * 1.04);
+      ctx.bezierCurveTo(cx + rw * 0.96, cy - rh * 0.56, cx + rw * 1.04, cy + rh * 0.24, cx + rw * 0.62, cy + rh * 0.68);
+      ctx.lineTo(cx + rw * 0.62, cy + rh * 1.02);
+      ctx.lineTo(cx - rw * 0.62, cy + rh * 1.02);
+      ctx.lineTo(cx - rw * 0.62, cy + rh * 0.68);
+      ctx.bezierCurveTo(cx - rw * 1.04, cy + rh * 0.24, cx - rw * 0.96, cy - rh * 0.56, cx, cy - rh * 1.04);
+      ctx.closePath();
+    };
+    if (hw > 2 && hh > 2) {
+      ctx.save();
+      traceQayrawanPortal(hw, hh);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && hw > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#5EEAD4", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceQayrawanPortal(hw, hh);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.68);
+      ctx.lineWidth = 5.5;
+      traceQayrawanPortal(hw * 0.90, hh * 0.90);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "alhambra_cobalt_qandil_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const maxR = Math.hypot(W, H) * 0.66;
+    const rad = maxR * ease;
+    const rot = ease * 0.44;
+    const pulse = Math.sin(u * Math.PI);
+    const traceAlhambraQandil = (r: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? r : r * 0.72;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceAlhambraQandil(rad, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#3B82F6", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceAlhambraQandil(rad, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FDE68A", pulse * 0.66);
+      ctx.lineWidth = 5.5;
+      traceAlhambraQandil(rad * 0.86, -rot * 0.45);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "isfahan_turquoise_vault_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.66 * ease;
+    const halfH = H * 0.66 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceIsfahanVault = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.06);
+      ctx.bezierCurveTo(cx + hw * 0.96, cy - hh * 0.52, cx + hw * 1.04, cy + hh * 0.36, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.04, cy + hh * 0.36, cx - hw * 0.96, cy - hh * 0.52, cx, cy - hh * 1.06);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceIsfahanVault(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#14B8A6", pulse * 0.46);
+      ctx.lineWidth = 18;
+      traceIsfahanVault(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.68);
+      ctx.lineWidth = 5.5;
+      traceIsfahanVault(halfW * 0.88, halfH * 0.88);
       ctx.stroke();
       ctx.restore();
     }

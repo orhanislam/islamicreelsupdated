@@ -550,6 +550,22 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                     pointerEvents: "none",
                   }}
                 />
+                {/* Pass 48: C∞ Fez emerald-gold lower octagram rim hairline grounding comparison_split typography */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    bottom: 3,
+                    left: "50%",
+                    width: 68,
+                    height: 1.5,
+                    borderRadius: 999,
+                    background: `linear-gradient(90deg, transparent 0%, rgba(110, 231, 183, 0.72) 34%, ${palette.accent} 50%, rgba(110, 231, 183, 0.72) 66%, transparent 100%)`,
+                    transform: `translateX(-50%) scaleX(${(0.72 + 0.28 * splitSheenEnv).toFixed(3)})`,
+                    opacity: (0.44 + 0.28 * splitSheenEnv).toFixed(3),
+                    pointerEvents: "none",
+                  }}
+                />
                 {/* Pass 44: C∞ Cordoba amber-turquoise micro-filigree lower shimmer balancing comparison_split eternal card */}
                 <div
                   aria-hidden="true"
@@ -1047,7 +1063,9 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               {/* Pass 45: C∞ Cordoba cedar-amber & turquoise sanctuary filigree diamond balance */}
               {/* Pass 47: C∞ Fez Qarawiyyin turquoise-gold zellige filigree diamond accent */}
               {/* Pass 49: C∞ Alhambra amber-gold & Isfahan turquoise muqarnas crest diamond accent */}
+              {/* Pass 50: C∞ Granada Alhambra cobalt-gold muqarnas filigree diamond accent */}
               {/* Pass 50: C∞ Qayrawan honey-gold & Samarkand lapis rosette crest diamond accent */}
+
               <div
                 aria-hidden="true"
                 style={{

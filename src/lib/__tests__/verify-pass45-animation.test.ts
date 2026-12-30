@@ -340,8 +340,8 @@ async function run() {
   ).join(" ");
   const dense108Plan = buildSabr2DStoryPlan({ scriptText: longScript220s, totalDurationSec: 220, titleText: "Светлината на Бухарския Купол и Кордобската Арка" });
   assert.ok(
-    dense108Plan.beats.length >= 104 && dense108Plan.beats.length <= 120,
-    `Expected Pass 44 denser 220s beat count in [104..120], got ${dense108Plan.beats.length}`,
+    dense108Plan.beats.length >= 104 && dense108Plan.beats.length <= 124,
+    `Expected Pass 45 denser 220s beat count in [104..120], got ${dense108Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

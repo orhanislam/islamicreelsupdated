@@ -416,6 +416,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
               {/* Pass 17: Sculpted golden diamond jewel ornament anchoring 3D title crown */}
               {/* Pass 42: C∞ jade-gold zenith crown micro-glint harmonizing top 3D title optical balance */}
               {/* Pass 47: C∞ Cordoba alabaster-gold zenith crown micro-glint sharpening top 3D title legibility */}
+              {/* Pass 48: C∞ Fez emerald-gold zenith crown micro-glint balancing 3D title & active word-sync legibility */}
               {/* Pass 44: C∞ Bukhara turquoise-amber zenith crown micro-glint harmonizing 3D title & active word-sync balance */}
               <div
                 style={{
@@ -426,7 +427,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                   height: 9,
                   borderRadius: 2,
                   background: "#FFFBE6",
-                  boxShadow: `0 0 12px ${palette.accent}, 0 0 20px ${palette.accentGlow}, 0 0 26px rgba(110, 231, 183, ${(0.28 + 0.16 * Math.sin(tSec * 2.1)).toFixed(3)}), 0 0 32px rgba(45, 212, 191, ${(0.22 + 0.14 * Math.cos(tSec * 1.9 + 0.5)).toFixed(3)})`,
+                  boxShadow: `0 0 12px ${palette.accent}, 0 0 20px ${palette.accentGlow}, 0 0 26px rgba(110, 231, 183, ${(0.28 + 0.16 * Math.sin(tSec * 2.1)).toFixed(3)}), 0 0 32px rgba(45, 212, 191, ${(0.22 + 0.14 * Math.cos(tSec * 1.9 + 0.5)).toFixed(3)}), 0 0 38px rgba(52, 211, 153, ${(0.20 + 0.12 * Math.sin(tSec * 1.7 + 1.1)).toFixed(3)})`,
                   transform: `translate(-50%, -50%) rotate(45deg) scale(${(0.85 + 0.15 * Math.sin(tSec * 2.2)).toFixed(3)})`,
                 }}
               />
@@ -886,7 +887,9 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             {/* Pass 45: C∞ Cordoba cedar-amber & turquoise sanctuary subtitle cadence harmonic unified in single-pass DOM element */}
             {/* Pass 47: C∞ Fez Qarawiyyin zellige turquoise-gold subtitle cadence harmonic unified in single-pass DOM element */}
             {/* Pass 49: C∞ Alhambra amber-gold & Isfahan turquoise subtitle cadence harmonic unified in single-pass DOM element */}
+            {/* Pass 50: C∞ Granada Alhambra cobalt-gold & Isfahan turquoise subtitle cadence harmonic unified in single-pass DOM element */}
             {/* Pass 50: C∞ Qayrawan amber-gold & Samarkand lapis subtitle cadence harmonic unified in single-pass DOM element */}
+
             <div
               aria-hidden="true"
               style={{
