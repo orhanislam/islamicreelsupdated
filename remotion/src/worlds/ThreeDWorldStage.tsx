@@ -595,6 +595,30 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 53: Symmetrical low-poly Qayrawan amber-jade hexagonal minaret qandils with C∞ pendulum sway */}
+        {[-2.58, 2.58].map((qx53, qi53) => {
+          const qSway = Math.sin(tSec * 0.94 + qi53 * 2.3) * 0.042;
+          const qGlow = 0.85 + 0.15 * Math.sin(tSec * 2.18 + qi53 * 1.7);
+          return (
+            <group key={`pass53-qayrawan-qandil-${qi53}`} position={[qx53, 2.24, -5.85]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.062, 0.102, 0.12, 6]} />
+                <meshStandardMaterial color="#B45309" metalness={0.86} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <cylinderGeometry args={[0.102, 0.070, 0.19, 6]} />
+                <meshStandardMaterial
+                  color="#5EEAD4"
+                  emissive="#14B8A6"
+                  emissiveIntensity={0.94 * qGlow}
+                  metalness={0.24}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* Pass 54: Symmetrical low-poly Medina brass crescent qandil pendants with Konya turquoise-gold C∞ sway */}
         {[-2.62, 2.62].map((mx4, mi4) => {
           const mSway = Math.sin(tSec * 0.96 + mi4 * 2.0 + 0.4) * 0.042;

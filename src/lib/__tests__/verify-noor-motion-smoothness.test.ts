@@ -242,6 +242,12 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "carve_qayrawan_minbar_workshop",
   "calibrate_samarkand_sextant_observatory",
   "hoist_qayrawan_chandelier_sanctuary",
+
+
+  "share_damascus_maamoul_sofra_hospitality",
+  "sight_qayrawan_equatorial_ring",
+  "hoist_qayrawan_amber_qandil_pulley",
+  "illuminate_samarkand_lapis_codex",
   "share_medina_ajwa_saffron_hospitality",
   "carve_konya_turquoise_star_workshop",
   "align_baghdad_armillary_observatory",

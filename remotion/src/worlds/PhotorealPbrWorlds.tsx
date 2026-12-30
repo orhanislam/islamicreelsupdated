@@ -1188,6 +1188,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {/* Pass 53: Symmetrical PBR carved limestone & brass Qayrawan equatorial ring pedestals framing sanctuary aisle */}
+            {[-2.64, 2.64].map((qx, qi) => (
+              <group key={`pass53-qayrawan-equatorial-ring-${qi}`} position={[qx, 0, isStudy ? -3.98 : -5.32]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.082, 0.112, 0.56, 8]} />
+                  <meshStandardMaterial color="#D6C5A5" roughness={0.42} metalness={0.16} />
+                </mesh>
+                <mesh position={[0, 0.73, 0]} rotation={[0.42, Math.sin(tSec * 0.70 + qi) * 0.46, 0]}>
+                  <torusGeometry args={[0.136, 0.017, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F5C76B"
+                    emissive="#14B8A6"
+                    emissiveIntensity={(0.34 + 0.12 * Math.sin(tSec * 2.0 + qi)) * warmFlicker}
+                    metalness={0.90}
+                    roughness={0.18}
+                  />
+                </mesh>
+              </group>
+            ))}
             {/* Pass 54: Symmetrical PBR Baghdad marble & brass House of Wisdom armillary pedestals grounding sanctuary colonnade */}
             {[-2.62, 2.62].map((bx4, bi4) => (
               <group key={`pass54-baghdad-armillary-${bi4}`} position={[bx4, 0, isStudy ? -3.58 : -4.95]}>
