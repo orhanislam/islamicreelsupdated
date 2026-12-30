@@ -1636,6 +1636,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "arrange_walnut_qalamdan_case", prop: "inlaid_walnut_qalamdan_case" },
     { action: "water_pomegranate_sapling", prop: "glazed_terracotta_sapling_pitcher" },
     { action: "offer_warm_honey_milk_cup", prop: "gilded_hospitality_milk_chalice" },
+    { action: "polish_copper_courtyard_ewer", prop: "engraved_copper_courtyard_ewer" },
+    { action: "unroll_damascus_silk_banner", prop: "embroidered_damascus_silk_banner" },
+    { action: "kindle_ceramic_courtyard_lamp", prop: "glazed_ceramic_courtyard_lamp" },
+    { action: "carve_sandstone_arch_rosette", prop: "carved_sandstone_arch_rosette" },
+    { action: "water_courtyard_citrus_sapling", prop: "brass_garden_watering_spout" },
+    { action: "offer_warm_fig_walnut_platter", prop: "hammered_brass_fig_platter" },
     { action: "trim_courtyard_olive_lamp_wick", prop: "hanging_brass_courtyard_qandil" },
     { action: "inscribe_kufic_parchment_folio", prop: "walnut_calligraphy_slanted_desk" },
     { action: "weave_emerald_mihrab_tassel", prop: "carved_cedar_carpet_loom_frame" },
@@ -3166,6 +3172,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "water_pomegranate_sapling", prop: "glazed_terracotta_sapling_pitcher" };
   } else if (/(мляко.*мед|чаша.*мед|топло.*мляко.*мед|honey.*milk|milk.*chalice)/iu.test(low)) {
     semanticCandidate = { action: "offer_warm_honey_milk_cup", prop: "gilded_hospitality_milk_chalice" };
+  } else if (/(меден.*ибрик.*полир|полир.*ибрик|гравир.*ибрик|polish.*copper.*ewer|copper.*courtyard.*ewer)/iu.test(low)) {
+    semanticCandidate = { action: "polish_copper_courtyard_ewer", prop: "engraved_copper_courtyard_ewer" };
+  } else if (/(дамаск.*коприн|коприн.*знам|разгър.*знам|damascus.*silk.*banner|unroll.*silk.*banner)/iu.test(low)) {
+    semanticCandidate = { action: "unroll_damascus_silk_banner", prop: "embroidered_damascus_silk_banner" };
+  } else if (/(кобалт.*кандил|керамич.*ламп|керамич.*кандил|ceramic.*courtyard.*lamp|cobalt.*qandil)/iu.test(low)) {
+    semanticCandidate = { action: "kindle_ceramic_courtyard_lamp", prop: "glazed_ceramic_courtyard_lamp" };
+  } else if (/(пясъчн.*розет|дяла.*розет|каменн.*розет|sandstone.*rosette|carve.*rosette)/iu.test(low)) {
+    semanticCandidate = { action: "carve_sandstone_arch_rosette", prop: "carved_sandstone_arch_rosette" };
+  } else if (/(цитрус.*фиданк|портокал.*дърв|полив.*цитрус|citrus.*sapling|water.*citrus)/iu.test(low)) {
+    semanticCandidate = { action: "water_courtyard_citrus_sapling", prop: "brass_garden_watering_spout" };
+  } else if (/(смокин.*орех|поднос.*смокин|топли.*смокин|fig.*walnut.*platter|warm.*fig.*platter)/iu.test(low)) {
+    semanticCandidate = { action: "offer_warm_fig_walnut_platter", prop: "hammered_brass_fig_platter" };
   } else if (/(подряз.*фитил|маслинов.*кандил.*двор|висящ.*кандил|trim.*wick|olive.*lamp)/iu.test(low)) {
     semanticCandidate = { action: "trim_courtyard_olive_lamp_wick", prop: "hanging_brass_courtyard_qandil" };
   } else if (/(куфическ.*пергамент|калиграф.*маса|пише.*куфическ|kufic.*parchment|calligraphy.*desk)/iu.test(low)) {
@@ -4284,6 +4302,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "arrange_walnut_qalamdan_case",
   "water_pomegranate_sapling",
   "offer_warm_honey_milk_cup",
+  "polish_copper_courtyard_ewer",
+  "unroll_damascus_silk_banner",
+  "kindle_ceramic_courtyard_lamp",
+  "carve_sandstone_arch_rosette",
+  "water_courtyard_citrus_sapling",
+  "offer_warm_fig_walnut_platter",
   "trim_courtyard_olive_lamp_wick",
   "inscribe_kufic_parchment_folio",
   "weave_emerald_mihrab_tassel",
@@ -4941,6 +4965,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "astrolabe_compass_aperture_bloom",
     "brazier_hearth_lantern_veil",
     "pomegranate_arch_petal_part",
+    "rosette_octagram_aperture_bloom",
+    "ceramic_qandil_cobalt_veil",
+    "citrus_grove_arch_curtain",
     "qandil_filigree_halo_iris",
     "kufic_scroll_ribbon_unfurl",
     "sabil_arch_crystal_veil",

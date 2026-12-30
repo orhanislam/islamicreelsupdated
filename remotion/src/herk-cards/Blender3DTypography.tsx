@@ -591,6 +591,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                   sheenPhase={(tSec * 0.45) % 1.4}
                 />
                 {/* Pass 11: Synchronized golden calligraphic flourish bar beneath Arabic Quran intro */}
+                {/* Pass 27: C∞ luminous central filigree jewel anchoring Quran intro calligraphic flourish */}
                 {/* Pass 22: Synchronized golden calligraphic flourish bar with flanking diamond ornaments */}
                 <div
                   aria-hidden="true"

@@ -101,6 +101,8 @@ export type DawahLightingMoodId =
   | "cordoba_pomegranate_courtyard_duha"
   | "samarkand_astrolabe_indigo_gold"
   | "granada_pomegranate_amber_dawn"
+  | "fez_cobalt_ceramic_maghrib"
+  | "seville_citrus_courtyard_fajr"
   | "cordoba_sabil_turquoise_gold"
   | "fez_kufic_parchment_amber"
   | "cordoba_cypress_fajr_emerald"
@@ -229,6 +231,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "cordoba_pomegranate_courtyard_duha",
   "samarkand_astrolabe_indigo_gold",
   "granada_pomegranate_amber_dawn",
+  "fez_cobalt_ceramic_maghrib",
+  "seville_citrus_courtyard_fajr",
   "cordoba_sabil_turquoise_gold",
   "fez_kufic_parchment_amber",
   "cordoba_cypress_fajr_emerald",
@@ -1801,6 +1805,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.26,
     warmthShift: 0.52,
   },
+  fez_cobalt_ceramic_maghrib: {
+    id: "fez_cobalt_ceramic_maghrib",
+    labelBg: "Фес — Кобалтов Керамичен Магриб",
+    skyTopTint: "#091433",
+    skyBottomTint: "#2F5899",
+    accentGlow: "#FFE49E",
+    shadowTint: "#04091A",
+    fogColor: "rgba(186, 212, 255, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: -0.24,
+    warmthShift: 0.28,
+  },
+  seville_citrus_courtyard_fajr: {
+    id: "seville_citrus_courtyard_fajr",
+    labelBg: "Севиля — Цитрусов Двор на Фаджр",
+    skyTopTint: "#0D2426",
+    skyBottomTint: "#4F8A7C",
+    accentGlow: "#FFF1C4",
+    shadowTint: "#061414",
+    fogColor: "rgba(232, 248, 220, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.26,
+    warmthShift: 0.22,
+  },
   cordoba_cypress_fajr_emerald: {
     id: "cordoba_cypress_fajr_emerald",
     labelBg: "Кордоба — Кипарисова Зора и Изумруд",
@@ -2085,6 +2115,9 @@ export type CinemaTransitionId =
   | "astrolabe_compass_aperture_bloom"
   | "brazier_hearth_lantern_veil"
   | "pomegranate_arch_petal_part"
+  | "rosette_octagram_aperture_bloom"
+  | "ceramic_qandil_cobalt_veil"
+  | "citrus_grove_arch_curtain"
   | "qandil_filigree_halo_iris"
   | "kufic_scroll_ribbon_unfurl"
   | "sabil_arch_crystal_veil"
@@ -2227,6 +2260,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "astrolabe_compass_aperture_bloom",
   "brazier_hearth_lantern_veil",
   "pomegranate_arch_petal_part",
+  "rosette_octagram_aperture_bloom",
+  "ceramic_qandil_cobalt_veil",
+  "citrus_grove_arch_curtain",
   "qandil_filigree_halo_iris",
   "kufic_scroll_ribbon_unfurl",
   "sabil_arch_crystal_veil",

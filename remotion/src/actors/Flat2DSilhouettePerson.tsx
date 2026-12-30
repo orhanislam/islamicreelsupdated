@@ -924,6 +924,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     realAction === "share_hospitality_honey_milk_brother" ||
     realAction === "share_honey_milk_goblet_brother" ||
     realAction === "share_hospitality_tea_brother" ||
+    realAction === "share_hospitality_fig_platter_brother" ||
     realAction === "share_cardamom_qahwa_brother"
   ) {
     showSecond = true;
@@ -1532,6 +1533,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_hospitality_honey_milk_brother" ||
           realAction === "share_honey_milk_goblet_brother" ||
           realAction === "share_hospitality_tea_brother" ||
+          realAction === "share_hospitality_fig_platter_brother" ||
           realAction === "share_cardamom_qahwa_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
@@ -1544,6 +1546,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_hospitality_lentil_brother" ||
             realAction === "share_hospitality_honey_milk_brother" ||
             realAction === "share_hospitality_tea_brother" ||
+            realAction === "share_hospitality_fig_platter_brother" ||
             realAction === "share_cardamom_qahwa_brother";
           const isCopperLentil = realAction === "share_hospitality_lentil_brother";
           const isDatesMilk = realAction === "share_dates_milk_brother";
@@ -1813,6 +1816,43 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               <path d={`M ${qx - 22} ${qy - 8} Q ${qx} ${qy - 32} ${qx + 22} ${qy - 8} Z`} fill="#D97706" stroke={rim} strokeWidth={2.4} />
               <path d={`M ${qx - 16} ${qy - 8} L ${qx + 16} ${qy - 8} Q ${qx + 10} ${qy + 22} ${qx} ${qy + 28} Q ${qx - 10} ${qy + 22} ${qx - 16} ${qy - 8} Z`} fill="#FEF08A" stroke={rim} strokeWidth={2.2} />
               <ellipse cx={qx} cy={qy + 4} rx={5 + 2 * glowU} ry={(10 + 7 * glowU) * flameBreath} fill="#FFFBEB" />
+            </g>
+          );
+        })()}
+
+        {/* Pass 27: Carve Sandstone Rosette Niche — sandstone sanctuary slab with illuminating 8-point rosette & limestone motes */}
+        {realAction === "carve_sandstone_rosette_niche" && (() => {
+          const carveU = easeInOut(clamp01((p - 0.22) / 0.56));
+          const sx = curX + curFacing * 126;
+          const sy = groundY - 122;
+          const gleam = 0.80 + 0.20 * Math.sin(tSec * 3.8);
+          return (
+            <g>
+              <ellipse cx={sx} cy={groundY + 3} rx={72 + carveU * 48} ry={14 + carveU * 7} fill={rim} opacity={0.12 + carveU * 0.16 * gleam} />
+              <rect x={sx - 18} y={sy + 44} width={36} height={groundY - (sy + 44)} fill="#7D623F" stroke={rim} strokeWidth={2.4} />
+              <rect x={sx - 40} y={sy - 48} width={80} height={92} rx={8} fill="#B08E5F" stroke={rim} strokeWidth={2.8} />
+              <circle cx={sx} cy={sy} r={24} fill="none" stroke="#FFF7D4" strokeWidth={2.4} opacity={0.38 + 0.56 * carveU} />
+              <polygon
+                points={`${sx},${sy - 22} ${sx + 9},${sy - 9} ${sx + 22},${sy} ${sx + 9},${sy + 9} ${sx},${sy + 22} ${sx - 9},${sy + 9} ${sx - 22},${sy} ${sx - 9},${sy - 9}`}
+                fill="none"
+                stroke="#FFF7D4"
+                strokeWidth={2.4}
+                opacity={0.40 + 0.58 * carveU}
+              />
+              {carveU > 0.02 && [0, 1, 2, 3].map((mi) => {
+                const mp = (((tSec * 0.78 + mi * 0.25) % 1) + 1) % 1;
+                const mSin = Math.sin(mp * Math.PI);
+                return (
+                  <circle
+                    key={`sandstone-rosette-mote-${mi}`}
+                    cx={sx - curFacing * 14 + Math.sin(tSec * 2.1 + mi * 1.7) * 18}
+                    cy={sy + mp * 78}
+                    r={2.2 * mSin + 0.8}
+                    fill="#FFF6CE"
+                    opacity={mSin * mSin * 0.78 * carveU}
+                  />
+                );
+              })}
             </g>
           );
         })()}

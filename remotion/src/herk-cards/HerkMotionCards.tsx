@@ -517,12 +517,28 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                       pointerEvents: "none",
                     }}
                   />
+                  {/* Pass 27: C2-eased golden lower-bevel anchor line grounding completed steps_ladder cards */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute",
+                      left: 16,
+                      right: 16,
+                      bottom: 0,
+                      height: 2,
+                      borderRadius: 999,
+                      background: `linear-gradient(90deg, transparent 0%, ${palette.accent} 50%, transparent 100%)`,
+                      transform: `scaleX(${(0.2 + 0.8 * litSmooth).toFixed(3)})`,
+                      opacity: litSmooth * 0.82,
+                      pointerEvents: "none",
+                    }}
+                  />
                   {/* Pass 29: C2-eased emerald-gold bottom-edge filigree counter-bar balancing lit steps_ladder row */}
                   <div
                     aria-hidden="true"
                     style={{
                       position: "absolute",
-                      bottom: 0,
+                      bottom: 3,
                       left: 28,
                       right: 28,
                       height: 1.5,

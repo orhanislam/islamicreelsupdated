@@ -315,6 +315,16 @@ const SceneContents: React.FC<{
                   </mesh>
                 );
               })}
+              {/* Pass 27: C∞ gilded sanctuary archway threshold reflection ring grounding 2D storyteller */}
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, 0.36]}>
+                <ringGeometry args={[0.92, 1.18, 24]} />
+                <meshBasicMaterial
+                  color={accentColor}
+                  transparent
+                  opacity={0.11 + 0.035 * Math.sin(tSec * 1.8)}
+                  depthWrite={false}
+                />
+              </mesh>
               {/* 3D Arch Crown Torus */}
               <mesh position={[0, 4.3, 0]}>
                 <torusGeometry args={[1.9, 0.26, 12, 32, Math.PI]} />

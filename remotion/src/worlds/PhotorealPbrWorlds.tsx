@@ -636,6 +636,17 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 depthWrite={false}
               />
             </mesh>
+            {/* Pass 27: Sculpted brass sanctuary dado inlay rail with C∞ warm specular breath */}
+            <mesh position={[0, 1.08, isStudy ? -3.52 : -5.14]}>
+              <boxGeometry args={[4.4, 0.045, 0.04]} />
+              <meshStandardMaterial
+                color="#F6D57A"
+                emissive="#D9A441"
+                emissiveIntensity={(0.32 + 0.12 * Math.sin(tSec * 1.65)) * warmFlicker}
+                metalness={0.86}
+                roughness={0.22}
+              />
+            </mesh>
             {/* Pass 24: Sculpted hanging sanctuary brass lantern pendants with deterministic C∞ warm amber breath */}
             {[-1.42, 1.42].map((lx, li) => {
               const pGlow = 0.95 + 0.24 * Math.sin(tSec * 2.4 + li * 1.6);
