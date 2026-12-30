@@ -230,14 +230,16 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "bind_granada_andalusi_codex", "hoist_alhambra_cobalt_qandil", "offer_warm_fig_pistachio_maqrud_sofra",
   "sight_samarkand_sextant_meridian", "pour_cairo_hibiscus_brass_ewer", "inlay_bukhara_turquoise_star_tile",
   "bind_cairo_mamluk_gilded_mushaf", "hoist_sultan_hassan_amber_qandil", "offer_samarkand_apricot_pistachio_sofra",
-  "carve_qayrawan_teak_minbar_panel", "pour_damascus_cardamom_rose_samovar", "calibrate_samarkand_mural_sextant",
-  "bind_bukhara_lapis_codex_folio", "hoist_qayrawan_pierced_bronze_chandelier", "offer_warm_pistachio_baklava_sofra",
   "align_damascus_umayyad_sundial_arch", "pour_damascus_tamarind_copper_pitcher", "carve_cordoba_ivory_muqarnas_casket",
   "illuminate_damascus_emerald_mushaf", "hoist_cordoba_mezquita_bronze_chandelier", "offer_damascus_pistachio_baklava_sofra",
+  "carve_qayrawan_teak_minbar_panel", "pour_damascus_cardamom_rose_samovar", "calibrate_samarkand_mural_sextant",
+  "bind_bukhara_lapis_codex_folio", "hoist_qayrawan_pierced_bronze_chandelier", "offer_warm_pistachio_baklava_sofra",
 
 
   "sight_qayrawan_brass_equatorial_ring", "pour_damascus_cardamom_amber_samovar", "inlay_bukhara_turquoise_star_panel",
   "illuminate_samarkand_lapis_mushaf", "hoist_qayrawan_amber_qandil_winch", "offer_warm_damascus_pistachio_maamoul_sofra",
+  "carve_konya_seljuk_turquoise_star_arch", "pour_baghdad_saffron_pomegranate_ewer", "align_baghdad_house_of_wisdom_armillary",
+  "illuminate_iznik_cobalt_quran_folio", "hoist_medina_brass_crescent_qandil", "offer_warm_medina_ajwa_sesame_sofra",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [

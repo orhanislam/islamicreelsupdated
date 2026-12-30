@@ -619,6 +619,30 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 54: Symmetrical low-poly Medina brass crescent qandil pendants with Konya turquoise-gold C∞ sway */}
+        {[-2.62, 2.62].map((mx4, mi4) => {
+          const mSway = Math.sin(tSec * 0.96 + mi4 * 2.0 + 0.4) * 0.042;
+          const mGlow = 0.86 + 0.14 * Math.sin(tSec * 2.15 + mi4 * 1.5);
+          return (
+            <group key={`pass54-medina-crescent-qandil-${mi4}`} position={[mx4, 2.06, -5.85]} rotation={[0, 0, mSway]}>
+              <mesh position={[0, 0.14, 0]}>
+                <cylinderGeometry args={[0.058, 0.096, 0.12, 6]} />
+                <meshStandardMaterial color="#D9A441" metalness={0.88} roughness={0.20} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.102, 0]} />
+                <meshStandardMaterial
+                  color="#99F6E4"
+                  emissive="#14B8A6"
+                  emissiveIntensity={0.92 * mGlow}
+                  metalness={0.22}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* Pass 53: Symmetrical low-poly Cordoba Mezquita pierced bronze star chandeliers with C∞ pendulum sway */}
         {[-2.68, 2.68].map((cx53, ci53) => {
           const cSway = Math.sin(tSec * 0.94 + ci53 * 2.2) * 0.042;

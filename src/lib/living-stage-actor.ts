@@ -5111,6 +5111,78 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "konya_turquoise_star_caustic_motes") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 210;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const rg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 146 + 68 * env);
+      rg.addColorStop(0, `rgba(153, 246, 228, ${(0.46 * env).toFixed(3)})`);
+      rg.addColorStop(0.5, `rgba(20, 184, 166, ${(0.24 * env).toFixed(3)})`);
+      rg.addColorStop(1, "rgba(20, 184, 166, 0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 146 + 68 * env, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < 8; i++) {
+        const u = (((tSec * 0.44 + i * 0.125) % 1) + 1) % 1;
+        const mSin = Math.sin(u * Math.PI);
+        const mx = cx + Math.sin(tSec * 1.3 + i * 1.45) * (36 + i * 8);
+        const my = cy + 28 - u * 126;
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(94, 234, 212, ${(env * mSin * mSin * 0.54).toFixed(3)})`
+          : `rgba(254, 240, 138, ${(env * mSin * mSin * 0.52).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.4 + (i % 3) * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "baghdad_saffron_steam_veil") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 172;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 10; i++) {
+        const u = (((tSec * 0.45 + i * 0.1) % 1) + 1) % 1;
+        const mSin = Math.sin(u * Math.PI);
+        const mx = cx + Math.sin(tSec * 1.35 + i * 1.5) * (28 + i * 7.2);
+        const my = cy - u * 138;
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(254, 240, 138, ${(env * mSin * mSin * 0.55).toFixed(3)})`
+          : `rgba(251, 146, 60, ${(env * mSin * mSin * 0.46).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.6 + (i % 3) * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "medina_qandil_golden_shafts") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 216;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 4; i++) {
+        const rr = 34 + i * 26 + Math.sin(tSec * 1.65 + i) * 5.0;
+        ctx.strokeStyle = i % 2 === 0
+          ? `rgba(254, 240, 138, ${(env * (0.46 - i * 0.06)).toFixed(3)})`
+          : `rgba(45, 212, 191, ${(env * (0.42 - i * 0.06)).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rr, -Math.PI * 0.86, -Math.PI * 0.14);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   } else if (ev.kind === "damascus_equatorial_sundial_beams") {
     const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
     const env = bell * bell;

@@ -155,6 +155,8 @@ export type DawahLightingMoodId =
   | "samarkand_lapis_meridian_twilight"
   | "qayrawan_amber_meridian_dusk"
   | "bukhara_turquoise_lapis_sanctuary"
+  | "konya_turquoise_amber_sanctuary"
+  | "baghdad_cobalt_lantern_observatory"
   | "damascus_umayyad_emerald_dawn"
   | "cordoba_mezquita_crimson_gold_dusk";
 
@@ -337,6 +339,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "samarkand_lapis_meridian_twilight",
   "qayrawan_amber_meridian_dusk",
   "bukhara_turquoise_lapis_sanctuary",
+  "konya_turquoise_amber_sanctuary",
+  "baghdad_cobalt_lantern_observatory",
   "damascus_umayyad_emerald_dawn",
   "cordoba_mezquita_crimson_gold_dusk",
 ] as const;
@@ -2636,6 +2640,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.26,
     warmthShift: -0.18,
   },
+  konya_turquoise_amber_sanctuary: {
+    id: "konya_turquoise_amber_sanctuary",
+    labelBg: "Коня Селджукско Тюркоазено Светилище",
+    skyTopTint: "#062226",
+    skyBottomTint: "#0F5E5B",
+    accentGlow: "#99F6E4",
+    shadowTint: "#041418",
+    fogColor: "rgba(45, 212, 191, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.20,
+    sunAngleRad: 0.26,
+    warmthShift: 0.22,
+  },
+  baghdad_cobalt_lantern_observatory: {
+    id: "baghdad_cobalt_lantern_observatory",
+    labelBg: "Багдад Байт ал-Хикма Кобалтов Свод",
+    skyTopTint: "#07132B",
+    skyBottomTint: "#1D3E78",
+    accentGlow: "#FDE68A",
+    shadowTint: "#040A18",
+    fogColor: "rgba(59, 130, 246, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.20,
+    sunAngleRad: 0.20,
+    warmthShift: 0.26,
+  },
   damascus_umayyad_emerald_dawn: {
     id: "damascus_umayyad_emerald_dawn",
     labelBg: "Дамаска Омаядска Изумрудена Зора",
@@ -2949,6 +2979,9 @@ export type CinemaTransitionId =
   | "qayrawan_octagram_brass_iris"
   | "bukhara_turquoise_vault_veil"
   | "samarkand_lapis_folio_unfurl"
+  | "konya_turquoise_star_iris"
+  | "baghdad_armillary_meridian_veil"
+  | "iznik_cobalt_floral_cascade"
   | "damascus_emerald_sundial_iris"
   | "cordoba_voussoir_arch_veil"
   | "umayyad_gilded_mosaic_unfurl";
@@ -3171,6 +3204,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "qayrawan_octagram_brass_iris",
   "bukhara_turquoise_vault_veil",
   "samarkand_lapis_folio_unfurl",
+  "konya_turquoise_star_iris",
+  "baghdad_armillary_meridian_veil",
+  "iznik_cobalt_floral_cascade",
   "damascus_emerald_sundial_iris",
   "cordoba_voussoir_arch_veil",
   "umayyad_gilded_mosaic_unfurl",

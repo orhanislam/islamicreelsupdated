@@ -238,20 +238,24 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "sight_samarkand_meridian_sextant",
   "hoist_sultan_hassan_qandil_winch",
   "gild_cairo_mamluk_codex_desk",
-  "share_pistachio_baklava_cardamom_hospitality",
-  "carve_qayrawan_minbar_workshop",
-  "calibrate_samarkand_sextant_observatory",
-  "hoist_qayrawan_chandelier_sanctuary",
   "share_damascus_pistachio_sofra_hospitality",
   "align_damascus_equatorial_sundial",
   "hoist_cordoba_mezquita_bronze_winch",
   "illuminate_damascus_emerald_lectern",
+  "share_pistachio_baklava_cardamom_hospitality",
+  "carve_qayrawan_minbar_workshop",
+  "calibrate_samarkand_sextant_observatory",
+  "hoist_qayrawan_chandelier_sanctuary",
 
 
   "share_damascus_maamoul_sofra_hospitality",
   "sight_qayrawan_equatorial_ring",
   "hoist_qayrawan_amber_qandil_pulley",
   "illuminate_samarkand_lapis_codex",
+  "share_medina_ajwa_saffron_hospitality",
+  "carve_konya_turquoise_star_workshop",
+  "align_baghdad_armillary_observatory",
+  "hoist_medina_crescent_qandil_sanctuary",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [
