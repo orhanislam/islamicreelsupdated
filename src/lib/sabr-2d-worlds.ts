@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "qayrawan_octagram_brass_iris" ||
+    transition === "bukhara_turquoise_vault_veil" ||
+    transition === "samarkand_lapis_folio_unfurl"
+  ) {
+    base = 1.200; // 72 intermediate frames @ 60fps for Pass 53 Qayrawan octagram brass iris, Bukhara turquoise vault veil & Samarkand lapis folio unfurl
+  } else if (
     transition === "samarkand_turquoise_sextant_iris" ||
     transition === "cairo_mamluk_amber_arch_veil" ||
     transition === "bukhara_gilded_shamsa_unfurl"

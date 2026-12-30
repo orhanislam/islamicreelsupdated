@@ -244,6 +244,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "hoist_qayrawan_chandelier_sanctuary",
 
 
+  "share_damascus_maamoul_sofra_hospitality",
+  "sight_qayrawan_equatorial_ring",
+  "hoist_qayrawan_amber_qandil_pulley",
+  "illuminate_samarkand_lapis_codex",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

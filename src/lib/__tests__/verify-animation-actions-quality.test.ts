@@ -234,6 +234,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "bind_bukhara_lapis_codex_folio", "hoist_qayrawan_pierced_bronze_chandelier", "offer_warm_pistachio_baklava_sofra",
 
 
+  "sight_qayrawan_brass_equatorial_ring", "pour_damascus_cardamom_amber_samovar", "inlay_bukhara_turquoise_star_panel",
+  "illuminate_samarkand_lapis_mushaf", "hoist_qayrawan_amber_qandil_winch", "offer_warm_damascus_pistachio_maamoul_sofra",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [

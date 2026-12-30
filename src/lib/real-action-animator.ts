@@ -272,7 +272,11 @@ export type RealActionId =
   | "share_baklava_sofra_brother"
   | "hoist_qayrawan_chandelier_act"
   | "symbolic_qayrawan_teak_minbar_arch"
-  | "symbolic_samarkand_brass_sextant";
+  | "symbolic_samarkand_brass_sextant"
+  | "share_damascus_maamoul_brother"
+  | "hoist_qayrawan_qandil_pulley"
+  | "symbolic_qayrawan_equatorial_ring"
+  | "symbolic_qayrawan_amber_qandil";
 
 export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_storm_to_sunlight",
@@ -387,6 +391,8 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_sultan_hassan_amber_qandil",
   "symbolic_qayrawan_teak_minbar_arch",
   "symbolic_samarkand_brass_sextant",
+  "symbolic_qayrawan_equatorial_ring",
+  "symbolic_qayrawan_amber_qandil",
 ];
 
 export const HUMAN_REAL_ACTIONS: RealActionId[] = [
@@ -519,6 +525,8 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "share_samarkand_apricot_brother",
   "hoist_sultan_hassan_qandil_hoist",
   "share_baklava_sofra_brother",
+  "share_damascus_maamoul_brother",
+  "hoist_qayrawan_qandil_pulley",
   "hoist_qayrawan_chandelier_act",
 ];
 
@@ -767,6 +775,10 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   hoist_qayrawan_chandelier_act: "Начало: вярващият поема копринения шнур на пясъчниковата арка от Кайруан -> Край: издига двуетажния ажурен бронзов полилей и топло сияние озарява двора",
   symbolic_qayrawan_teak_minbar_arch: "Начало: резбована тикова минбарна арка от Кайруан с осмолъчни геометрични розети -> Край: златни слънчеви прашинки озаряват мирното светилище",
   symbolic_samarkand_brass_sextant: "Начало: самаркандски мраморен пиедестал с градуирана месингова меридианна дъга -> Край: златната алидада се подравнява и небесен меридианен лъч озарява нощта",
+  share_damascus_maamoul_brother: "Начало: вярващият носи кован дамаски месингов поднос с топъл маамул с шамфъстък върху седефена софра -> Край: споделя гостоприемството с братска радост и барака",
+  hoist_qayrawan_qandil_pulley: "Начало: вярващият поема коприненото въже на кайруанския месингов кран -> Край: издига кехлибарено-нефритения кандил и топло сияние озарява двора",
+  symbolic_qayrawan_equatorial_ring: "Начало: кайруански варовиков пиедестал с гравиран месингов екваториален пръстен -> Край: златно-тюркоазени зенитни лъчи очертават хармонията на Творението",
+  symbolic_qayrawan_amber_qandil: "Начало: кайруанска варовикова колонка с ажурен кехлибарено-нефритен кандил -> Край: меки златни и изумрудени светлинни вълни озаряват тихия нощен двор",
 };
 
 // Strict Salafi Aqeedah regexes: NEVER depict Prophets, Angels, or noble Sahabah (Companions) as human silhouettes!
@@ -923,6 +935,10 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
   if (/(самарканд.*секстант|кайруан.*полилей|меридиан.*секстант)/i.test(low)) return "symbolic_samarkand_brass_sextant";
 
   switch (action) {
+    case "share_damascus_maamoul_brother":
+      return "symbolic_qayrawan_equatorial_ring";
+    case "hoist_qayrawan_qandil_pulley":
+      return "symbolic_qayrawan_amber_qandil";
     case "share_baklava_sofra_brother":
       return "symbolic_qayrawan_teak_minbar_arch";
     case "hoist_qayrawan_chandelier_act":
@@ -19260,6 +19276,244 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       ctx.fill();
       ctx.restore();
       drawFloorRipples(ctx, cx, groundY, 280 * (0.28 + 0.72 * bloom), 4, localT, pal, 0.48 * sceneAlpha);
+      break;
+    }
+
+    // Pass 53 Real-Action 1: 2-actor Damascus warm pistachio-date maamoul hospitality
+    case "share_damascus_maamoul_brother": {
+      const approach = smoothstep(clamp01(p / 0.40));
+      const offer = smoothstep(clamp01((p - 0.36) / 0.32));
+      const barakah = smoothstep(clamp01((p - 0.56) / 0.36));
+      const hostX = lerp(cx - 196, cx - 86, approach);
+      const guestX = cx + 106;
+      const hostRig: PoseRig = {
+        ...POSE_GIVE_HANDOFF,
+        pelvisDrop: lerp(2, 6, offer),
+        torsoLean: lerp(0.06, 0.17, offer),
+        headTilt: lerp(0.04, 0.10, offer),
+        lShoulder: lerp(0.36, 0.74, offer),
+        lElbow: lerp(0.64, 0.48, offer),
+        rShoulder: lerp(0.52, 0.96, offer),
+        rElbow: lerp(0.60, 0.42, offer),
+        breath: Math.sin(localT * 2.4) * (1 + voiceEnergy * 0.4),
+      };
+      const guestRig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: lerp(2, 5, offer),
+        torsoLean: lerp(0.04, 0.14, offer),
+        headTilt: lerp(0.04, 0.09, offer),
+        lShoulder: lerp(0.20, 0.68, offer),
+        lElbow: lerp(0.52, 0.48, offer),
+        rShoulder: lerp(0.26, 0.84, offer),
+        rElbow: lerp(0.54, 0.44, offer),
+        breath: Math.sin(localT * 2.3 + 0.7) * 0.9,
+      };
+      const handoff = smoothstep(clamp01((p - 0.42) / 0.30));
+      const trayX = lerp(hostX + 74, guestX - 68, handoff);
+      const trayY = groundY - 148 - Math.sin(handoff * Math.PI) * 18;
+
+      drawSoftGlow(ctx, (hostX + guestX) * 0.5, trayY, 124 + barakah * 90, pal, (0.20 + 0.36 * barakah) * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: hostX,
+        groundY,
+        scale: 1.05,
+        facing: 1,
+        rig: hostRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      drawArticulatedKinematicsPerson(ctx, {
+        x: guestX,
+        groundY,
+        scale: 1.05,
+        facing: -1,
+        rig: guestRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#D9A441";
+      ctx.strokeStyle = "#FEF3C7";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(trayX, trayY + 8, 30, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      for (const dx of [-11, 0, 11]) {
+        ctx.fillStyle = "#EAB308";
+        ctx.beginPath();
+        ctx.arc(trayX + dx, trayY + 5, 6.2, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#34D399";
+        ctx.beginPath();
+        ctx.arc(trayX + dx, trayY + 1, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, (hostX + guestX) * 0.5, groundY, 260 * (0.25 + 0.75 * handoff), 4, localT, pal, 0.44 * sceneAlpha);
+      break;
+    }
+
+    // Pass 53 Real-Action 2: Hoist glowing amber-jade Qayrawan qandil via arched brass pulley
+    case "hoist_qayrawan_qandil_pulley": {
+      const approach = smoothstep(clamp01(p / 0.32));
+      const hoist = smoothstep(clamp01((p - 0.30) / 0.54));
+      const ax = lerp(cx - 140, cx - 54, approach);
+      const standX = cx + 76;
+      const lampX = standX - 22;
+      const lampY = lerp(groundY - 126, groundY - 214, hoist);
+      const rig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: lerp(2, 1, hoist),
+        torsoLean: lerp(0.05, -0.06, hoist),
+        headTilt: lerp(0.02, -0.14, hoist),
+        lShoulder: lerp(0.42, 0.90, hoist),
+        lElbow: lerp(0.62, 0.44, hoist),
+        rShoulder: lerp(0.58, 1.06, hoist),
+        rElbow: lerp(0.58, 0.38, hoist),
+        breath: Math.sin(localT * 2.5) * (1 + voiceEnergy * 0.35),
+      };
+      drawSoftGlow(ctx, lampX, lampY, 130 + hoist * 124, pal, (0.22 + 0.42 * hoist) * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: ax,
+        groundY,
+        scale: 1.05,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#C7B69B";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.4;
+      ctx.fillRect(standX - 10, groundY - 270, 20, 270);
+      ctx.strokeRect(standX - 10, groundY - 270, 20, 270);
+      ctx.strokeStyle = "#F59E0B";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(standX, groundY - 260);
+      ctx.quadraticCurveTo(standX - 12, groundY - 276, lampX, groundY - 264);
+      ctx.stroke();
+      ctx.strokeStyle = "#FEF08A";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(lampX, groundY - 264);
+      ctx.lineTo(lampX, lampY - 22);
+      ctx.stroke();
+      ctx.fillStyle = "#F59E0B";
+      ctx.beginPath();
+      ctx.moveTo(lampX, lampY - 24);
+      ctx.lineTo(lampX + 18, lampY - 6);
+      ctx.lineTo(lampX + 15, lampY + 14);
+      ctx.lineTo(lampX, lampY + 24);
+      ctx.lineTo(lampX - 15, lampY + 14);
+      ctx.lineTo(lampX - 18, lampY - 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      drawFloorRipples(ctx, lampX, groundY, 240 * (0.25 + 0.75 * hoist), 4, localT, pal, 0.44 * sceneAlpha);
+      break;
+    }
+
+    // Pass 53 Real-Action 3 (Symbolic 0-human): Qayrawan limestone plinth with brass equatorial azimuth ring
+    case "symbolic_qayrawan_equatorial_ring": {
+      const bloom = smoothstep(clamp01((p - 0.06) / 0.80));
+      const pulse = 0.82 + 0.18 * Math.sin(localT * 2.8);
+      const ringY = groundY - 186;
+      drawSoftGlow(ctx, cx, ringY, 152 + bloom * 144, pal, (0.24 + 0.42 * bloom * pulse) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#C9B79C";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(cx - 50, groundY - 96, 100, 96, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#D9A441";
+      ctx.beginPath();
+      ctx.roundRect(cx - 12, ringY + 42, 24, groundY - 96 - (ringY + 42) + 2, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(cx, ringY);
+      ctx.rotate(-0.4 + bloom * 0.9);
+      ctx.strokeStyle = "#F5C76B";
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 44, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "#2DD4BF";
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 42, 16, 0.25, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-44, 0);
+      ctx.lineTo(44, 0);
+      ctx.stroke();
+      ctx.fillStyle = "#FEF08A";
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 272 * (0.28 + 0.72 * bloom), 4, localT, pal, 0.46 * sceneAlpha);
+      break;
+    }
+
+    // Pass 53 Real-Action 4 (Symbolic 0-human): Qayrawan marble column with pierced amber-jade qandil
+    case "symbolic_qayrawan_amber_qandil": {
+      const bloom = smoothstep(clamp01((p - 0.06) / 0.80));
+      const pulse = 0.82 + 0.18 * Math.sin(localT * 3.0);
+      const qandilY = groundY - 186;
+      drawSoftGlow(ctx, cx, qandilY, 158 + bloom * 150, pal, (0.24 + 0.44 * bloom * pulse) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#C7B69B";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(cx - 48, groundY - 92, 96, 92, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#D97706";
+      ctx.beginPath();
+      ctx.roundRect(cx - 12, qandilY + 34, 24, groundY - 92 - (qandilY + 34) + 2, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#F59E0B";
+      ctx.beginPath();
+      ctx.moveTo(cx, qandilY - 46);
+      ctx.lineTo(cx + 36, qandilY - 16);
+      ctx.lineTo(cx + 32, qandilY + 22);
+      ctx.lineTo(cx, qandilY + 42);
+      ctx.lineTo(cx - 32, qandilY + 22);
+      ctx.lineTo(cx - 36, qandilY - 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#5EEAD4";
+      ctx.globalAlpha = sceneAlpha * (0.44 + 0.54 * bloom) * pulse;
+      ctx.beginPath();
+      ctx.arc(cx, qandilY, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#FEF9C3";
+      ctx.beginPath();
+      ctx.arc(cx, qandilY, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 278 * (0.28 + 0.72 * bloom), 4, localT, pal, 0.48 * sceneAlpha);
       break;
     }
     case "share_baklava_sofra_brother": {

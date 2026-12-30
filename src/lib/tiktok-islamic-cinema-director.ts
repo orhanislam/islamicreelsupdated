@@ -1943,7 +1943,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(обсерватор.*секстант|самарканд.*мрамор.*секстант|мрамор.*секстант)/iu.test(cl.text)
+                    ? /(кайруан.*екватор|екваториал.*пръстен|месингов.*екватор)/iu.test(cl.text)
+                      ? "sight_qayrawan_equatorial_ring"
+                      : /(кайруан.*кехлибар.*кандил|кайруан.*кандил.*макар)/iu.test(cl.text)
+                        ? "hoist_qayrawan_amber_qandil_pulley"
+                        : /(самарканд.*лазур.*кодекс|лазур.*мусхаф|самарканд.*скриптор)/iu.test(cl.text)
+                          ? "illuminate_samarkand_lapis_codex"
+                          : /(обсерватор.*секстант|самарканд.*мрамор.*секстант|мрамор.*секстант)/iu.test(cl.text)
                       ? "calibrate_samarkand_sextant_observatory"
                       : /(кайруан.*полилей|бронз.*полилей|ажур.*полилей)/iu.test(cl.text)
                         ? "hoist_qayrawan_chandelier_sanctuary"
@@ -2167,7 +2173,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(шамфъстък.*баклав|меден.*баклав|топла.*баклав|кардамон.*роз.*чай|дамаск.*самовар)/iu.test(cl.text)
+                      ? /(дамаск.*маамул|шамфъстък.*маамул|седеф.*софр.*маамул)/iu.test(cl.text)
+                        ? "share_damascus_maamoul_sofra_hospitality"
+                        : /(шамфъстък.*баклав|меден.*баклав|топла.*баклав|кардамон.*роз.*чай|дамаск.*самовар)/iu.test(cl.text)
                         ? "share_pistachio_baklava_cardamom_hospitality"
                         : /(кайсиев.*софр|самарканд.*софр|сушен.*кайс.*шамфъстък)/iu.test(cl.text)
                           ? "share_samarkand_apricot_sofra_hospitality"

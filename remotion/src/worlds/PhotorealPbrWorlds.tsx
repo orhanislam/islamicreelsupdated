@@ -1148,6 +1148,8 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                   <torusGeometry args={[0.132, 0.016, 6, 12]} />
                   <meshStandardMaterial color="#F5C76B" metalness={0.90} roughness={0.18} />
                 </mesh>
+              </group>
+            ))}
             {/* Pass 50: Symmetrical PBR carved Samarkand marble & brass meridian sextant pedestals grounding sanctuary colonnade */}
             {[-2.42, 2.42].map((sx0, si0) => (
               <group key={`pass50-samarkand-sextant-${si0}`} position={[sx0, 0, isStudy ? -3.32 : -4.78]}>
@@ -1181,6 +1183,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     color="#F5C76B"
                     emissive="#F59E0B"
                     emissiveIntensity={(0.36 + 0.12 * Math.sin(tSec * 2.1 + si)) * warmFlicker}
+                    metalness={0.90}
+                    roughness={0.18}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 53: Symmetrical PBR carved limestone & brass Qayrawan equatorial ring pedestals framing sanctuary aisle */}
+            {[-2.64, 2.64].map((qx, qi) => (
+              <group key={`pass53-qayrawan-equatorial-ring-${qi}`} position={[qx, 0, isStudy ? -3.98 : -5.32]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.082, 0.112, 0.56, 8]} />
+                  <meshStandardMaterial color="#D6C5A5" roughness={0.42} metalness={0.16} />
+                </mesh>
+                <mesh position={[0, 0.73, 0]} rotation={[0.42, Math.sin(tSec * 0.70 + qi) * 0.46, 0]}>
+                  <torusGeometry args={[0.136, 0.017, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F5C76B"
+                    emissive="#14B8A6"
+                    emissiveIntensity={(0.34 + 0.12 * Math.sin(tSec * 2.0 + qi)) * warmFlicker}
                     metalness={0.90}
                     roughness={0.18}
                   />

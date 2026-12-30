@@ -564,6 +564,13 @@ const SceneContents: React.FC<{
                   emissive="#F59E0B"
                   emissiveIntensity={0.98 * sGlow}
                   metalness={0.22}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* Pass 50: Symmetrical low-poly Qayrawan pierced-bronze sanctuary chandelier pendants with C∞ gentle pendulum sway */}
         {[-2.82, 2.82].map((qx0, qi0) => {
           const qSway = Math.sin(tSec * 1.04 + qi0 * 1.8 + 0.6) * 0.046;
@@ -581,8 +588,30 @@ const SceneContents: React.FC<{
                   emissive="#F59E0B"
                   emissiveIntensity={0.94 * qGlow}
                   metalness={0.24}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
 
-
+        {/* Pass 53: Symmetrical low-poly Qayrawan amber-jade hexagonal minaret qandils with C∞ pendulum sway */}
+        {[-2.58, 2.58].map((qx53, qi53) => {
+          const qSway = Math.sin(tSec * 0.94 + qi53 * 2.3) * 0.042;
+          const qGlow = 0.85 + 0.15 * Math.sin(tSec * 2.18 + qi53 * 1.7);
+          return (
+            <group key={`pass53-qayrawan-qandil-${qi53}`} position={[qx53, 2.24, -5.85]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.062, 0.102, 0.12, 6]} />
+                <meshStandardMaterial color="#B45309" metalness={0.86} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <cylinderGeometry args={[0.102, 0.070, 0.19, 6]} />
+                <meshStandardMaterial
+                  color="#5EEAD4"
+                  emissive="#14B8A6"
+                  emissiveIntensity={0.94 * qGlow}
+                  metalness={0.24}
                   roughness={0.18}
                 />
               </mesh>
