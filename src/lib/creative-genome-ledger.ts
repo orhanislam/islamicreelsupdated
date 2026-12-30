@@ -122,7 +122,11 @@ export type DawahLightingMoodId =
   | "fez_scriptorium_gold_leaf_dawn"
   | "oasis_well_starlight_indigo"
   | "cordoba_shamsa_gold_duha"
-  | "medina_mishkat_amber_isha";
+  | "medina_mishkat_amber_isha"
+  | "fez_cedar_atelier_golden_asr"
+  | "qayrawan_emerald_qandil_isha"
+  | "cordoba_turquoise_fanous_isha"
+  | "fez_cedar_clepsydra_duha";
 
 
 export type NurPazarLightingMoodId =
@@ -270,6 +274,10 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "oasis_well_starlight_indigo",
   "cordoba_shamsa_gold_duha",
   "medina_mishkat_amber_isha",
+  "fez_cedar_atelier_golden_asr",
+  "qayrawan_emerald_qandil_isha",
+  "cordoba_turquoise_fanous_isha",
+  "fez_cedar_clepsydra_duha",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -2099,6 +2107,58 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.26,
     warmthShift: 0.42,
   },
+  fez_cedar_atelier_golden_asr: {
+    id: "fez_cedar_atelier_golden_asr",
+    labelBg: "Фес — Кедрово Ателие и Златен Асър",
+    skyTopTint: "#1A120A",
+    skyBottomTint: "#9E6A30",
+    accentGlow: "#FDE68A",
+    shadowTint: "#0C0804",
+    fogColor: "rgba(251, 191, 36, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: 0.31,
+    warmthShift: 0.58,
+  },
+  qayrawan_emerald_qandil_isha: {
+    id: "qayrawan_emerald_qandil_isha",
+    labelBg: "Кайруан — Изумруден Кандил и Нощна Иша",
+    skyTopTint: "#06181A",
+    skyBottomTint: "#1E524B",
+    accentGlow: "#A7F3D0",
+    shadowTint: "#030B0D",
+    fogColor: "rgba(52, 211, 153, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: -0.25,
+    warmthShift: 0.22,
+  },
+  cordoba_turquoise_fanous_isha: {
+    id: "cordoba_turquoise_fanous_isha",
+    labelBg: "Кордоба — Тюркоазен Фанус и Нощно Сияние",
+    skyTopTint: "#051420",
+    skyBottomTint: "#134E5E",
+    accentGlow: "#5EEAD4",
+    shadowTint: "#030912",
+    fogColor: "rgba(45, 212, 191, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.18,
+    warmthShift: 0.16,
+  },
+  fez_cedar_clepsydra_duha: {
+    id: "fez_cedar_clepsydra_duha",
+    labelBg: "Фес — Кедров Пясъчен Часовник и Утринна Светлина",
+    skyTopTint: "#181218",
+    skyBottomTint: "#946230",
+    accentGlow: "#FDE68A",
+    shadowTint: "#0A0708",
+    fogColor: "rgba(251, 191, 36, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: 0.28,
+    warmthShift: 0.56,
+  },
   walnut_roastery_warmth: {
     id: "walnut_roastery_warmth",
     labelBg: "Орехов Бар & Топъл Кехлибар",
@@ -2389,7 +2449,13 @@ export type CinemaTransitionId =
   | "brazier_ember_arch_parting"
   | "shamsa_octagram_gold_iris"
   | "mishkat_amber_arch_unfurl"
-  | "astrolabe_zenith_arc_veil";
+  | "astrolabe_zenith_arc_veil"
+  | "emerald_qandil_prism_iris"
+  | "cedar_rosette_filigree_parting"
+  | "wudu_crystal_ripple_curtain"
+  | "clepsydra_golden_sand_iris"
+  | "turquoise_fanous_octagram_veil"
+  | "hibiscus_arch_crimson_curtain";
 
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
@@ -2560,6 +2626,12 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "shamsa_octagram_gold_iris",
   "mishkat_amber_arch_unfurl",
   "astrolabe_zenith_arc_veil",
+  "emerald_qandil_prism_iris",
+  "cedar_rosette_filigree_parting",
+  "wudu_crystal_ripple_curtain",
+  "clepsydra_golden_sand_iris",
+  "turquoise_fanous_octagram_veil",
+  "hibiscus_arch_crimson_curtain",
 ] as const;
 
 export interface ShotVisualDNA {

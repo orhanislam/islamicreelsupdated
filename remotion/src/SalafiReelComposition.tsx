@@ -121,7 +121,9 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
       {/* Pass 35: Subtle C∞ Damascus turquoise-gold twilight arch rim harmonizing 3D mosque vault & 2D storyteller contrast */}
       {/* Pass 30: Subtle C∞ lower-arch golden ground-mist horizon feather unifying 3D floor & 2D actor shadow */}
       {/* Pass 31: Subtle C∞ warm amber-gold sanctuary arch-crest atmospheric glaze unifying 3D vault depth & 2D storyteller contrast */}
-      {/* Pass 34: Unified single-pass multi-gradient sanctuary lighting compositor (eliminates 10-layer DOM overdraw while enriching contrast & warm amber-emerald depth) */}
+      {/* Pass 33: Subtle C∞ chiaroscuro emerald-amber colonnade rim-contrast frame sharpening 3D/2D figure-ground separation */}
+      {/* Pass 34: Unified single-pass multi-gradient sanctuary lighting compositor (eliminates multi-layer DOM overdraw while enriching contrast & warm amber-emerald depth) */}
+      {/* Pass 37: Consolidated chiaroscuro rim-contrast + emerald-qandil zenith balance in single GPU-friendly compositor pass */}
       {/* Pass 38: True single-pass sanctuary lighting compositor — folds Pass 33 chiaroscuro rim + adds C∞ Andalusian amber-lapis mishkat vault aura */}
       <AbsoluteFill
         style={{
@@ -133,7 +135,9 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
             `radial-gradient(ellipse 62% 22% at 50% 30%, rgba(251, 191, 114, ${(0.042 + 0.014 * Math.sin(tSec * 1.08 + 0.3)).toFixed(3)}) 0%, transparent 74%)`,
             `linear-gradient(124deg, transparent 24%, rgba(255, 232, 162, ${(0.048 + 0.018 * Math.sin(tSec * 0.95 + 0.5)).toFixed(3)}) 48%, transparent 72%)`,
             `radial-gradient(ellipse 68% 20% at 50% 66%, rgba(248, 214, 128, ${(0.068 + 0.020 * Math.sin(tSec * 1.25 + 0.9)).toFixed(3)}) 0%, transparent 74%)`,
-            `radial-gradient(ellipse 74% 18% at 50% 68%, rgba(167, 243, 208, ${(0.036 + 0.012 * Math.sin(tSec * 1.12 + 0.6)).toFixed(3)}) 0%, transparent 76%)`,
+            `radial-gradient(ellipse 74% 18% at 50% 68%, rgba(167, 243, 208, ${(0.040 + 0.014 * Math.sin(tSec * 1.12 + 0.6)).toFixed(3)}) 0%, transparent 76%)`,
+            /* Pass 36: Subtle C∞ turquoise-amber sanctuary arch depth mist harmonizing 3D clepsydra & fanous contrast */
+            `radial-gradient(ellipse 68% 18% at 50% 50%, rgba(94, 234, 212, ${(0.032 + 0.010 * Math.sin(tSec * 1.08 + 0.8)).toFixed(3)}) 0%, transparent 74%)`,
           ].join(", "),
           pointerEvents: "none",
         }}

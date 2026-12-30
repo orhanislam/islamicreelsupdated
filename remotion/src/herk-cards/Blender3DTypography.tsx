@@ -263,24 +263,7 @@ const Extruded3DTextMesh: React.FC<{
         />
       )}
 
-      {/* Pass 24: C2-eased warm optical underline shimmer bar anchoring active spoken word legibility */}
-      {!isTitle && variant !== "arabic" && goldBlend > 0.05 && (
-        <span
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            left: "8%",
-            right: "8%",
-            bottom: -5.5,
-            height: 2.5,
-            borderRadius: 999,
-            background: `linear-gradient(90deg, transparent 0%, rgba(255, 224, 112, ${(0.88 * goldBlend).toFixed(3)}) 50%, transparent 100%)`,
-            transform: `translateZ(1.4px) scaleX(${(0.25 + 0.75 * goldBlend).toFixed(3)})`,
-            opacity: goldBlend * 0.9,
-            pointerEvents: "none",
-          }}
-        />
-      )}
+      {/* Pass 37: Consolidated single-pass active-word underline (removed duplicate overlapping bottom bar for razor-sharp Cyrillic readability) */}
 
       {/* Pass 15: C2-eased active-word luminous vertical specular halo crest for crisp 3D word-sync separation */}
       {!isTitle && variant !== "arabic" && goldBlend > 0.02 && (
@@ -637,6 +620,18 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                       opacity: (0.68 + 0.24 * Math.sin(tSec * 2.2 + 0.5)).toFixed(3),
                     }}
                   />
+                  {/* Pass 37: Symmetrical left inner zenith jewel dot mirroring right-flank calligraphic bar ornament */}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 5,
+                      height: 5,
+                      borderRadius: 999,
+                      background: "#FFFDF2",
+                      boxShadow: `0 0 10px ${palette.accentGlow}`,
+                      opacity: (0.72 + 0.24 * Math.sin(tSec * 2.4)).toFixed(3),
+                    }}
+                  />
                   <div
                     style={{
                       width: `${interpolate(qEnter, [0, 1], [0, 240], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px`,
@@ -905,6 +900,21 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                   "linear-gradient(90deg, rgba(45,212,191,0) 0%, rgba(153,246,228,0.62) 50%, rgba(45,212,191,0) 100%)",
                 opacity: (0.34 + 0.22 * Math.sin(tSec * 2.1 + 1.1)).toFixed(3),
                 transform: `scaleX(${(0.76 + 0.24 * Math.sin(tSec * 1.7 + 0.4)).toFixed(3)})`,
+                pointerEvents: "none",
+              }}
+            />
+            {/* Pass 36: C∞ turquoise-gold sanctuary kinetic subtitle cadence anchor */}
+            <div
+              aria-hidden="true"
+              style={{
+                width: 74,
+                height: 1.5,
+                margin: "2px auto 3px",
+                borderRadius: 999,
+                background:
+                  "linear-gradient(90deg, rgba(45,212,191,0) 0%, rgba(94,234,212,0.52) 50%, rgba(45,212,191,0) 100%)",
+                opacity: (0.34 + 0.18 * Math.sin(tSec * 2.0 + 0.9)).toFixed(3),
+                transform: `scaleX(${(0.76 + 0.24 * Math.sin(tSec * 1.6 + 0.4)).toFixed(3)})`,
                 pointerEvents: "none",
               }}
             />

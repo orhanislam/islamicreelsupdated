@@ -3872,6 +3872,78 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "cardamom_saffron_steam_curls") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const oy = floorY - 42;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 4; i++) {
+        const su = (((tSec * 0.42 + i * 0.25) % 1) + 1) % 1;
+        const sSin = Math.sin(su * Math.PI);
+        const sx = cx + (i - 1.5) * 32 + Math.sin(tSec * 1.85 + i * 1.4) * 15 + wind01 * 11 * su;
+        const sy = oy - 22 - su * 215;
+        ctx.strokeStyle = `rgba(253, 224, 138, ${(sSin * sSin * env * 0.66).toFixed(3)})`;
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 18);
+        ctx.quadraticCurveTo(sx + 13, sy, sx - 8, sy - 18);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "cedar_rosette_gold_shavings") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const oy = floorY - 58;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let k = 0; k < 7; k++) {
+        const ku = (((tSec * 0.38 + k * 0.142) % 1) + 1) % 1;
+        const kSin = Math.sin(ku * Math.PI);
+        const kx = cx + (k - 3) * 36 + Math.sin(tSec * 1.65 + k * 1.2) * 18;
+        const ky = oy - 18 - ku * 205;
+        ctx.fillStyle = `rgba(251, 191, 36, ${(kSin * kSin * env * 0.78).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(kx, ky, 4.4 * kSin + 1.1, 2.0 * kSin + 0.6, tSec * 1.2 + k, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "wudu_fountain_crystal_droplets") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const oy = floorY - 22;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let r = 0; r < 4; r++) {
+        const ru = (((tSec * 0.44 + r * 0.25) % 1) + 1) % 1;
+        const rSin = Math.sin(ru * Math.PI);
+        ctx.strokeStyle = `rgba(103, 232, 249, ${(rSin * rSin * env * 0.62).toFixed(3)})`;
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.ellipse(cx, oy, 24 + ru * 140, 4.5 + ru * 19, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let d = 0; d < 5; d++) {
+        const du = (((tSec * 0.52 + d * 0.2) % 1) + 1) % 1;
+        const dSin = Math.sin(du * Math.PI);
+        const dx = cx + (d - 2) * 28 + Math.sin(tSec * 1.5 + d) * 10;
+        const dy = oy - 16 - du * 148;
+        ctx.fillStyle = `rgba(207, 250, 254, ${(dSin * dSin * env * 0.74).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 2.2 + dSin * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   } else if (ev.kind === "thuluth_gilded_ink_motes") {
     const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
     const env = bell * bell;
@@ -3992,6 +4064,76 @@ function renderSingleStageEventFg(
         ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.arc(cx, cy, rr, -Math.PI * 0.85 + Math.sin(tSec * 0.9 + i) * 0.14, -Math.PI * 0.15 + Math.sin(tSec * 0.9 + i) * 0.14);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "hibiscus_ruby_steam_veils") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const oy = floorY - 120;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 4; i++) {
+        const u = (((tSec * 0.56 + i * 0.25) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const wx = cx + (i - 1.5) * 34 + Math.sin(tSec * 2.0 + i * 1.4) * 14;
+        const wy = oy - u * 168;
+        ctx.strokeStyle = `rgba(253, 164, 175, ${(sU * sU * env * 0.62).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(wx, wy + 18);
+        ctx.quadraticCurveTo(wx + 12, wy, wx - 6, wy - 18);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "clepsydra_golden_sand_stream") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const topY = floorY - 290;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 8; i++) {
+        const u = (((tSec * 0.54 + i * 0.125) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const gx = cx + Math.sin(tSec * 2.2 + i * 1.5) * (10 + u * 26);
+        const gy = topY + u * 210;
+        ctx.fillStyle = `rgba(254, 240, 138, ${(sU * sU * env * 0.72).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 2.2 + (i % 3) * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "turquoise_fanous_starlight_rays") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 190;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let r = 0; r < 6; r++) {
+        const ang = (r / 6) * Math.PI * 2 + tSec * 0.35;
+        const pulse = 0.65 + 0.35 * Math.sin(tSec * 2.4 + r * 1.1);
+        const x1 = cx + Math.cos(ang) * 32;
+        const y1 = cy + Math.sin(ang) * 26;
+        const x2 = cx + Math.cos(ang) * 148;
+        const y2 = cy + Math.sin(ang) * 116;
+        ctx.strokeStyle = r % 2 === 0
+          ? `rgba(94, 234, 212, ${(env * pulse * 0.50).toFixed(3)})`
+          : `rgba(254, 240, 138, ${(env * pulse * 0.46).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
         ctx.stroke();
       }
       ctx.restore();

@@ -67,7 +67,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
         }}
       />
 
-      {/* 2. Optional Citation Pill (safely positioned below 2-line title y=272..392 & TikTok Search bar) */}
+      {/* 2. Optional Citation Pill (Pass 37: aligned strictly to TikTok safe-corridor axis left:68 right:130, x=509px) */}
       {citationLabel && (() => {
         const pillCycle = (((globalFrame / Math.max(1, fps)) * 0.30) % 1 + 1) % 1;
         const pillEnv = Math.sin(pillCycle * Math.PI);
@@ -77,34 +77,44 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
             style={{
               position: "absolute",
               top: 416,
-              left: "50%",
-              overflow: "hidden",
-              transform: `translateX(-50%) scale(${interpolate(enter, [0, 1], [0.92, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })})`,
-              opacity: Math.min(1, Math.max(0, enter)),
-              padding: "6px 20px",
-              borderRadius: 999,
-              background: palette.cardBg,
-              border: `1.5px solid ${palette.cardBorder}`,
-              boxShadow: `0 6px 22px rgba(0,0,0,0.38), 0 0 14px ${palette.accentGlow}`,
-              color: palette.accent,
-              fontSize: 22,
-              fontWeight: 700,
-              letterSpacing: 1.8,
-              textTransform: "uppercase",
-              backdropFilter: "blur(12px)",
+              left: 68,
+              right: 130,
+              display: "flex",
+              justifyContent: "center",
+              pointerEvents: "none",
             }}
           >
-            {/* Pass 13: Deterministic C∞ golden rim shimmer across Herk citation pill */}
             <div
-              aria-hidden="true"
               style={{
-                position: "absolute",
-                inset: 0,
-                pointerEvents: "none",
-                background: `linear-gradient(110deg, transparent ${pillX - 18}%, rgba(255,248,214,${(0.20 * pillEnv * pillEnv).toFixed(3)}) ${pillX}%, transparent ${pillX + 18}%)`,
+                position: "relative",
+                overflow: "hidden",
+                transform: `scale(${interpolate(enter, [0, 1], [0.92, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })})`,
+                opacity: Math.min(1, Math.max(0, enter)),
+                padding: "6px 20px",
+                borderRadius: 999,
+                background: palette.cardBg,
+                border: `1.5px solid ${palette.cardBorder}`,
+                boxShadow: `0 6px 22px rgba(0,0,0,0.38), 0 0 14px ${palette.accentGlow}`,
+                color: palette.accent,
+                fontSize: 22,
+                fontWeight: 700,
+                letterSpacing: 1.8,
+                textTransform: "uppercase",
+                backdropFilter: "blur(12px)",
               }}
-            />
-            <span style={{ position: "relative" }}>{citationLabel}</span>
+            >
+              {/* Pass 13: Deterministic C∞ golden rim shimmer across Herk citation pill */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  pointerEvents: "none",
+                  background: `linear-gradient(110deg, transparent ${pillX - 18}%, rgba(255,248,214,${(0.20 * pillEnv * pillEnv).toFixed(3)}) ${pillX}%, transparent ${pillX + 18}%)`,
+                }}
+              />
+              <span style={{ position: "relative" }}>{citationLabel}</span>
+            </div>
           </div>
         );
       })()}
@@ -311,6 +321,22 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 boxShadow: `0 0 ${(10 + 6 * sheenEnv).toFixed(1)}px ${palette.accentGlow}`,
                 transform: `translateX(-50%) rotate(45deg) scale(${(0.76 + 0.24 * sheenEnv).toFixed(3)})`,
                 opacity: (0.58 + 0.28 * sheenEnv).toFixed(3),
+                pointerEvents: "none",
+              }}
+            />
+            {/* Pass 36: C∞ upper-arch turquoise-gold filigree crown hairline framing glass_quote inside safe corridor */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                top: 6,
+                left: "50%",
+                width: 96,
+                height: 2,
+                borderRadius: 999,
+                background: `linear-gradient(90deg, transparent 0%, rgba(94, 234, 212, 0.72) 32%, ${palette.accent} 50%, rgba(94, 234, 212, 0.72) 68%, transparent 100%)`,
+                transform: `translateX(-50%) scaleX(${(0.74 + 0.26 * sheenEnv).toFixed(3)})`,
+                opacity: (0.48 + 0.30 * sheenEnv).toFixed(3),
                 pointerEvents: "none",
               }}
             />
@@ -942,14 +968,14 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
         })()}
       </div>
 
-      {/* 4. Subtle Sub-Label near floor */}
+      {/* 4. Subtle Sub-Label near floor (Pass 37: strictly centered on TikTok safe-corridor axis left:68 right:130, x=509px) */}
       {beat.subLabel && (
         <div
           style={{
             position: "absolute",
             top: 1172,
-            left: 0,
-            right: 40,
+            left: 68,
+            right: 130,
             textAlign: "center",
             fontSize: 22,
             fontWeight: 700,
@@ -962,12 +988,12 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
         </div>
       )}
 
-      {/* 5. Golden Retention Progress Bar + Luminous Leading Optical Spark + Brand Tag */}
+      {/* 5. Golden Retention Progress Bar + Luminous Leading Optical Spark + Brand Tag (Pass 37: centered at x=509px) */}
       <div
         style={{
           position: "absolute",
           top: 1212,
-          left: 340,
+          left: 329,
           width: 360,
           height: 5,
           borderRadius: 99,
@@ -1031,8 +1057,8 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
         style={{
           position: "absolute",
           top: 1230,
-          left: 0,
-          right: 40,
+          left: 68,
+          right: 130,
           textAlign: "center",
           fontSize: 20,
           fontWeight: 700,

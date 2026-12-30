@@ -128,6 +128,12 @@ export type ActorBeatKind =
   | "pour_spearmint_tea_act"
   | "gild_kufic_folio_act"
   | "draw_oasis_well_act"
+  | "pour_cardamom_elixir_act"
+  | "carve_cedar_mihrab_act"
+  | "fill_copper_ibriq_act"
+  | "pour_hibiscus_carafe_act"
+  | "turn_sand_clepsydra_act"
+  | "kindle_turquoise_fanous_act"
   | "illuminate_shamsa_act"
   | "suspend_mishkat_act"
   | "align_astrolabe_act";
@@ -245,6 +251,12 @@ export type StageEventKind =
   | "mint_tea_steam_arabesques"
   | "kufic_gold_leaf_motes"
   | "oasis_well_starlight_ripples"
+  | "cardamom_saffron_steam_curls"
+  | "cedar_rosette_gold_shavings"
+  | "wudu_fountain_crystal_droplets"
+  | "hibiscus_ruby_steam_veils"
+  | "clepsydra_golden_sand_stream"
+  | "turquoise_fanous_starlight_rays"
   | "shamsa_gold_leaf_rosette_rays"
   | "mishkat_amber_globe_radiance"
   | "astrolabe_zenith_star_arcs";
@@ -915,6 +927,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(хибискус.*гараф|рубинен.*хибискус|каркаде|хибискус)/iu,
+    actorKind: "pour_hibiscus_carafe_act",
+    stageKind: "hibiscus_ruby_steam_veils",
+    priority: 10,
+  },
+  {
+    re: /^(кедров.*пясъч.*часов|пясъчен.*часовник|клепсидр.*пясък)/iu,
+    actorKind: "turn_sand_clepsydra_act",
+    stageKind: "clepsydra_golden_sand_stream",
+    priority: 10,
+  },
+  {
+    re: /^(тюркоаз.*фанус|мозаеч.*фанус|тюркоазен.*фенер)/iu,
+    actorKind: "kindle_turquoise_fanous_act",
+    stageKind: "turquoise_fanous_starlight_rays",
+    priority: 10,
+  },
+  {
     re: /^(кардамон.*кафе|дала|месингов.*дала|налива.*кахуа|кахуа)/iu,
     actorKind: "pour_cardamom_qahwa_act",
     stageKind: "cardamom_qahwa_steam_ribbons",
@@ -996,6 +1026,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(мирт|райхан|миртов.*двор)/iu,
     actorKind: "nurture_myrtle_act",
     stageKind: "myrtle_courtyard_dew_shimmer",
+    priority: 10,
+  },
+  {
+    re: /^(шафран.*кардамон|еликсир.*кардамон|осмоъгълн.*маса|шафранов.*чай)/iu,
+    actorKind: "pour_cardamom_elixir_act",
+    stageKind: "cardamom_saffron_steam_curls",
+    priority: 10,
+  },
+  {
+    re: /^(роцет.*кедър|дърворезб.*михраб|резбов.*маслин|длето.*розет)/iu,
+    actorKind: "carve_cedar_mihrab_act",
+    stageKind: "cedar_rosette_gold_shavings",
+    priority: 10,
+  },
+  {
+    re: /^(меден.*ибрик|чешм.*абдест|пълн.*ибрик|абдест.*чешм)/iu,
+    actorKind: "fill_copper_ibriq_act",
+    stageKind: "wudu_fountain_crystal_droplets",
     priority: 10,
   },
   {

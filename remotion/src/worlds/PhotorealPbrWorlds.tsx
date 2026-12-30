@@ -724,6 +724,28 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 />
               </mesh>
             </group>
+            {/* Pass 36: Twin PBR octagonal turquoise-glass & brass sanctuary floor fanous lanterns with C∞ starlight breath */}
+            {[-1.82, 1.82].map((fx, fi) => (
+              <group key={`pbr-turquoise-fanous-${fi}`} position={[fx, 0, isStudy ? -2.10 : -3.15]}>
+                <mesh position={[0, 0.22, 0]}>
+                  <cylinderGeometry args={[0.095, 0.125, 0.44, 8]} />
+                  <meshStandardMaterial color="#CBD5E1" roughness={0.38} metalness={0.16} />
+                </mesh>
+                <mesh position={[0, 0.56, 0]}>
+                  <cylinderGeometry args={[0.09, 0.075, 0.26, 8]} />
+                  <meshStandardMaterial
+                    color="#5EEAD4"
+                    emissive="#2DD4BF"
+                    emissiveIntensity={(0.88 + 0.24 * Math.sin(tSec * 2.45 + fi * 1.6)) * warmFlicker}
+                    roughness={0.20}
+                  />
+                </mesh>
+                <mesh position={[0, 0.76, 0]}>
+                  <coneGeometry args={[0.11, 0.14, 8]} />
+                  <meshStandardMaterial color="#D9A441" metalness={0.86} roughness={0.22} />
+                </mesh>
+              </group>
+            ))}
             {/* Pass 38: Carved walnut astronomer astrolabe plinth with rotating gilded brass reticle ring */}
             <group position={[-1.48, 0, isStudy ? -2.25 : -3.25]}>
               <mesh position={[0, 0.42, 0]}>
@@ -858,6 +880,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     emissiveIntensity={(0.85 + 0.18 * Math.sin(tSec * 2.3 + si * 1.4)) * warmFlicker}
                     metalness={0.82}
                     roughness={0.20}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 37: PBR carved cedar & brass sanctuary floor sconces with emerald-gold lantern cores */}
+            {[-1.28, 1.28].map((cxS, ci) => (
+              <group key={`pass37-cedar-sconce-${ci}`} position={[cxS, 0, isStudy ? -2.05 : -3.15]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.075, 0.105, 0.56, 6]} />
+                  <meshStandardMaterial color="#6B3A1E" roughness={0.46} metalness={0.14} />
+                </mesh>
+                <mesh position={[0, 0.64, 0]}>
+                  <octahedronGeometry args={[0.095, 0]} />
+                  <meshStandardMaterial
+                    color="#A7F3D0"
+                    emissive="#10B981"
+                    emissiveIntensity={(0.82 + 0.18 * Math.sin(tSec * 2.1 + ci * 1.6)) * warmFlicker}
+                    metalness={0.45}
+                    roughness={0.18}
                   />
                 </mesh>
               </group>

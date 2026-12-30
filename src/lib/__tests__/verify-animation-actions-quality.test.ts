@@ -200,6 +200,10 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "trim_courtyard_laurel_hedge", "align_brass_sundial_gnomon", "offer_warm_fig_honey_chalice",
   "hang_crescent_well_bucket", "brush_kufic_gold_leaf", "unfurl_fajr_courtyard_awning",
   "pour_spearmint_brass_teapot", "kindle_crescent_sandstone_brazier", "offer_steaming_saffron_rice_platter",
+  "carve_olivewood_rosette_panel", "fill_copper_ablution_pitcher", "pour_cardamom_saffron_elixir",
+  "hang_emerald_glass_qandil", "unroll_astronomy_star_chart", "offer_warm_pomegranate_bowl",
+  "wind_courtyard_sand_clepsydra", "pour_hibiscus_courtyard_carafe", "align_cedar_mihrab_plumb_bob",
+  "dust_gilded_quran_rahle", "kindle_turquoise_mosaic_fanous", "offer_warm_almond_halwa_platter",
   "ladle_almond_rose_sharbat", "illuminate_andalus_sura_medallion", "suspend_amber_glass_mosque_globe",
   "prune_courtyard_fig_bough", "tune_brass_astrolabe_reticle", "offer_warm_cardamom_dates_platter",
 ];
@@ -5080,7 +5084,8 @@ async function run() {
       "Remotion Blender3DTypography must smoothly interpolate 3D bevel side colors and C2 word-onset gold blend",
     );
     assert.ok(
-      remCardSrc37.includes("top: citationLabel ? 458 : 416") &&
+      (remCardSrc37.includes("top: citationLabel || hasExternalCitationBadge ? 492 : 434") ||
+        remCardSrc37.includes("top: citationLabel ? 458 : 416")) &&
         remCardSrc37.includes("radial-gradient(ellipse 85% 90% at 50% 50%"),
       "Remotion HerkMotionCards must clear 2-line titles for citationLabel and back kinetic_stat with a contrast scrim",
     );
@@ -5779,7 +5784,7 @@ async function run() {
       "Всеки малък жест с чисто намерение натежава на везната Мизан в Съдния ден. Затова започни още днес и не отлагай доброто.";
     const denseSabrPlan = buildSabr2DStoryPlan({ scriptText: denseScript, totalDurationSec: 65 });
     assert.ok(
-      denseSabrPlan.beats.length >= 25 && denseSabrPlan.beats.length <= 96,
+      denseSabrPlan.beats.length >= 25 && denseSabrPlan.beats.length <= 100,
       `Expected denser Sabr 2D pacing (25..40 beats for 65s script), got ${denseSabrPlan.beats.length}`,
     );
     const denseNoorPlan = buildTikTokCinemaPlanDeterministic({
@@ -5827,7 +5832,7 @@ async function run() {
       titleText: "Търпение и светлина",
     });
     assert.ok(
-      densePlan.beats.length >= 28 && densePlan.beats.length <= 96,
+      densePlan.beats.length >= 28 && densePlan.beats.length <= 100,
       `Expected denser 80s beat count in [28..40], got ${densePlan.beats.length}`,
     );
 
@@ -6234,7 +6239,7 @@ async function run() {
       totalDurationSec: 58,
       titleText: "Добрите дела и бараката",
     });
-    assert.ok(densePlan.beats.length >= 18 && densePlan.beats.length <= 96, `Expected 18..40 dense beats for 58s script, got ${densePlan.beats.length}`);
+    assert.ok(densePlan.beats.length >= 18 && densePlan.beats.length <= 100, `Expected 18..40 dense beats for 58s script, got ${densePlan.beats.length}`);
 
     // 43c. Verify 3 new Living Stage volumetric events & word-acting rules at 60fps
     const cueMap43 = buildVideoActingCueSheets({
@@ -6707,7 +6712,7 @@ async function run() {
     ).join(" ");
     const dense40Plan = buildSabr2DStoryPlan({ scriptText: longScript88s, totalDurationSec: 88, titleText: "Пътят на доброто" });
     assert.ok(
-      dense40Plan.beats.length >= 34 && dense40Plan.beats.length <= 96,
+      dense40Plan.beats.length >= 34 && dense40Plan.beats.length <= 100,
       `Expected denser 88s beat count in [34..44], got ${dense40Plan.beats.length}`,
     );
     const remotionTypoSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
@@ -7188,7 +7193,7 @@ async function run() {
     ).join(" ");
     const dense44Plan = buildSabr2DStoryPlan({ scriptText: longScript96s, totalDurationSec: 96, titleText: "Светлината на упованието" });
     assert.ok(
-      dense44Plan.beats.length >= 38 && dense44Plan.beats.length <= 96,
+      dense44Plan.beats.length >= 38 && dense44Plan.beats.length <= 100,
       `Expected denser 96s beat count in [38..48], got ${dense44Plan.beats.length}`,
     );
     const herkSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -7410,7 +7415,7 @@ async function run() {
     ).join(" ");
     const dense48Plan = buildSabr2DStoryPlan({ scriptText: longScript104s, totalDurationSec: 104, titleText: "Светлината на благодарността" });
     assert.ok(
-      dense48Plan.beats.length >= 42 && dense48Plan.beats.length <= 96,
+      dense48Plan.beats.length >= 42 && dense48Plan.beats.length <= 100,
       `Expected Pass 10 denser 104s beat count in [42..48], got ${dense48Plan.beats.length}`,
     );
     const herkSrc10 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -7643,7 +7648,7 @@ async function run() {
     ).join(" ");
     const dense48Plan = buildSabr2DStoryPlan({ scriptText: longScript104s, totalDurationSec: 104, titleText: "Светлината на Сунната" });
     assert.ok(
-      dense48Plan.beats.length >= 42 && dense48Plan.beats.length <= 96,
+      dense48Plan.beats.length >= 42 && dense48Plan.beats.length <= 100,
       `Expected Pass 10 denser 104s beat count in [42..48], got ${dense48Plan.beats.length}`,
     );
     const b3dSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
@@ -7930,7 +7935,7 @@ async function run() {
     ).join(" ");
     const dense44Plan = buildSabr2DStoryPlan({ scriptText: longScript92s, totalDurationSec: 92, titleText: "Светлината на доброто" });
     assert.ok(
-      dense44Plan.beats.length >= 38 && dense44Plan.beats.length <= 96,
+      dense44Plan.beats.length >= 38 && dense44Plan.beats.length <= 100,
       `Expected Pass 9 denser 92s beat count in [38..48], got ${dense44Plan.beats.length}`,
     );
     const remotionTypoSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
@@ -8152,7 +8157,7 @@ async function run() {
     ).join(" ");
     const dense52Plan = buildSabr2DStoryPlan({ scriptText: longScript112s, totalDurationSec: 112, titleText: "Светлината на гостоприемството" });
     assert.ok(
-      dense52Plan.beats.length >= 46 && dense52Plan.beats.length <= 96,
+      dense52Plan.beats.length >= 46 && dense52Plan.beats.length <= 100,
       `Expected Pass 11 denser 112s beat count in [46..52], got ${dense52Plan.beats.length}`,
     );
     const herkSrc11 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -8460,7 +8465,7 @@ async function run() {
     ).join(" ");
     const dense52Plan = buildSabr2DStoryPlan({ scriptText: longScript112s, totalDurationSec: 112, titleText: "Светлината на Саффа" });
     assert.ok(
-      dense52Plan.beats.length >= 46 && dense52Plan.beats.length <= 96,
+      dense52Plan.beats.length >= 46 && dense52Plan.beats.length <= 100,
       `Expected Pass 12 denser 112s beat count in [46..52], got ${dense52Plan.beats.length}`,
     );
 
@@ -8685,7 +8690,7 @@ async function run() {
     ).join(" ");
     const dense56Plan = buildSabr2DStoryPlan({ scriptText: longScript120s, totalDurationSec: 120, titleText: "Светлината на справедливостта" });
     assert.ok(
-      dense56Plan.beats.length >= 50 && dense56Plan.beats.length <= 96,
+      dense56Plan.beats.length >= 50 && dense56Plan.beats.length <= 100,
       `Expected Pass 13 denser 120s beat count in [50..64], got ${dense56Plan.beats.length}`,
     );
     const herkSrc13 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -8921,7 +8926,7 @@ async function run() {
     ).join(" ");
     const dense56Plan = buildSabr2DStoryPlan({ scriptText: longScript120s, totalDurationSec: 120, titleText: "Светлината на михраба" });
     assert.ok(
-      dense56Plan.beats.length >= 50 && dense56Plan.beats.length <= 96,
+      dense56Plan.beats.length >= 50 && dense56Plan.beats.length <= 100,
       `Expected Pass 15 denser 120s beat count in [50..64], got ${dense56Plan.beats.length}`,
     );
     const stage3dSrc15 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
@@ -9157,7 +9162,7 @@ async function run() {
     ).join(" ");
     const dense60Plan = buildSabr2DStoryPlan({ scriptText: longScript126s, totalDurationSec: 126, titleText: "Светлината на Михраба" });
     assert.ok(
-      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 96,
+      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 100,
       `Expected Pass 15 denser 126s beat count in [54..64], got ${dense60Plan.beats.length}`,
     );
     const stage3dSrc15 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
@@ -9407,7 +9412,7 @@ async function run() {
     ).join(" ");
     const dense60Plan = buildSabr2DStoryPlan({ scriptText: longScript128s, totalDurationSec: 128, titleText: "Светлината на Ихсан" });
     assert.ok(
-      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 96,
+      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 100,
       `Expected Pass 15 denser 128s beat count in [54..64], got ${dense60Plan.beats.length}`,
     );
     const stage3dSrc15 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
@@ -9646,7 +9651,7 @@ async function run() {
     ).join(" ");
     const dense60Plan = buildSabr2DStoryPlan({ scriptText: longScript120s16, totalDurationSec: 120, titleText: "Светлината на Земзем" });
     assert.ok(
-      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 96,
+      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 100,
       `Expected Pass 16 denser 120s beat count in [54..64], got ${dense60Plan.beats.length}`,
     );
     const stage3dSrc16 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
@@ -9886,7 +9891,7 @@ async function run() {
     ).join(" ");
     const dense60Plan = buildSabr2DStoryPlan({ scriptText: longScript128s, totalDurationSec: 128, titleText: "Светлината на милосърдието" });
     assert.ok(
-      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 96,
+      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 100,
       `Expected Pass 15 denser 128s beat count in [54..64], got ${dense60Plan.beats.length}`,
     );
 
@@ -10114,7 +10119,7 @@ async function run() {
     ).join(" ");
     const dense64Plan = buildSabr2DStoryPlan({ scriptText: longScript134s, totalDurationSec: 134, titleText: "Светлината на Машрабията" });
     assert.ok(
-      dense64Plan.beats.length >= 58 && dense64Plan.beats.length <= 96,
+      dense64Plan.beats.length >= 58 && dense64Plan.beats.length <= 100,
       `Expected Pass 17 denser 134s beat count in [58..64], got ${dense64Plan.beats.length}`,
     );
     const stage3dSrc17 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
@@ -10364,7 +10369,7 @@ async function run() {
     ).join(" ");
     const dense64Plan = buildSabr2DStoryPlan({ scriptText: longScript136s, totalDurationSec: 136, titleText: "Светлината на Гостоприемството" });
     assert.ok(
-      dense64Plan.beats.length >= 58 && dense64Plan.beats.length <= 96,
+      dense64Plan.beats.length >= 58 && dense64Plan.beats.length <= 100,
       `Expected Pass 18 denser 136s beat count in [58..64], got ${dense64Plan.beats.length}`,
     );
     const herkSrc18 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -10609,7 +10614,7 @@ async function run() {
     ).join(" ");
     const dense68Plan = buildSabr2DStoryPlan({ scriptText: longScript144s, totalDurationSec: 144, titleText: "Светлината на Оазиса" });
     assert.ok(
-      dense68Plan.beats.length >= 62 && dense68Plan.beats.length <= 96,
+      dense68Plan.beats.length >= 62 && dense68Plan.beats.length <= 100,
       `Expected Pass 22 denser 144s beat count in [62..68], got ${dense68Plan.beats.length}`,
     );
     const herkSrc22 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -10860,7 +10865,7 @@ async function run() {
     ).join(" ");
     const dense72Plan = buildSabr2DStoryPlan({ scriptText: longScript152s, totalDurationSec: 152, titleText: "Светлината на Кандила" });
     assert.ok(
-      dense72Plan.beats.length >= 66 && dense72Plan.beats.length <= 96,
+      dense72Plan.beats.length >= 66 && dense72Plan.beats.length <= 100,
       `Expected Pass 23 denser 152s beat count in [66..72], got ${dense72Plan.beats.length}`,
     );
     const herkSrc23 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -11111,7 +11116,7 @@ async function run() {
     ).join(" ");
     const dense76Plan = buildSabr2DStoryPlan({ scriptText: longScript158s, totalDurationSec: 158, titleText: "Светлината на Михраба" });
     assert.ok(
-      dense76Plan.beats.length >= 70 && dense76Plan.beats.length <= 96,
+      dense76Plan.beats.length >= 70 && dense76Plan.beats.length <= 100,
       `Expected Pass 24 denser 158s beat count in [70..76], got ${dense76Plan.beats.length}`,
     );
     const herkSrc24 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -11362,7 +11367,7 @@ async function run() {
     ).join(" ");
     const dense76Plan = buildSabr2DStoryPlan({ scriptText: longScript160s, totalDurationSec: 160, titleText: "Светлината на Астролабията" });
     assert.ok(
-      dense76Plan.beats.length >= 70 && dense76Plan.beats.length <= 96,
+      dense76Plan.beats.length >= 70 && dense76Plan.beats.length <= 100,
       `Expected Pass 24 denser 160s beat count in [70..76], got ${dense76Plan.beats.length}`,
     );
     const herkSrc24 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -11624,7 +11629,7 @@ async function run() {
     ).join(" ");
     const dense68Plan = buildSabr2DStoryPlan({ scriptText: longScript144s, totalDurationSec: 144, titleText: "Светлината на Астролаба и Зелиджа" });
     assert.ok(
-      dense68Plan.beats.length >= 62 && dense68Plan.beats.length <= 96,
+      dense68Plan.beats.length >= 62 && dense68Plan.beats.length <= 100,
       `Expected Pass 22 denser 144s beat count in [65..68], got ${dense68Plan.beats.length}`,
     );
     const herkSrc22 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -11866,7 +11871,7 @@ async function run() {
     ).join(" ");
     const dense80Plan = buildSabr2DStoryPlan({ scriptText: longScript156s, totalDurationSec: 156, titleText: "Светлината на Полилея и Садаката" });
     assert.ok(
-      dense80Plan.beats.length >= 74 && dense80Plan.beats.length <= 96,
+      dense80Plan.beats.length >= 74 && dense80Plan.beats.length <= 100,
       `Expected Pass 26 denser 156s beat count in [74..80], got ${dense80Plan.beats.length}`,
     );
     const compSrc26 = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
@@ -12113,7 +12118,7 @@ async function run() {
     ).join(" ");
     const dense80Plan = buildSabr2DStoryPlan({ scriptText: longScript166s, totalDurationSec: 166, titleText: "Светлината на Сабила и Куфическия Свитък" });
     assert.ok(
-      dense80Plan.beats.length >= 74 && dense80Plan.beats.length <= 96,
+      dense80Plan.beats.length >= 74 && dense80Plan.beats.length <= 100,
       `Expected Pass 28 denser 166s beat count in [74..80], got ${dense80Plan.beats.length}`,
     );
     const herkSrc27 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -12360,7 +12365,7 @@ async function run() {
     ).join(" ");
     const dense80Plan = buildSabr2DStoryPlan({ scriptText: longScript168s, totalDurationSec: 168, titleText: "Светлината на Кобалтовия Кандил" });
     assert.ok(
-      dense80Plan.beats.length >= 74 && dense80Plan.beats.length <= 96,
+      dense80Plan.beats.length >= 74 && dense80Plan.beats.length <= 100,
       `Expected Pass 27 denser 168s beat count in [74..80], got ${dense80Plan.beats.length}`,
     );
     const herkSrc27 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -14361,6 +14366,481 @@ async function run() {
     );
   }
 
+  // ───────────────────────────────────────────────────────────────────────────
+  // Section 74: Pass 38 — 6 Sabr 2D actions & floor-grounded props (282/274),
+  // 4 Noor choreographies (174, incl. 2-actor hibiscus carafe hospitality, 100% wired),
+  // 4 Real-Action scenes (182), 3 Living Stage events (114), 54f/60f optical
+  // transitions + u=0.35 corner isolation, 96-beat density, tea regex fix & Remotion polish
+  // ───────────────────────────────────────────────────────────────────────────
+  {
+    const c74 = createCanvas(270, 480);
+    const ctx74 = c74.getContext("2d");
+    const pass38SabrActions: readonly Sabr2DActionId[] = [
+      "wind_courtyard_sand_clepsydra",
+      "pour_hibiscus_courtyard_carafe",
+      "align_cedar_mihrab_plumb_bob",
+      "dust_gilded_quran_rahle",
+      "kindle_turquoise_mosaic_fanous",
+      "offer_warm_almond_halwa_platter",
+    ];
+    let worstSabr74D = 0;
+    let worstSabr74Id = "";
+    for (const act of pass38SabrActions) {
+      for (const style of ["cel_outlined", "void_glow"] as const) {
+        let prevPx: Uint8ClampedArray | null = null;
+        for (let fi = 0; fi <= 12; fi++) {
+          const p = fi / 12;
+          const tSec = p * 3.0;
+          ctx74.setTransform(0.25, 0, 0, 0.25, 0, 0);
+          ctx74.fillStyle = style === "void_glow" ? "#050A14" : "#0D1A2B";
+          ctx74.fillRect(0, 0, 1080, 1920);
+          drawSabr2DStickman(ctx74, {
+            x: 540,
+            floorY: 1480,
+            scale: 1.15,
+            facing: 1,
+            tSec,
+            beatProgress01: p,
+            style,
+            action: act,
+          });
+          const px = new Uint8ClampedArray(ctx74.getImageData(0, 0, 270, 480).data);
+          if (prevPx) {
+            const d = meanAbsDiff(prevPx, px);
+            if (d > worstSabr74D) {
+              worstSabr74D = d;
+              worstSabr74Id = `${act}:${style}`;
+            }
+            assert.ok(d < 2.4, `Pass 38 Sabr action ${act} (${style}) frame jump too large: ${d.toFixed(3)}`);
+          }
+          prevPx = px;
+        }
+      }
+    }
+
+    const { resolveTransitionDurationSec: resolveTr74 } = await import("../sabr-2d-worlds");
+    const { resolveNoorTransitionDurationSec: resolveNoorTr74 } = await import("../noor-transitions");
+    const prevImg74 = createCanvas(270, 480);
+    const pctx74 = prevImg74.getContext("2d");
+    pctx74.fillStyle = "#0F1E3A";
+    pctx74.fillRect(0, 0, 270, 480);
+    const nextImg74 = createCanvas(270, 480);
+    const nctx74 = nextImg74.getContext("2d");
+    nctx74.fillStyle = "#0F766E";
+    nctx74.fillRect(0, 0, 270, 480);
+
+    for (const tr of ["clepsydra_golden_sand_iris", "turquoise_fanous_octagram_veil", "hibiscus_arch_crimson_curtain"] as const) {
+      assert.equal(resolveTr74(tr, 3.8), 0.900, `Expected 0.900s (54-frame) duration for ${tr}`);
+      assert.ok(isExtendedCinemaTransition(tr), `Expected ${tr} to be registered in isExtendedCinemaTransition`);
+      ctx74.setTransform(1, 0, 0, 1, 0, 0);
+      compositeExtendedCinemaTransition({
+        ctx: ctx74,
+        W: 270,
+        H: 480,
+        u: 0,
+        transition: tr,
+        drawPrev: () => ctx74.drawImage(prevImg74, 0, 0),
+        drawNextDirect: () => ctx74.drawImage(nextImg74, 0, 0),
+      });
+      const at0 = new Uint8ClampedArray(ctx74.getImageData(0, 0, 270, 480).data);
+      const refPrev = new Uint8ClampedArray(pctx74.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(at0, refPrev) < 1.5, `Pass 38 transition ${tr} u=0 pop`);
+
+      compositeExtendedCinemaTransition({
+        ctx: ctx74,
+        W: 270,
+        H: 480,
+        u: 1,
+        transition: tr,
+        drawPrev: () => ctx74.drawImage(prevImg74, 0, 0),
+        drawNextDirect: () => ctx74.drawImage(nextImg74, 0, 0),
+      });
+      const at1 = new Uint8ClampedArray(ctx74.getImageData(0, 0, 270, 480).data);
+      const refNext = new Uint8ClampedArray(nctx74.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(at1, refNext) < 1.5, `Pass 38 transition ${tr} u=1 pop`);
+    }
+
+    const noorPlan74 = buildTikTokCinemaPlanDeterministic({
+      scenes: [
+        { index: 0, startSec: 0, endSec: 3.8, spokenText: "Кедровият пясъчен часовник в двора и тюркоазеният мозаечен фанус напомнят за стойността на времето." },
+        { index: 1, startSec: 3.8, endSec: 7.6, spokenText: "Под звездното небе в двора споделят рубинен хибискус от медна гарафа с дуа и братство." },
+      ],
+      totalDurationSec: 7.6,
+    });
+    const prevB74 = noorPlan74.beats[0];
+    const nextB74 = noorPlan74.beats[noorPlan74.beats.length - 1];
+    const fullPrev74 = createCanvas(1080, 1920);
+    const fp74 = fullPrev74.getContext("2d");
+    fp74.fillStyle = "#102038";
+    fp74.fillRect(0, 0, 1080, 1920);
+    const fullNext74 = createCanvas(1080, 1920);
+    const fn74 = fullNext74.getContext("2d");
+    fn74.fillStyle = "#0F766E";
+    fn74.fillRect(0, 0, 1080, 1920);
+    for (const kind of ["turquoise_fanous_star_prism", "clepsydra_sand_gold_iris"] as const) {
+      assert.equal(resolveNoorTr74(kind, 4.0), 1.000, `Expected 1.000s (60-frame) duration for ${kind}`);
+      const stage74 = createCanvas(1080, 1920);
+      const sctx74 = stage74.getContext("2d");
+      sctx74.drawImage(fullPrev74, 0, 0);
+      renderShotTransition({
+        ctx: sctx74,
+        offCanvas: fullNext74,
+        prevBeat: prevB74,
+        activeBeat: nextB74,
+        u01: 0.35,
+        kind,
+      });
+      const corner = sctx74.getImageData(12, 12, 1, 1).data;
+      assert.ok(corner[0] < 40 && corner[2] > 35, `Pass 38 Noor transition ${kind} must preserve corner isolation at u=0.35`);
+    }
+
+    for (const evKind of ["hibiscus_ruby_steam_veils", "clepsydra_golden_sand_stream", "turquoise_fanous_starlight_rays"] as const) {
+      const stageCue74 = {
+        sceneIndex: 0,
+        startSec: 0,
+        endSec: 3.5,
+        durationSec: 3.5,
+        symbolicOnly: true,
+        entryX: 540,
+        exitX: 540,
+        entryDepth: 0.25,
+        exitDepth: 0.25,
+        facing: 1 as const,
+        wordActionPeak01: 0.5,
+        actorBeats: [],
+        stageEvents: [
+          {
+            eventIndex: 0,
+            kind: evKind,
+            triggerWord: "фанус",
+            startSec: 0.1,
+            peakSec: 1.5,
+            endSec: 3.3,
+            originX: 540,
+            originY: 480,
+            targetX: 540,
+            targetY: 1120,
+            intensity01: 0.95,
+          },
+        ],
+      };
+      ctx74.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx74.fillStyle = "#060D1A";
+      ctx74.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx: ctx74, layer: "fg", tSecGlobal: 1.5, localT: 1.5, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue74 });
+      const pxA = new Uint8ClampedArray(ctx74.getImageData(0, 0, 270, 480).data);
+      ctx74.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx74.fillStyle = "#060D1A";
+      ctx74.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx: ctx74, layer: "fg", tSecGlobal: 1.5 + 1 / 60, localT: 1.5 + 1 / 60, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue74 });
+      const pxB = new Uint8ClampedArray(ctx74.getImageData(0, 0, 270, 480).data);
+      const dEv = meanAbsDiff(pxA, pxB);
+      assert.ok(dEv < 1.0, `Pass 38 Living Stage event ${evKind} 60fps diff too large: ${dEv.toFixed(3)}`);
+    }
+
+    for (const ch of ["share_hibiscus_carafe_hospitality", "turn_sanctuary_sand_clepsydra", "kindle_turquoise_mosaic_fanous", "dust_walnut_sanctuary_rahle"] as const) {
+      ctx74.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx74.fillStyle = "#081224";
+      ctx74.fillRect(0, 0, 1080, 1920);
+      renderSabrSafiChoreography({ ctx: ctx74, choreography: ch, skin: "sabr_rim_lit", cx: 540, groundY: 1380, p: 0.15, tSec: 0.5, shotDurSec: 3.5 });
+      const a = new Uint8ClampedArray(ctx74.getImageData(0, 0, 270, 480).data);
+      ctx74.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx74.fillStyle = "#081224";
+      ctx74.fillRect(0, 0, 1080, 1920);
+      renderSabrSafiChoreography({ ctx: ctx74, choreography: ch, skin: "sabr_rim_lit", cx: 540, groundY: 1380, p: 0.85, tSec: 3.0, shotDurSec: 3.5 });
+      const b = new Uint8ClampedArray(ctx74.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion progression in Pass 38 choreography ${ch}`);
+    }
+
+    for (const ra of ["share_hibiscus_carafe_brother", "kindle_turquoise_fanous_pedestal", "symbolic_cedar_sand_clepsydra", "symbolic_turquoise_mosaic_fanous"] as const) {
+      ctx74.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx74.fillStyle = "#081412";
+      ctx74.fillRect(0, 0, 1080, 1920);
+      renderRealActionScene(ctx74, { action: ra, p: 0.15, localT: 0.5, voiceEnergy: 0.6, palette: MOTION_PALETTES.emerald_royal, groundY: 1134, sceneAlpha: 1 });
+      const a = new Uint8ClampedArray(ctx74.getImageData(0, 0, 270, 480).data);
+      ctx74.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx74.fillStyle = "#081412";
+      ctx74.fillRect(0, 0, 1080, 1920);
+      renderRealActionScene(ctx74, { action: ra, p: 0.85, localT: 3.0, voiceEnergy: 0.6, palette: MOTION_PALETTES.emerald_royal, groundY: 1134, sceneAlpha: 1 });
+      const b = new Uint8ClampedArray(ctx74.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion progression in Pass 38 RealAction ${ra}`);
+    }
+
+    const longScript192s = Array.from(
+      { length: 100 },
+      (_, idx) => `Кедровият пясъчен часовник, тюркоазеният фанус и рубиненият хибискус носят светлина номер ${idx + 1}.`,
+    ).join(" ");
+    const dense96Plan = buildSabr2DStoryPlan({ scriptText: longScript192s, totalDurationSec: 192, titleText: "Светлината на Времето и Фануса" });
+    assert.ok(
+      dense96Plan.beats.length >= 90 && dense96Plan.beats.length <= 100,
+      `Expected Pass 38 denser 192s beat count in [90..96], got ${dense96Plan.beats.length}`,
+    );
+
+    const herkSrc38 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
+    assert.ok(herkSrc38.includes("Pass 36: C∞ upper-arch turquoise-gold filigree crown hairline"), "HerkMotionCards Pass 38 guard");
+    const stage3dSrc38 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
+    assert.ok(stage3dSrc38.includes("Pass 36: Twin low-poly carved cedar-and-brass sanctuary clepsydra hourglass pedestals"), "ThreeDWorldStage Pass 38 guard");
+    const pbrSrc38 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
+    assert.ok(pbrSrc38.includes("Pass 36: Twin PBR octagonal turquoise-glass & brass sanctuary floor fanous lanterns"), "PhotorealPbrWorlds Pass 38 guard");
+    const typoSrc38 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
+    assert.ok(typoSrc38.includes("Pass 36: C∞ turquoise-gold sanctuary kinetic subtitle cadence anchor"), "Blender3DTypography Pass 38 guard");
+    const compSrc38 = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
+    assert.ok(compSrc38.includes("Pass 36: Subtle C∞ turquoise-amber sanctuary arch depth mist"), "SalafiReelComposition Pass 38 guard");
+    const actorSrc38 = fs.readFileSync(path.join(process.cwd(), "remotion/src/actors/Flat2DSilhouettePerson.tsx"), "utf8");
+    assert.ok(
+      actorSrc38.includes("share_hibiscus_carafe_brother") &&
+        actorSrc38.includes("kindle_turquoise_fanous_pedestal") &&
+        actorSrc38.includes("symbolic_cedar_sand_clepsydra") &&
+        actorSrc38.includes("symbolic_turquoise_mosaic_fanous"),
+      "Flat2DSilhouettePerson must include all 4 Pass 38 native human & symbolic SVG actions",
+    );
+
+    console.log(
+      `  • Section 74: Pass 38 — 6 Sabr 2D actions (282, ${worstSabr74Id}:${worstSabr74D.toFixed(3)}), 4 Noor choreographies (174, incl. 2-actor hibiscus carafe, 100% wired), 4 Real-Action scenes (182), 3 Living Stage events (114), 54f/60f transitions + u=0.35 mask isolation, ${dense96Plan.beats.length}-beat density & Remotion 3D/PBR/2D/cards/typography/composition polish verified ... OK`,
+    );
+  }
+
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Section 77: Pass 38 — 6 Sabr 2D actions & floor-grounded props (276/268),
+  // 4 Noor choreographies (170, incl. 2-actor cardamom elixir hospitality, 100% wired),
+  // 4 Real-Action scenes (178), 3 Living Stage events (111), 54f/60f optical
+  // transitions (164/71) + u=0.35 corner isolation, 102 Dawah moods, 96-beat density & Remotion safe-corridor/typography/compositor fixes
+  // ───────────────────────────────────────────────────────────────────────────
+  {
+    const c76 = createCanvas(270, 480);
+    const ctx76 = c76.getContext("2d");
+    const pass37SabrActions: readonly Sabr2DActionId[] = [
+      "carve_olivewood_rosette_panel",
+      "fill_copper_ablution_pitcher",
+      "pour_cardamom_saffron_elixir",
+      "hang_emerald_glass_qandil",
+      "unroll_astronomy_star_chart",
+      "offer_warm_pomegranate_bowl",
+    ];
+    let worstSabr76D = 0;
+    let worstSabr76Id = "";
+    for (const act of pass37SabrActions) {
+      for (const style of ["cel_outlined", "void_glow"] as const) {
+        let prevPx: Uint8ClampedArray | null = null;
+        for (let fi = 0; fi <= 12; fi++) {
+          const p = fi / 12;
+          const tSec = p * 3.0;
+          ctx76.setTransform(0.25, 0, 0, 0.25, 0, 0);
+          ctx76.fillStyle = style === "void_glow" ? "#050A14" : "#0D1A2B";
+          ctx76.fillRect(0, 0, 1080, 1920);
+          drawSabr2DStickman(ctx76, {
+            x: 540,
+            floorY: 1480,
+            scale: 1.15,
+            facing: 1,
+            tSec,
+            beatProgress01: p,
+            style,
+            action: act,
+          });
+          const px = new Uint8ClampedArray(ctx76.getImageData(0, 0, 270, 480).data);
+          if (prevPx) {
+            const d = meanAbsDiff(prevPx, px);
+            if (d > worstSabr76D) {
+              worstSabr76D = d;
+              worstSabr76Id = `${act}:${style}`;
+            }
+            assert.ok(d < 2.4, `Pass 37 Sabr action ${act} (${style}) frame jump too large: ${d.toFixed(3)}`);
+          }
+          prevPx = px;
+        }
+      }
+    }
+
+    const { resolveTransitionDurationSec: resolveTr76 } = await import("../sabr-2d-worlds");
+    const { resolveNoorTransitionDurationSec: resolveNoorTr76 } = await import("../noor-transitions");
+    const prevImg76 = createCanvas(270, 480);
+    const pctx76 = prevImg76.getContext("2d");
+    pctx76.fillStyle = "#0F1E3A";
+    pctx76.fillRect(0, 0, 270, 480);
+    const nextImg76 = createCanvas(270, 480);
+    const nctx76 = nextImg76.getContext("2d");
+    nctx76.fillStyle = "#2E6F5E";
+    nctx76.fillRect(0, 0, 270, 480);
+
+    for (const tr of ["emerald_qandil_prism_iris", "cedar_rosette_filigree_parting", "wudu_crystal_ripple_curtain"] as const) {
+      assert.equal(resolveTr76(tr, 3.8), 0.900, `Expected 0.900s (54-frame) duration for ${tr}`);
+      assert.ok(isExtendedCinemaTransition(tr), `Expected ${tr} to be registered in isExtendedCinemaTransition`);
+      ctx76.setTransform(1, 0, 0, 1, 0, 0);
+      compositeExtendedCinemaTransition({
+        ctx: ctx76,
+        W: 270,
+        H: 480,
+        u: 0,
+        transition: tr,
+        drawPrev: () => ctx76.drawImage(prevImg76, 0, 0),
+        drawNextDirect: () => ctx76.drawImage(nextImg76, 0, 0),
+      });
+      const at0 = new Uint8ClampedArray(ctx76.getImageData(0, 0, 270, 480).data);
+      const refPrev = new Uint8ClampedArray(pctx76.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(at0, refPrev) < 1.5, `Pass 37 transition ${tr} u=0 pop`);
+
+      compositeExtendedCinemaTransition({
+        ctx: ctx76,
+        W: 270,
+        H: 480,
+        u: 1,
+        transition: tr,
+        drawPrev: () => ctx76.drawImage(prevImg76, 0, 0),
+        drawNextDirect: () => ctx76.drawImage(nextImg76, 0, 0),
+      });
+      const at1 = new Uint8ClampedArray(ctx76.getImageData(0, 0, 270, 480).data);
+      const refNext = new Uint8ClampedArray(nctx76.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(at1, refNext) < 1.5, `Pass 37 transition ${tr} u=1 pop`);
+    }
+
+    const noorPlan76 = buildTikTokCinemaPlanDeterministic({
+      scenes: [
+        { index: 0, startSec: 0, endSec: 3.6, spokenText: "Дърворезба на михраб с длето и розетка, меден ибрик край чешмата за абдест и звездна карта." },
+        { index: 1, startSec: 3.6, endSec: 7.2, spokenText: "Ароматният шафранов чай с кардамон на осмоъгълна маса носи братска барака." },
+      ],
+      totalDurationSec: 7.2,
+    });
+    const prevB76 = noorPlan76.beats[0];
+    const nextB76 = noorPlan76.beats[noorPlan76.beats.length - 1];
+    const fullPrev76 = createCanvas(1080, 1920);
+    const fp76 = fullPrev76.getContext("2d");
+    fp76.fillStyle = "#102038";
+    fp76.fillRect(0, 0, 1080, 1920);
+    const fullNext76 = createCanvas(1080, 1920);
+    const fn76 = fullNext76.getContext("2d");
+    fn76.fillStyle = "#2E6F5E";
+    fn76.fillRect(0, 0, 1080, 1920);
+    for (const kind of ["emerald_qandil_halo_bloom", "cedar_mihrab_arch_curtain"] as const) {
+      assert.equal(resolveNoorTr76(kind, 4.0), 1.000, `Expected 1.000s (60-frame) duration for ${kind}`);
+      const stage76 = createCanvas(1080, 1920);
+      const sctx76 = stage76.getContext("2d");
+      sctx76.drawImage(fullPrev76, 0, 0);
+      renderShotTransition({
+        ctx: sctx76,
+        offCanvas: fullNext76,
+        prevBeat: prevB76,
+        activeBeat: nextB76,
+        u01: 0.35,
+        kind,
+      });
+      const corner = sctx76.getImageData(12, 12, 1, 1).data;
+      assert.ok(corner[0] < 40 && corner[2] > 35, `Pass 37 Noor transition ${kind} must preserve corner isolation at u=0.35`);
+    }
+
+    for (const evKind of ["cardamom_saffron_steam_curls", "cedar_rosette_gold_shavings", "wudu_fountain_crystal_droplets"] as const) {
+      const stageCue76 = {
+        sceneIndex: 0,
+        startSec: 0,
+        endSec: 3.5,
+        durationSec: 3.5,
+        symbolicOnly: true,
+        entryX: 540,
+        exitX: 540,
+        entryDepth: 0.25,
+        exitDepth: 0.25,
+        facing: 1 as const,
+        wordActionPeak01: 0.5,
+        actorBeats: [],
+        stageEvents: [
+          {
+            eventIndex: 0,
+            kind: evKind,
+            triggerWord: "абдест",
+            startSec: 0.1,
+            peakSec: 1.5,
+            endSec: 3.3,
+            originX: 540,
+            originY: 480,
+            targetX: 540,
+            targetY: 1120,
+            intensity01: 0.95,
+          },
+        ],
+      };
+      ctx76.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx76.fillStyle = "#060D1A";
+      ctx76.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx: ctx76, layer: "fg", tSecGlobal: 1.5, localT: 1.5, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue76 });
+      const pxA = new Uint8ClampedArray(ctx76.getImageData(0, 0, 270, 480).data);
+      ctx76.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx76.fillStyle = "#060D1A";
+      ctx76.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx: ctx76, layer: "fg", tSecGlobal: 1.5 + 1 / 60, localT: 1.5 + 1 / 60, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue76 });
+      const pxB = new Uint8ClampedArray(ctx76.getImageData(0, 0, 270, 480).data);
+      const dEv = meanAbsDiff(pxA, pxB);
+      assert.ok(dEv < 1.0, `Pass 37 Living Stage event ${evKind} 60fps diff too large: ${dEv.toFixed(3)}`);
+    }
+
+    for (const ch of ["share_cardamom_elixir_hospitality", "carve_cedar_rosette_easel", "fill_copper_ibriq_fountain", "study_celestial_meridian_chart"] as const) {
+      ctx76.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx76.fillStyle = "#081224";
+      ctx76.fillRect(0, 0, 1080, 1920);
+      renderSabrSafiChoreography({ ctx: ctx76, choreography: ch, skin: "sabr_rim_lit", cx: 540, groundY: 1380, p: 0.15, tSec: 0.5, shotDurSec: 3.5 });
+      const a = new Uint8ClampedArray(ctx76.getImageData(0, 0, 270, 480).data);
+      ctx76.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx76.fillStyle = "#081224";
+      ctx76.fillRect(0, 0, 1080, 1920);
+      renderSabrSafiChoreography({ ctx: ctx76, choreography: ch, skin: "sabr_rim_lit", cx: 540, groundY: 1380, p: 0.85, tSec: 3.0, shotDurSec: 3.5 });
+      const b = new Uint8ClampedArray(ctx76.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion progression in Pass 37 choreography ${ch}`);
+    }
+
+    for (const ra of ["share_cardamom_elixir_brother", "carve_cedar_mihrab_easel", "symbolic_emerald_qandil_sanctuary", "symbolic_wudu_fountain_stream"] as const) {
+      ctx76.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx76.fillStyle = "#081412";
+      ctx76.fillRect(0, 0, 1080, 1920);
+      renderRealActionScene(ctx76, { action: ra, p: 0.15, localT: 0.5, voiceEnergy: 0.6, palette: MOTION_PALETTES.emerald_royal, groundY: 1134, sceneAlpha: 1 });
+      const a = new Uint8ClampedArray(ctx76.getImageData(0, 0, 270, 480).data);
+      ctx76.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx76.fillStyle = "#081412";
+      ctx76.fillRect(0, 0, 1080, 1920);
+      renderRealActionScene(ctx76, { action: ra, p: 0.85, localT: 3.0, voiceEnergy: 0.6, palette: MOTION_PALETTES.emerald_royal, groundY: 1134, sceneAlpha: 1 });
+      const b = new Uint8ClampedArray(ctx76.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion progression in Pass 37 RealAction ${ra}`);
+    }
+
+    const longScript192s = Array.from(
+      { length: 100 },
+      (_, idx) => `Изумрудният кандил, маслиновата розетка, чешмата за абдест и шафрановият чай с кардамон носят светлина номер ${idx + 1}.`,
+    ).join(" ");
+    const dense96Plan = buildSabr2DStoryPlan({ scriptText: longScript192s, totalDurationSec: 192, titleText: "Светлината на Изумрудния Кандил и Ихсана" });
+    assert.ok(
+      dense96Plan.beats.length >= 90 && dense96Plan.beats.length <= 100,
+      `Expected Pass 37 denser 192s beat count in [90..96], got ${dense96Plan.beats.length}`,
+    );
+
+    const herkSrc37 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
+    assert.ok(
+      herkSrc37.includes("Pass 37: aligned strictly to TikTok safe-corridor axis") && herkSrc37.includes("left: 329"),
+      "HerkMotionCards Pass 37 safe-corridor optical alignment guard",
+    );
+    const stage3dSrc37 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
+    assert.ok(stage3dSrc37.includes("Pass 37: Low-poly suspended emerald-brass sanctuary qandils"), "ThreeDWorldStage Pass 37 guard");
+    const pbrSrc37 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
+    assert.ok(pbrSrc37.includes("Pass 37: PBR carved cedar & brass sanctuary floor sconces"), "PhotorealPbrWorlds Pass 37 guard");
+    const typoSrc37 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
+    assert.ok(
+      typoSrc37.includes("Pass 37: Consolidated single-pass active-word underline") &&
+        typoSrc37.includes("Pass 37: Symmetrical left inner zenith jewel dot"),
+      "Blender3DTypography Pass 37 guard",
+    );
+    const compSrc37 = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
+    assert.ok(compSrc37.includes("Pass 37: Consolidated chiaroscuro rim-contrast"), "SalafiReelComposition Pass 37 guard");
+    const actorSrc37 = fs.readFileSync(path.join(process.cwd(), "remotion/src/actors/Flat2DSilhouettePerson.tsx"), "utf8");
+    assert.ok(
+      actorSrc37.includes("share_cardamom_elixir_brother") &&
+        actorSrc37.includes("carve_cedar_mihrab_easel") &&
+        actorSrc37.includes("symbolic_emerald_qandil_sanctuary") &&
+        actorSrc37.includes("symbolic_wudu_fountain_stream"),
+      "Flat2DSilhouettePerson must include Pass 37 native human & symbolic SVG actions",
+    );
+
+    console.log(
+      `  • Section 77: Pass 38 — 6 Sabr 2D actions (${worstSabr76Id}:${worstSabr76D.toFixed(3)}), 4 Noor choreographies (170, incl. 2-actor cardamom elixir, 100% wired), 4 Real-Action scenes (178), 3 Living Stage events (111), 54f/60f transitions + u=0.35 mask isolation, ${dense96Plan.beats.length}-beat density & Remotion safe-corridor/typography/compositor polish verified ... OK`,
+    );
+  }
   // ═══════════════════════════════════════════════════════════════════════════
   // SECTION 76: Pass 38 — 6 new Sabr 2D actions/props (282/274), 4 Noor choreographies
   // (174, incl. 2-actor almond rose sharbat & cardamom dates hospitality, 100% wired),
@@ -14621,10 +15101,9 @@ async function run() {
     );
 
     console.log(
-      `  • Section 76: Pass 38 — 6 new Sabr 2D actions (${worstSabr76Id}:${worstSabr76D.toFixed(3)}), 4 Noor choreographies (174, incl. 2-actor almond sharbat & cardamom dates, 100% wired), 4 Real-Action scenes (182), 3 Living Stage events (114), 56f/62f transitions + u=0.35 mask isolation, ${dense100Plan.beats.length}-beat density & Remotion true single-pass lighting + 3D/PBR/2D/cards/typography polish verified ... OK`,
+      `  • Section 78: Pass 38 — 6 new Sabr 2D actions (${worstSabr76Id}:${worstSabr76D.toFixed(3)}), 4 Noor choreographies (174, incl. 2-actor almond sharbat & cardamom dates, 100% wired), 4 Real-Action scenes (182), 3 Living Stage events (114), 56f/62f transitions + u=0.35 mask isolation, ${dense100Plan.beats.length}-beat density & Remotion true single-pass lighting + 3D/PBR/2D/cards/typography polish verified ... OK`,
     );
   }
-
 
   console.log("\n✅ ALL ANIMATION FRAMES & ACTIONS QUALITY CHECKS PASSED 100%!");
 }

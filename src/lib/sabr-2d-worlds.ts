@@ -201,11 +201,17 @@ export function resolveTransitionDurationSec(
   ) {
     base = 0.933; // 56 intermediate frames @ 60fps for Pass 38 shamsa octagram gold iris, mishkat amber arch unfurl & astrolabe zenith arc veil
   } else if (
+    transition === "emerald_qandil_prism_iris" ||
+    transition === "cedar_rosette_filigree_parting" ||
+    transition === "wudu_crystal_ripple_curtain" ||
+    transition === "clepsydra_golden_sand_iris" ||
+    transition === "turquoise_fanous_octagram_veil" ||
+    transition === "hibiscus_arch_crimson_curtain" ||
     transition === "turquoise_mosaic_rosette_iris" ||
     transition === "thuluth_gilded_folio_unfurl" ||
     transition === "sundial_meridian_sweep_veil"
   ) {
-    base = 0.900; // 54 intermediate frames @ 60fps for Pass 35 turquoise mosaic rosette iris, thuluth gilded folio unfurl & sundial meridian sweep veil
+    base = 0.900; // 54 intermediate frames @ 60fps for Pass 35-39 optical transitions
   } else if (
     transition === "damascus_fanous_lattice_iris" ||
     transition === "sundial_meridian_gold_wipe" ||

@@ -789,7 +789,7 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
 function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSlice[] {
   const slices = input.map((s) => ({ ...s }));
 
-  // 1. Split overly long beats (> 1.58s) if under max 100 beats for denser, tighter visual cadence (Pass 38)
+  // 1. Split overly long beats (> 1.58s) if under max 100 beats for denser, tighter visual cadence (Pass 38/40)
   let guard = 0;
   while (slices.length < 100 && guard++ < 100) {
     let longestIdx = -1;
@@ -1702,6 +1702,18 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "prune_courtyard_fig_bough", prop: "terracotta_courtyard_fig_planter" },
     { action: "tune_brass_astrolabe_reticle", prop: "walnut_astronomer_astrolabe_stand" },
     { action: "offer_warm_cardamom_dates_platter", prop: "engraved_silver_hospitality_stand" },
+    { action: "carve_olivewood_rosette_panel", prop: "carved_olivewood_rosette_easel" },
+    { action: "fill_copper_ablution_pitcher", prop: "tiered_limestone_wudu_fountain" },
+    { action: "pour_cardamom_saffron_elixir", prop: "octagonal_walnut_hospitality_table" },
+    { action: "hang_emerald_glass_qandil", prop: "arched_brass_sanctuary_hook" },
+    { action: "unroll_astronomy_star_chart", prop: "slanted_walnut_observatory_table" },
+    { action: "offer_warm_pomegranate_bowl", prop: "carved_sycamore_guest_pedestal" },
+    { action: "wind_courtyard_sand_clepsydra", prop: "carved_cedar_sand_clepsydra" },
+    { action: "pour_hibiscus_courtyard_carafe", prop: "chased_copper_hibiscus_carafe_table" },
+    { action: "align_cedar_mihrab_plumb_bob", prop: "timber_mihrab_plumb_frame" },
+    { action: "dust_gilded_quran_rahle", prop: "inlaid_walnut_sanctuary_rahle" },
+    { action: "kindle_turquoise_mosaic_fanous", prop: "pedestal_turquoise_mosaic_fanous" },
+    { action: "offer_warm_almond_halwa_platter", prop: "low_cedar_hospitality_halwa_sofra" },
 
     { action: "inscribe_cedar_arch_beam", prop: "carved_cedar_arch_beam" },
     { action: "tend_courtyard_rose_trellis", prop: "jasmine_rose_courtyard_trellis" },
@@ -3355,6 +3367,30 @@ function pickActionAndProp(
     semanticCandidate = { action: "kindle_crescent_sandstone_brazier", prop: "carved_sandstone_courtyard_brazier" };
   } else if (/(шафран.*ориз|софра.*шафран|топъл.*ориз.*бадем|saffron.*rice|walnut.*sofra)/iu.test(low)) {
     semanticCandidate = { action: "offer_steaming_saffron_rice_platter", prop: "low_walnut_hospitality_sofra" };
+  } else if (/(резбов.*маслин|розет.*маслин|длето.*розет|olivewood.*rosette|rosette.*easel)/iu.test(low)) {
+    semanticCandidate = { action: "carve_olivewood_rosette_panel", prop: "carved_olivewood_rosette_easel" };
+  } else if (/(пълн.*ибрик|чешм.*абдест|абдест.*чешм|ablution.*fountain|copper.*pitcher)/iu.test(low)) {
+    semanticCandidate = { action: "fill_copper_ablution_pitcher", prop: "tiered_limestone_wudu_fountain" };
+  } else if (/(шафран.*кардамон|еликсир.*кардамон|осмоъгълн.*маса|cardamom.*elixir|saffron.*elixir)/iu.test(low)) {
+    semanticCandidate = { action: "pour_cardamom_saffron_elixir", prop: "octagonal_walnut_hospitality_table" };
+  } else if (/(изумруд.*кандил|зелен.*кандил|окач.*кандил|emerald.*qandil|sanctuary.*hook)/iu.test(low)) {
+    semanticCandidate = { action: "hang_emerald_glass_qandil", prop: "arched_brass_sanctuary_hook" };
+  } else if (/(звездн.*карт|обсерватор.*маса|небесн.*меридиан|star.*chart|observatory.*table)/iu.test(low)) {
+    semanticCandidate = { action: "unroll_astronomy_star_chart", prop: "slanted_walnut_observatory_table" };
+  } else if (/(купа.*нар|рубин.*нар|яворов.*поставк|pomegranate.*bowl|sycamore.*pedestal)/iu.test(low)) {
+    semanticCandidate = { action: "offer_warm_pomegranate_bowl", prop: "carved_sycamore_guest_pedestal" };
+  } else if (/(кедров.*пясъч.*часов|пясъчен.*часовник.*двор|клепсидр.*пясък|sand.*clepsydra)/iu.test(low)) {
+    semanticCandidate = { action: "wind_courtyard_sand_clepsydra", prop: "carved_cedar_sand_clepsydra" };
+  } else if (/(хибискус.*гараф|рубинен.*хибискус|каркаде.*чай|hibiscus.*carafe)/iu.test(low)) {
+    semanticCandidate = { action: "pour_hibiscus_courtyard_carafe", prop: "chased_copper_hibiscus_carafe_table" };
+  } else if (/(кедров.*отвес|отвес.*михраб|михраб.*отвес|plumb.*bob)/iu.test(low)) {
+    semanticCandidate = { action: "align_cedar_mihrab_plumb_bob", prop: "timber_mihrab_plumb_frame" };
+  } else if (/(почиств.*рахле|прах.*рахле|орехов.*рахле.*четк|dust.*rahle)/iu.test(low)) {
+    semanticCandidate = { action: "dust_gilded_quran_rahle", prop: "inlaid_walnut_sanctuary_rahle" };
+  } else if (/(тюркоаз.*фанус|мозаеч.*фанус|запал.*тюркоаз|turquoise.*fanous)/iu.test(low)) {
+    semanticCandidate = { action: "kindle_turquoise_mosaic_fanous", prop: "pedestal_turquoise_mosaic_fanous" };
+  } else if (/(бадем.*халв|сусам.*халв|топла.*халв|almond.*halwa)/iu.test(low)) {
+    semanticCandidate = { action: "offer_warm_almond_halwa_platter", prop: "low_cedar_hospitality_halwa_sofra" };
 
   } else if (/(запал.*михраб|михраб.*кандил|светилник.*михраб|ignite.*mihrab.*lamp)/iu.test(low)) {
     semanticCandidate = { action: "ignite_brass_mihrab_lamp", prop: "carved_mihrab_qandil" };
@@ -4516,6 +4552,18 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "prune_courtyard_fig_bough",
   "tune_brass_astrolabe_reticle",
   "offer_warm_cardamom_dates_platter",
+  "carve_olivewood_rosette_panel",
+  "fill_copper_ablution_pitcher",
+  "pour_cardamom_saffron_elixir",
+  "hang_emerald_glass_qandil",
+  "unroll_astronomy_star_chart",
+  "offer_warm_pomegranate_bowl",
+  "wind_courtyard_sand_clepsydra",
+  "pour_hibiscus_courtyard_carafe",
+  "align_cedar_mihrab_plumb_bob",
+  "dust_gilded_quran_rahle",
+  "kindle_turquoise_mosaic_fanous",
+  "offer_warm_almond_halwa_platter",
 
   "ignite_brass_mihrab_lamp",
   "unroll_courtyard_saf_carpet",
@@ -5195,6 +5243,12 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "kufic_gold_leaf_shimmer_veil",
     "oasis_well_starlight_iris",
     "brazier_ember_arch_parting",
+    "emerald_qandil_prism_iris",
+    "cedar_rosette_filigree_parting",
+    "wudu_crystal_ripple_curtain",
+    "clepsydra_golden_sand_iris",
+    "turquoise_fanous_octagram_veil",
+    "hibiscus_arch_crimson_curtain",
 
     "dissolve",
     "whip_slide",
