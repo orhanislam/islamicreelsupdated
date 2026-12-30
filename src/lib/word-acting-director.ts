@@ -140,6 +140,9 @@ export type ActorBeatKind =
   | "pour_rosewater_flagon_act"
   | "calibrate_brass_orrery_act"
   | "kindle_sapphire_qandil_act"
+  | "pour_pomegranate_syrup_act"
+  | "weave_amber_tasbih_act"
+  | "kindle_jade_mishkat_act"
   | "gild_lapis_tile_act"
   | "hoist_qayrawan_lamp_act"
   | "align_armillary_act";
@@ -269,6 +272,9 @@ export type StageEventKind =
   | "rosewater_petal_mist_veils"
   | "orrery_celestial_meridian_arcs"
   | "sapphire_qandil_cobalt_rays"
+  | "pomegranate_ruby_mist_veils"
+  | "amber_tasbih_golden_constellation"
+  | "jade_mishkat_sanctuary_rays"
   | "samarkand_lapis_star_shimmer"
   | "qayrawan_chandelier_gold_rays"
   | "armillary_meridian_zenith_rings";
@@ -972,6 +978,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(сапфир.*кандил|кобалт.*михраб|сапфир.*фенер)/iu,
     actorKind: "kindle_sapphire_qandil_act",
     stageKind: "sapphire_qandil_cobalt_rays",
+    priority: 10,
+  },
+  {
+    re: /^(наров.*сироп|цвят.*нар.*шербет|кристал.*гараф.*нар|наров)/iu,
+    actorKind: "pour_pomegranate_syrup_act",
+    stageKind: "pomegranate_ruby_mist_veils",
+    priority: 10,
+  },
+  {
+    re: /^(кехлибар.*тесбих|броениц.*кехлибар|ниж.*тесбих|тесбих)/iu,
+    actorKind: "weave_amber_tasbih_act",
+    stageKind: "amber_tasbih_golden_constellation",
+    priority: 10,
+  },
+  {
+    re: /^(нефрит.*мишкат|нефрит.*фенер|двор.*нефрит|нефрит)/iu,
+    actorKind: "kindle_jade_mishkat_act",
+    stageKind: "jade_mishkat_sanctuary_rays",
     priority: 10,
   },
   {

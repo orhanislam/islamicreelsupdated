@@ -308,6 +308,35 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
+        {/* Pass 42: Low-poly suspended jade-and-gold courtyard mishkat arch rings with C∞ harmonic sway */}
+        {[-2.48, 2.48].map((jx, ji) => {
+          const jSway = Math.sin(tSec * 1.05 + ji * 1.9) * 0.22;
+          const jGlow = 0.86 + 0.14 * Math.sin(tSec * 2.5 + ji * 1.4);
+          return (
+            <group key={`pass42-jade-mishkat-ring-${ji}`} position={[jx, 1.82, -6.2]} rotation={[0.14, jSway, 0]}>
+              <mesh>
+                <torusGeometry args={[0.20, 0.020, 6, 16]} />
+                <meshStandardMaterial
+                  color="#F5C76B"
+                  emissive="#D99A2E"
+                  emissiveIntensity={0.58 * jGlow}
+                  metalness={0.86}
+                  roughness={0.22}
+                />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.078, 0]} />
+                <meshStandardMaterial
+                  color="#6EE7B7"
+                  emissive="#10B981"
+                  emissiveIntensity={0.94 * jGlow}
+                  metalness={0.36}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
 
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (

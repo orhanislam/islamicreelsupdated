@@ -201,6 +201,12 @@ export function resolveTransitionDurationSec(
   ) {
     base = 0.967; // 58 intermediate frames @ 60fps for Pass 41 lapis muqarnas vault iris, samarkand calligraphy scroll unfurl & qayrawan lantern arch curtain
   } else if (
+    transition === "jade_mishkat_arch_iris" ||
+    transition === "amber_tasbih_meridian_veil" ||
+    transition === "lapis_muhaqqaq_folio_unfurl"
+  ) {
+    base = 0.967; // 58 intermediate frames @ 60fps for Pass 42 jade mishkat, amber tasbih & lapis folio optical transitions
+  } else if (
     transition === "shamsa_octagram_gold_iris" ||
     transition === "mishkat_amber_arch_unfurl" ||
     transition === "astrolabe_zenith_arc_veil" ||

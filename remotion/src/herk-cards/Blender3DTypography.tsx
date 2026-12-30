@@ -414,6 +414,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
               }}
             >
               {/* Pass 17: Sculpted golden diamond jewel ornament anchoring 3D title crown */}
+              {/* Pass 42: C∞ jade-gold zenith crown micro-glint harmonizing top 3D title optical balance */}
               <div
                 style={{
                   position: "absolute",
@@ -423,7 +424,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                   height: 9,
                   borderRadius: 2,
                   background: "#FFFBE6",
-                  boxShadow: `0 0 12px ${palette.accent}, 0 0 20px ${palette.accentGlow}`,
+                  boxShadow: `0 0 12px ${palette.accent}, 0 0 20px ${palette.accentGlow}, 0 0 26px rgba(110, 231, 183, ${(0.28 + 0.16 * Math.sin(tSec * 2.1)).toFixed(3)})`,
                   transform: `translate(-50%, -50%) rotate(45deg) scale(${(0.85 + 0.15 * Math.sin(tSec * 2.2)).toFixed(3)})`,
                 }}
               />

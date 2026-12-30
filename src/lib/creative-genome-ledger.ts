@@ -129,6 +129,8 @@ export type DawahLightingMoodId =
   | "fez_cedar_clepsydra_duha"
   | "sapphire_mihrab_tahajjud_glow"
   | "andalusian_rosewater_fajr_mist"
+  | "granada_jade_mishkat_maghrib"
+  | "samarkand_lapis_folio_fajr"
   | "samarkand_lapis_gold_duha"
   | "qayrawan_cedar_amber_maghrib";
 
@@ -284,6 +286,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "fez_cedar_clepsydra_duha",
   "sapphire_mihrab_tahajjud_glow",
   "andalusian_rosewater_fajr_mist",
+  "granada_jade_mishkat_maghrib",
+  "samarkand_lapis_folio_fajr",
   "samarkand_lapis_gold_duha",
   "qayrawan_cedar_amber_maghrib",
 ] as const;
@@ -2271,6 +2275,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.28,
     warmthShift: 0.34,
   },
+  granada_jade_mishkat_maghrib: {
+    id: "granada_jade_mishkat_maghrib",
+    labelBg: "Гранада Нефритен Мишкат Магриб",
+    skyTopTint: "#06211C",
+    skyBottomTint: "#0E4F42",
+    accentGlow: "#F5D06B",
+    shadowTint: "#041411",
+    fogColor: "rgba(52, 211, 153, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: -0.26,
+    warmthShift: 0.14,
+  },
+  samarkand_lapis_folio_fajr: {
+    id: "samarkand_lapis_folio_fajr",
+    labelBg: "Самарканд Лазурен Фолио Фаджр",
+    skyTopTint: "#0B1638",
+    skyBottomTint: "#24438E",
+    accentGlow: "#FDE68A",
+    shadowTint: "#060C1E",
+    fogColor: "rgba(147, 197, 253, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.20,
+    sunAngleRad: 0.22,
+    warmthShift: -0.16,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -2519,6 +2549,9 @@ export type CinemaTransitionId =
   | "orrery_celestial_meridian_iris"
   | "sapphire_qandil_cobalt_veil"
   | "mashrabiya_cedar_lattice_parting"
+  | "jade_mishkat_arch_iris"
+  | "amber_tasbih_meridian_veil"
+  | "lapis_muhaqqaq_folio_unfurl"
   | "lapis_muqarnas_vault_iris"
   | "samarkand_calligraphy_scroll_unfurl"
   | "qayrawan_lantern_arch_curtain";
@@ -2701,6 +2734,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "orrery_celestial_meridian_iris",
   "sapphire_qandil_cobalt_veil",
   "mashrabiya_cedar_lattice_parting",
+  "jade_mishkat_arch_iris",
+  "amber_tasbih_meridian_veil",
+  "lapis_muhaqqaq_folio_unfurl",
   "lapis_muqarnas_vault_iris",
   "samarkand_calligraphy_scroll_unfurl",
   "qayrawan_lantern_arch_curtain",
