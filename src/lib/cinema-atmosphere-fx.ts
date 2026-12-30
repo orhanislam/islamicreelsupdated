@@ -794,6 +794,9 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "qayrawan_teak_rosette_iris" ||
     t === "samarkand_meridian_arc_veil" ||
     t === "bukhara_lapis_gilded_cascade" ||
+    t === "qayrawan_octagram_brass_iris" ||
+    t === "bukhara_turquoise_vault_veil" ||
+    t === "samarkand_lapis_folio_unfurl" ||
     t === "cordoba_ivory_octagram_iris" ||
     t === "nishapur_turquoise_torquetum_veil" ||
     t === "herat_lapis_shamsa_cascade"
@@ -9322,6 +9325,155 @@ export function compositeExtendedCinemaTransition(params: {
         },
         rimA,
         1.05,
+      );
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+
+  // Pass 53 (72f @ 60fps): Qayrawan Octagram Brass Iris — 16-vertex rotating brass-amber star aperture with turquoise-gold rim
+  if (transition === "qayrawan_octagram_brass_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const maxR = Math.hypot(W, H) * 0.66;
+    const rad = maxR * e;
+    const rot = e * 0.44;
+    const traceQayrawanOctagram = (r: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? r : r * 0.72;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 1) {
+      ctx.save();
+      traceQayrawanOctagram(rad, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.88;
+    if (rimA > 0.01 && rad > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(45, 212, 191, ${(rimA * 0.48).toFixed(3)})`;
+      ctx.lineWidth = 15;
+      traceQayrawanOctagram(rad, rot);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceQayrawanOctagram(rad * 0.92, -rot * 0.38), rimA, 1.08);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  // Pass 53 (72f @ 60fps): Bukhara Turquoise Vault Veil — pointed turquoise-gold sanctuary arch expanding cleanly
+  if (transition === "bukhara_turquoise_vault_veil") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.51;
+    const hw = W * 0.70 * e;
+    const hh = H * 0.70 * e;
+    const traceBukharaArch = (wHalf: number, hHalf: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - wHalf, cy + hHalf);
+      ctx.lineTo(cx - wHalf, cy - hHalf * 0.14);
+      ctx.bezierCurveTo(cx - wHalf * 0.94, cy - hHalf * 0.94, cx - wHalf * 0.22, cy - hHalf * 1.12, cx, cy - hHalf * 1.16);
+      ctx.bezierCurveTo(cx + wHalf * 0.22, cy - hHalf * 1.12, cx + wHalf * 0.94, cy - hHalf * 0.94, cx + wHalf, cy - hHalf * 0.14);
+      ctx.lineTo(cx + wHalf, cy + hHalf);
+      ctx.closePath();
+    };
+    if (hw > 1 && hh > 1) {
+      ctx.save();
+      traceBukharaArch(hw, hh);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.86;
+    if (rimA > 0.01 && hw > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(20, 184, 166, ${(rimA * 0.50).toFixed(3)})`;
+      ctx.lineWidth = 15;
+      traceBukharaArch(hw, hh);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceBukharaArch(hw * 0.92, hh * 0.92), rimA, 1.08);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  // Pass 53 (72f @ 60fps): Samarkand Lapis Folio Unfurl — symmetrical gilded lapis manuscript veil opening from center
+  if (transition === "samarkand_lapis_folio_unfurl") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.56 * e;
+    const archDip = H * 0.08 * smoothBell(t);
+    const traceSamarkandFolio = (hw: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - hw, 0);
+      ctx.quadraticCurveTo(cx, archDip, cx + hw, 0);
+      ctx.lineTo(cx + hw, H);
+      ctx.quadraticCurveTo(cx, H - archDip, cx - hw, H);
+      ctx.closePath();
+    };
+    if (halfW > 1) {
+      ctx.save();
+      traceSamarkandFolio(halfW);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.86;
+    if (rimA > 0.01 && halfW > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(59, 130, 246, ${(rimA * 0.48).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, 0);
+      ctx.lineTo(cx - halfW, H);
+      ctx.moveTo(cx + halfW, 0);
+      ctx.lineTo(cx + halfW, H);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(cx - halfW, 0);
+          ctx.lineTo(cx - halfW, H);
+          ctx.moveTo(cx + halfW, 0);
+          ctx.lineTo(cx + halfW, H);
+        },
+        rimA,
+        1.06,
       );
     }
     if (t > 0.96) {

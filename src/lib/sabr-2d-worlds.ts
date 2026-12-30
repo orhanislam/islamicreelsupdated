@@ -197,9 +197,12 @@ export function resolveTransitionDurationSec(
   if (
     transition === "cordoba_ivory_octagram_iris" ||
     transition === "nishapur_turquoise_torquetum_veil" ||
-    transition === "herat_lapis_shamsa_cascade"
+    transition === "herat_lapis_shamsa_cascade" ||
+    transition === "qayrawan_octagram_brass_iris" ||
+    transition === "bukhara_turquoise_vault_veil" ||
+    transition === "samarkand_lapis_folio_unfurl"
   ) {
-    base = 1.2; // 72 intermediate frames @ 60fps for Pass 54 Cordoba ivory octagram iris, Nishapur turquoise torquetum veil & Herat lapis shamsa cascade
+    base = 1.2; // 72 intermediate frames @ 60fps for Pass 54/55 optical transitions
   } else if (
     transition === "samarkand_turquoise_sextant_iris" ||
     transition === "cairo_mamluk_amber_arch_veil" ||
