@@ -710,6 +710,9 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "astrolabe_celestial_ring_aperture" ||
     t === "damascene_muqarnas_cascade_wipe" ||
     t === "crescent_minaret_dawn_curtain" ||
+    t === "astrolabe_compass_aperture_bloom" ||
+    t === "brazier_hearth_lantern_veil" ||
+    t === "pomegranate_arch_petal_part" ||
     t === "chandelier_halo_petal_iris" ||
     t === "sadaqah_grain_veil_cascade" ||
     t === "muqarnas_plumb_arch_curtain"
@@ -5546,6 +5549,124 @@ export function compositeExtendedCinemaTransition(params: {
     if (t > 0.97) {
       ctx.save();
       ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "astrolabe_compass_aperture_bloom") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.60, H * 0.60);
+    const r = e * maxR;
+    const rot = e * Math.PI * 0.33;
+    const traceCompass = (rad: number, angleOffset: number) => {
+      ctx.beginPath();
+      const pts = 12;
+      for (let i = 0; i < pts * 2; i++) {
+        const a = (i / (pts * 2)) * Math.PI * 2 + angleOffset;
+        const rr = i % 2 === 0 ? rad : rad * 0.78;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 1) {
+      ctx.save();
+      traceCompass(r, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.74;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => traceCompass(Math.max(8, r), rot), rimA, 1.04);
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(6, r * 0.86), 0, Math.PI * 2);
+      }, rimA * 0.58, 0.82);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "brazier_hearth_lantern_veil") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.56 * e;
+    const archDip = Math.sin(e * Math.PI) * W * 0.07;
+    if (halfW > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, 0);
+      ctx.lineTo(cx + halfW, 0);
+      ctx.quadraticCurveTo(cx + halfW + archDip, H * 0.5, cx + halfW, H);
+      ctx.lineTo(cx - halfW, H);
+      ctx.quadraticCurveTo(cx - halfW - archDip, H * 0.5, cx - halfW, 0);
+      ctx.closePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.74;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.moveTo(cx - halfW, 0);
+        ctx.quadraticCurveTo(cx - halfW - archDip, H * 0.5, cx - halfW, H);
+        ctx.moveTo(cx + halfW, 0);
+        ctx.quadraticCurveTo(cx + halfW + archDip, H * 0.5, cx + halfW, H);
+      }, rimA, 1.02);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "pomegranate_arch_petal_part") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.52;
+    const hw = W * 0.64 * e;
+    const hh = H * 0.64 * e;
+    const tracePetalArch = (rw: number, rh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - rh);
+      ctx.bezierCurveTo(cx + rw * 0.96, cy - rh * 0.52, cx + rw * 1.06, cy + rh * 0.32, cx, cy + rh);
+      ctx.bezierCurveTo(cx - rw * 1.06, cy + rh * 0.32, cx - rw * 0.96, cy - rh * 0.52, cx, cy - rh);
+      ctx.closePath();
+    };
+    if (hw > 1 && hh > 1) {
+      ctx.save();
+      tracePetalArch(hw, hh);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.74;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => tracePetalArch(Math.max(6, hw), Math.max(6, hh)), rimA, 1.04);
+      strokeOpticalGoldRim(() => tracePetalArch(Math.max(4, hw * 0.88), Math.max(4, hh * 0.88)), rimA * 0.48, 0.76);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
       drawNext();
       ctx.restore();
     }

@@ -1955,6 +1955,12 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "pour_zamzam_brass_flask"
                         : /(мрамор.*медальон|розетк.*мрамор|дял.*розетк)/iu.test(cl.text)
                           ? "carve_marble_rosette_medallion"
+                    : /(диск.*астролаб|полир.*астролаб|меридиан.*астролаб)/iu.test(cl.text)
+                      ? "polish_courtyard_brass_astrolabe"
+                      : /(маслинов.*мангал|разпал.*мангал|ажур.*мангал)/iu.test(cl.text)
+                        ? "kindle_sanctuary_olive_brazier"
+                        : /(нар.*фиданк|полив.*нар|глинен.*кана.*нар)/iu.test(cl.text)
+                          ? "water_pomegranate_courtyard_sapling"
                           : /(звезд.*кандил|ажур.*кандил|шестоъгъл.*кандил)/iu.test(cl.text)
                       ? "hang_archway_star_qandil"
                       : /(месингов.*ибрик|ибрик.*абдест|лива.*ибрик)/iu.test(cl.text)
@@ -2015,6 +2021,8 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                             ? "pour_silver_rosewater_hospitality"
                             : /(фурми.*мляко|поднос.*мляко|сребър.*поднос.*фурм)/iu.test(cl.text)
                         ? "share_dates_milk_hospitality"
+                      : /(мляко.*мед|чаша.*мед|топло.*мляко.*мед)/iu.test(cl.text)
+                        ? "share_honey_milk_hospitality"
                         : /(топла.*лещ|купа.*лещ|медна.*купа.*лещ)/iu.test(cl.text)
                         ? "share_lentil_bowl_hospitality"
                         : /(топъл.*ечемик|купа.*милостиня|горещ.*купа.*гост)/iu.test(cl.text)

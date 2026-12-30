@@ -482,6 +482,24 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                       pointerEvents: "none",
                     }}
                   />
+                  {/* Pass 24: C2-eased golden step-completion corner diamond & right bevel rail on steps_ladder */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute",
+                      right: 14,
+                      top: "50%",
+                      width: 7,
+                      height: 7,
+                      borderRadius: 1.5,
+                      background: "#FFFBE6",
+                      border: `1.5px solid ${palette.accent}`,
+                      boxShadow: `0 0 10px ${palette.accentGlow}`,
+                      transform: `translateY(-50%) rotate(45deg) scale(${(0.25 + 0.75 * litSmooth).toFixed(3)})`,
+                      opacity: litSmooth * 0.92,
+                      pointerEvents: "none",
+                    }}
+                  />
                   {/* Pass 11: Deterministic C∞ specular golden shimmer across active steps_ladder card (0% wrap flash) */}
                   {/* Pass 12: Deterministic C∞ golden completion shimmer sweep across lit steps_ladder row (Pass 15 deduplicated single-pass sheen) */}
                   {litSmooth > 0.04 && (() => {

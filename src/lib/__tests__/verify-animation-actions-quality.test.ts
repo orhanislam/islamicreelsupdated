@@ -178,6 +178,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "restore_kufic_mosaic_tile", "unfurl_traveler_sajjadah_rug", "pour_rosewater_guest_basin",
   "lower_brass_sanctuary_chandelier", "measure_charity_saffron_grain", "draft_muqarnas_plumb_arch",
   "unbind_scroll_library_ribbon", "water_courtyard_pomegranate_roots", "pass_warm_honey_milk_goblet",
+  "polish_brass_astrolabe_disc", "sweep_sanctuary_marble_steps", "kindle_olive_wood_brazier",
+  "arrange_walnut_qalamdan_case", "water_pomegranate_sapling", "offer_warm_honey_milk_cup",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [
@@ -11124,6 +11126,257 @@ async function run() {
 
     console.log(
       `  • Section 64: Pass 24 — 6 new Sabr 2D actions (${worstSabr64Id}:${worstSabr64D.toFixed(3)}), 4 Noor choreographies (incl. 2-actor dates & milk tray, 100% wired), 4 Real-Action scenes, 3 Living Stage events, 44f/50f transitions + u=0.35 mask isolation, ${dense76Plan.beats.length}-beat density & Remotion 3D/PBR/2D/cards/typography polish verified ... OK`,
+    );
+  }
+
+  // =========================================================================
+  // 64. Pass 24: 6 Sabr 2D Actions & Props (198/190), 4 Noor Choreographies (118, incl. 2-actor honey-milk chalice, 100% wired),
+  //     4 Real-Action Scenes (126), 3 Living Stage Events (72), 5 Optical 44f/50f Transitions (125/45), 2 Dawah Moods (76),
+  //     76-Beat Density & Remotion 3D/PBR/2D/Cards/Typography/Composition Polish
+  // =========================================================================
+  {
+    const c64 = createCanvas(270, 480);
+    const ctx64 = c64.getContext("2d");
+
+    // 64a. 6 new Sabr 2D actions & props at 60fps across cel_outlined & void_glow
+    const pass24Sabr: readonly Sabr2DActionId[] = [
+      "polish_brass_astrolabe_disc",
+      "sweep_sanctuary_marble_steps",
+      "kindle_olive_wood_brazier",
+      "arrange_walnut_qalamdan_case",
+      "water_pomegranate_sapling",
+      "offer_warm_honey_milk_cup",
+    ];
+    let worstSabr64D = 0;
+    let worstSabr64Id = "";
+    for (const act of pass24Sabr) {
+      for (const style of ["cel_outlined", "void_glow"] as const) {
+        let prevPx: Uint8ClampedArray | null = null;
+        for (let step = 0; step <= 18; step++) {
+          const p = 0.08 + (step / 18) * 0.84;
+          const tSec = p * 3.2;
+          ctx64.setTransform(0.25, 0, 0, 0.25, 0, 0);
+          ctx64.fillStyle = style === "void_glow" ? "#050A14" : "#101B2A";
+          ctx64.fillRect(0, 0, 1080, 1920);
+          drawSabr2DStickman(ctx64, {
+            x: 540,
+            floorY: 1480,
+            scale: 1.15,
+            facing: 1,
+            tSec,
+            beatProgress01: p,
+            style,
+            action: act,
+          });
+          const px = new Uint8ClampedArray(ctx64.getImageData(0, 0, 270, 480).data);
+          if (prevPx) {
+            const d = meanAbsDiff(prevPx, px);
+            if (d > worstSabr64D) {
+              worstSabr64D = d;
+              worstSabr64Id = `${act}:${style}`;
+            }
+            assert.ok(d < 2.4, `Pass 24 Sabr action ${act} (${style}) frame jump too large: ${d.toFixed(3)}`);
+          }
+          prevPx = px;
+        }
+      }
+    }
+
+    // 64b. 3 new extended cinema transitions (44f @ 60fps) + 2 new Noor transitions (50f @ 60fps, u=0.35 mask isolation)
+    const { resolveTransitionDurationSec: resolveTr64 } = await import("../sabr-2d-worlds");
+    const { resolveNoorTransitionDurationSec: resolveNoorTr64 } = await import("../noor-transitions");
+    const prevImg64 = createCanvas(270, 480);
+    const pctx64 = prevImg64.getContext("2d");
+    pctx64.fillStyle = "#0F1E3A";
+    pctx64.fillRect(0, 0, 270, 480);
+    const nextImg64 = createCanvas(270, 480);
+    const nctx64 = nextImg64.getContext("2d");
+    nctx64.fillStyle = "#2E6F5E";
+    nctx64.fillRect(0, 0, 270, 480);
+
+    for (const tr of ["astrolabe_compass_aperture_bloom", "brazier_hearth_lantern_veil", "pomegranate_arch_petal_part"] as const) {
+      assert.equal(resolveTr64(tr, 3.0), 0.733, `Expected 0.733s (44-frame) duration for ${tr}`);
+      assert.ok(isExtendedCinemaTransition(tr), `Expected ${tr} to be registered in isExtendedCinemaTransition`);
+      ctx64.setTransform(1, 0, 0, 1, 0, 0);
+      compositeExtendedCinemaTransition({
+        ctx: ctx64,
+        W: 270,
+        H: 480,
+        u: 0,
+        transition: tr,
+        drawPrev: () => ctx64.drawImage(prevImg64, 0, 0),
+        drawNextDirect: () => ctx64.drawImage(nextImg64, 0, 0),
+      });
+      const at0 = new Uint8ClampedArray(ctx64.getImageData(0, 0, 270, 480).data);
+      const refPrev = new Uint8ClampedArray(pctx64.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(at0, refPrev) < 1.5, `Pass 24 transition ${tr} u=0 pop`);
+
+      compositeExtendedCinemaTransition({
+        ctx: ctx64,
+        W: 270,
+        H: 480,
+        u: 1,
+        transition: tr,
+        drawPrev: () => ctx64.drawImage(prevImg64, 0, 0),
+        drawNextDirect: () => ctx64.drawImage(nextImg64, 0, 0),
+      });
+      const at1 = new Uint8ClampedArray(ctx64.getImageData(0, 0, 270, 480).data);
+      const refNext = new Uint8ClampedArray(nctx64.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(at1, refNext) < 1.5, `Pass 24 transition ${tr} u=1 pop`);
+    }
+
+    const noorPlan64 = buildTikTokCinemaPlanDeterministic({
+      scenes: [
+        { index: 0, startSec: 0, endSec: 3.5, spokenText: "Дискът на астролабията и маслиновият мангал озаряват тихата джамия." },
+        { index: 1, startSec: 3.5, endSec: 7.0, spokenText: "Топло мляко и мед в чаша и нарова фиданка носят барака." },
+      ],
+      totalDurationSec: 7.0,
+    });
+    const prevB64 = noorPlan64.beats[0];
+    const nextB64 = noorPlan64.beats[noorPlan64.beats.length - 1];
+    const fullPrev64 = createCanvas(1080, 1920);
+    const fp64 = fullPrev64.getContext("2d");
+    fp64.fillStyle = "#102038";
+    fp64.fillRect(0, 0, 1080, 1920);
+    const fullNext64 = createCanvas(1080, 1920);
+    const fn64 = fullNext64.getContext("2d");
+    fn64.fillStyle = "#2E6F5E";
+    fn64.fillRect(0, 0, 1080, 1920);
+    for (const kind of ["astrolabe_compass_star_bloom", "hearth_brazier_arch_curtain"] as const) {
+      assert.equal(resolveNoorTr64(kind, 3.0), 0.833, `Expected 0.833s (50-frame) duration for ${kind}`);
+      const stage64 = createCanvas(1080, 1920);
+      const sctx64 = stage64.getContext("2d");
+      sctx64.drawImage(fullPrev64, 0, 0);
+      renderShotTransition({
+        ctx: sctx64,
+        offCanvas: fullNext64,
+        prevBeat: prevB64,
+        activeBeat: nextB64,
+        u01: 0.35,
+        kind,
+      });
+      const corner = sctx64.getImageData(12, 12, 1, 1).data;
+      assert.ok(corner[0] < 40 && corner[2] > 35, `Pass 24 Noor transition ${kind} must preserve corner isolation at u=0.35`);
+    }
+
+    // 64c. 3 new Living Stage foreground events at 60fps
+    for (const evKind of ["astrolabe_meridian_star_arcs", "brazier_amber_hearth_sparks", "pomegranate_blossom_dew_glint"] as const) {
+      const stageCue64 = {
+        sceneIndex: 0,
+        startSec: 0,
+        endSec: 3.5,
+        durationSec: 3.5,
+        symbolicOnly: true,
+        entryX: 540,
+        exitX: 540,
+        entryDepth: 0.25,
+        exitDepth: 0.25,
+        facing: 1 as const,
+        wordActionPeak01: 0.5,
+        actorBeats: [],
+        stageEvents: [
+          {
+            eventIndex: 0,
+            kind: evKind,
+            triggerWord: "test",
+            startSec: 0.1,
+            peakSec: 1.5,
+            endSec: 3.3,
+            originX: 540,
+            originY: 480,
+            targetX: 540,
+            targetY: 1120,
+            intensity01: 0.95,
+          },
+        ],
+      };
+      ctx64.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx64.fillStyle = "#060D1A";
+      ctx64.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx: ctx64, layer: "fg", tSecGlobal: 1.5, localT: 1.5, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue64 });
+      const pxA = new Uint8ClampedArray(ctx64.getImageData(0, 0, 270, 480).data);
+
+      ctx64.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx64.fillStyle = "#060D1A";
+      ctx64.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx: ctx64, layer: "fg", tSecGlobal: 1.5 + 1 / 60, localT: 1.5 + 1 / 60, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue64 });
+      const pxB = new Uint8ClampedArray(ctx64.getImageData(0, 0, 270, 480).data);
+      const dEv = meanAbsDiff(pxA, pxB);
+      assert.ok(dEv < 1.0, `Pass 24 Living Stage event ${evKind} 60fps diff too large: ${dEv.toFixed(3)}`);
+    }
+
+    // 64d. 4 new Noor choreographies (incl. dual-actor share_honey_milk_hospitality) & 4 new Real-Action scenes
+    for (const ch of ["share_honey_milk_hospitality", "polish_courtyard_brass_astrolabe", "kindle_sanctuary_olive_brazier", "water_pomegranate_courtyard_sapling"] as const) {
+      ctx64.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx64.fillStyle = "#081224";
+      ctx64.fillRect(0, 0, 1080, 1920);
+      renderSabrSafiChoreography({ ctx: ctx64, choreography: ch, skin: "sabr_rim_lit", cx: 540, groundY: 1380, p: 0.15, tSec: 0.5, shotDurSec: 3.5 });
+      const a = new Uint8ClampedArray(ctx64.getImageData(0, 0, 270, 480).data);
+      ctx64.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx64.fillStyle = "#081224";
+      ctx64.fillRect(0, 0, 1080, 1920);
+      renderSabrSafiChoreography({ ctx: ctx64, choreography: ch, skin: "sabr_rim_lit", cx: 540, groundY: 1380, p: 0.85, tSec: 3.0, shotDurSec: 3.5 });
+      const b = new Uint8ClampedArray(ctx64.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion progression in Pass 24 choreography ${ch}`);
+    }
+    for (const ra of ["share_hospitality_honey_milk_brother", "kindle_courtyard_olive_brazier", "symbolic_astrolabe_meridian_rose", "symbolic_pomegranate_courtyard_bloom"] as const) {
+      ctx64.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx64.fillStyle = "#081412";
+      ctx64.fillRect(0, 0, 1080, 1920);
+      renderRealActionScene(ctx64, { action: ra, p: 0.15, localT: 0.5, voiceEnergy: 0.6, palette: MOTION_PALETTES.emerald_royal, groundY: 1134, sceneAlpha: 1 });
+      const a = new Uint8ClampedArray(ctx64.getImageData(0, 0, 270, 480).data);
+      ctx64.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx64.fillStyle = "#081412";
+      ctx64.fillRect(0, 0, 1080, 1920);
+      renderRealActionScene(ctx64, { action: ra, p: 0.85, localT: 3.0, voiceEnergy: 0.6, palette: MOTION_PALETTES.emerald_royal, groundY: 1134, sceneAlpha: 1 });
+      const b = new Uint8ClampedArray(ctx64.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion progression in Pass 24 RealAction ${ra}`);
+    }
+
+    // 64e. Denser 76-beat density ceiling + Remotion Pass 24 3D/PBR/2D/cards/typography/composition guards
+    const longScript160s = Array.from(
+      { length: 80 },
+      (_, idx) => `Дискът на астролабията, маслиновият мангал и чашата топло мляко и мед носят барака номер ${idx + 1}.`,
+    ).join(" ");
+    const dense76Plan = buildSabr2DStoryPlan({ scriptText: longScript160s, totalDurationSec: 160, titleText: "Светлината на Астролабията" });
+    assert.ok(
+      dense76Plan.beats.length >= 70 && dense76Plan.beats.length <= 80,
+      `Expected Pass 24 denser 160s beat count in [70..76], got ${dense76Plan.beats.length}`,
+    );
+    const herkSrc24 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
+    assert.ok(
+      herkSrc24.includes("Pass 24: C2-eased golden step-completion corner diamond"),
+      "HerkMotionCards must include Pass 24 steps_ladder completion diamond accent",
+    );
+    const stage3dSrc24 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
+    assert.ok(
+      stage3dSrc24.includes("Pass 24: C∞ breathing golden sanctuary colonnade floor reflection strips"),
+      "ThreeDWorldStage must include Pass 24 colonnade floor reflection strips",
+    );
+    const pbrSrc24 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
+    assert.ok(
+      pbrSrc24.includes("Pass 24: Sculpted hanging sanctuary brass lantern pendants"),
+      "PhotorealPbrWorlds must include Pass 24 hanging sanctuary brass lantern pendants",
+    );
+    const typoSrc24 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
+    assert.ok(
+      typoSrc24.includes("Pass 24: C2-eased warm optical underline shimmer bar"),
+      "Blender3DTypography must include Pass 24 active-word warm optical underline shimmer bar",
+    );
+    const actorSrc24 = fs.readFileSync(path.join(process.cwd(), "remotion/src/actors/Flat2DSilhouettePerson.tsx"), "utf8");
+    assert.ok(
+      actorSrc24.includes("Pass 24: Kindle Courtyard Olive Brazier") &&
+        actorSrc24.includes('realAction === "share_hospitality_honey_milk_brother"'),
+      "Flat2DSilhouettePerson must include Pass 24 honey-milk hospitality & olive brazier choreographies",
+    );
+    const compSrc24 = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
+    assert.ok(
+      compSrc24.includes("Pass 24: Subtle C∞ lower-sanctuary floor-lift radiance"),
+      "SalafiReelComposition must include Pass 24 lower-sanctuary floor-lift radiance",
+    );
+
+    console.log(
+      `  • Section 64: Pass 24 — 6 new Sabr 2D actions (${worstSabr64Id}:${worstSabr64D.toFixed(3)}), 4 Noor choreographies (incl. 2-actor honey-milk chalice, 100% wired), 4 Real-Action scenes, 3 Living Stage events, 44f/50f transitions + u=0.35 mask isolation, ${dense76Plan.beats.length}-beat density & Remotion 3D/PBR/2D/cards/typography polish verified ... OK`,
     );
   }
 

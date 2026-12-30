@@ -2974,6 +2974,101 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "astrolabe_meridian_star_arcs") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = Math.min(floorY - 230, 520);
+      const rg = ctx.createRadialGradient(cx, cy, 12, cx, cy, 195);
+      rg.addColorStop(0, `rgba(255, 238, 168, ${(0.32 * env).toFixed(3)})`);
+      rg.addColorStop(1, "rgba(255, 238, 168, 0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 195, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.translate(cx, cy);
+      ctx.rotate(tSec * 0.14);
+      ctx.strokeStyle = `rgba(255, 232, 148, ${(0.48 * env).toFixed(3)})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 88 + 18 * env, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255, 246, 204, ${(0.36 * env).toFixed(3)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, 126 + 22 * env, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const rIn = 88 + 18 * env;
+        const rOut = 126 + 22 * env;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+        ctx.lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "brazier_amber_hearth_sparks") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 460 + 310;
+      const baseY = floorY - 36;
+      const hg = ctx.createRadialGradient(cx, baseY - 24, 10, cx, baseY - 24, 170);
+      hg.addColorStop(0, `rgba(255, 206, 104, ${(0.36 * env).toFixed(3)})`);
+      hg.addColorStop(1, "rgba(217, 119, 6, 0)");
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(cx, baseY - 24, 170, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 9; i++) {
+        const eu = (((tSec * (0.48 + (i % 3) * 0.10) + i * 0.111) % 1) + 1) % 1;
+        const eSin = Math.sin(eu * Math.PI);
+        const ex = cx + Math.sin(tSec * 2.0 + i * 1.7) * (46 + (i % 3) * 24) + wind01 * 22 * eu;
+        const ey = baseY - 12 - eu * 250;
+        ctx.fillStyle = `rgba(255, 232, 146, ${(eSin * eSin * env * 0.84).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 2.0 + eSin * 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "pomegranate_blossom_dew_glint") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 460 + 310;
+      const oy = floorY - 12;
+      for (let i = 0; i < 3; i++) {
+        const ru = (((tSec * 0.60 + i * 0.333) % 1) + 1) % 1;
+        const rSin = Math.sin(ru * Math.PI);
+        ctx.strokeStyle = `rgba(186, 248, 232, ${(rSin * rSin * env * 0.64).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(cx, oy, 28 + ru * 140, 6 + ru * 20, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let k = 0; k < 7; k++) {
+        const bu = (((tSec * 0.46 + k * 0.143) % 1) + 1) % 1;
+        const bSin = Math.sin(bu * Math.PI);
+        const bx = cx + (k - 3) * 44 + Math.sin(tSec * 1.9 + k * 1.4) * 16;
+        const by = oy - 24 - bu * 165;
+        ctx.fillStyle = k % 2 === 0
+          ? `rgba(252, 165, 165, ${(bSin * bSin * env * 0.74).toFixed(3)})`
+          : `rgba(167, 243, 208, ${(bSin * bSin * env * 0.74).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(bx, by, 2.2 + bSin * 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   } else if (ev.kind === "chandelier_tiered_gold_shafts") {
     const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
     const cA = bell * bell;

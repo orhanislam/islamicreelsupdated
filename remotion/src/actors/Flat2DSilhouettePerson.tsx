@@ -640,6 +640,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
+
           {/* Pass 26: Three-tier brass sanctuary chandelier constellation descending with warm oil-lamp breath */}
           {realAction === "symbolic_brass_chandelier_constellation" && (() => {
             const bloomP = easeInOut(clamp01(p / 0.72));
@@ -783,7 +784,9 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     realAction === "offer_iftar_dates_brother" ||
     realAction === "share_charity_bowl_brother" ||
     realAction === "share_hospitality_lentil_brother" ||
-    realAction === "share_dates_milk_brother"
+    realAction === "share_dates_milk_brother" ||
+    realAction === "share_hospitality_honey_milk_brother" ||
+    realAction === "share_honey_milk_goblet_brother"
   ) {
     showSecond = true;
     const approach = clamp01(p / 0.45);
@@ -845,6 +848,24 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
       robeFlare: 0.16 + reachU * 0.06,
     };
     rig = blendRig(RIG_IDLE, candRig, reachU);
+  } else if (realAction === "kindle_courtyard_olive_brazier") {
+    curX = cx - 50;
+    curFacing = 1;
+    const stoopU = easeInOut(clamp01((p - 0.12) / 0.44));
+    const riseU = easeInOut(clamp01((p - 0.66) / 0.26));
+    const low = stoopU * (1 - riseU * 0.62);
+    const brazierRig: SvgPoseRig = {
+      ...RIG_IDLE,
+      pelvisDrop: 14 * low,
+      torsoLean: 0.26 * low,
+      headTilt: 0.22 * low - 0.12 * riseU,
+      lShoulder: 0.38 * stoopU,
+      lElbow: 0.56,
+      rShoulder: 1.04 * stoopU - 0.28 * riseU,
+      rElbow: 0.40,
+      robeFlare: 0.18 + low * 0.08,
+    };
+    rig = blendRig(RIG_IDLE, brazierRig, stoopU);
   } else if (realAction === "reconcile_two_brothers") {
     showSecond = true;
     // Start facing each other from distance (avoid abrupt 1-frame 180° flip!) -> hesitant pause -> warm walk together -> embrace/handshake!
@@ -1301,6 +1322,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           );
         })()}
 
+
+
         {/* Pass 26: Lower brass sanctuary chandelier on braided pulley chain */}
         {realAction === "lower_sanctuary_chandelier_chain" && (() => {
           const lowerU = easeInOut(clamp01((p - 0.12) / 0.56));
@@ -1327,14 +1350,14 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             </g>
           );
         })()}
-
-        {/* Give Sadaqah / Pass 18 Offer Iftar Dates / Pass 22 Share Charity Bowl / Pass 23 Share Hospitality Lentil Bowl / Pass 24 Share Dates & Milk Tray / Pass 26 Share Honey Milk Goblet */}
+        {/* Give Sadaqah / Pass 18 Offer Iftar Dates / Pass 22 Share Charity Bowl / Pass 23 Share Hospitality Lentil Bowl / Pass 24 Share Dates & Milk / Honey Milk Chalice */}
         {(realAction === "give_sadaqah" ||
           realAction === "offer_iftar_dates_brother" ||
           realAction === "share_charity_bowl_brother" ||
           realAction === "share_hospitality_lentil_brother" ||
           realAction === "share_dates_milk_brother" ||
           realAction === "share_charity_bread_brother" ||
+          realAction === "share_hospitality_honey_milk_brother" ||
           realAction === "share_honey_milk_goblet_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
@@ -1344,13 +1367,15 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           const bridgeX = (curX + secondX) * 0.5;
           const isBowl =
             realAction === "share_charity_bowl_brother" ||
-            realAction === "share_hospitality_lentil_brother";
+            realAction === "share_hospitality_lentil_brother" ||
+            realAction === "share_hospitality_honey_milk_brother";
           const isCopperLentil = realAction === "share_hospitality_lentil_brother";
           const isDatesMilk = realAction === "share_dates_milk_brother";
+          const isHoneyMilk = realAction === "share_hospitality_honey_milk_brother";
           const isHoneyGoblet = realAction === "share_honey_milk_goblet_brother";
           return (
             <g>
-              {/* Pass 18: Warm floor hospitality light bridge unifying both silhouettes (Pass 22/23/24/26 extended) */}
+              {/* Pass 18: Warm floor hospitality light bridge unifying both silhouettes (Pass 22/23/24 extended) */}
               <ellipse cx={bridgeX} cy={groundY + 3} rx={124 + arcLift * 36} ry={18} fill={rim} opacity={0.14 + transferU * 0.10} />
               <circle cx={gx} cy={gy} r={34 + arcLift * 20} fill={rim} opacity={0.28 + transferU * 0.16} />
               {isHoneyGoblet ? (
@@ -1397,13 +1422,23 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
                 </g>
               ) : isBowl ? (
                 <g transform={`translate(${gx}, ${gy})`}>
+                  {isHoneyMilk && (
+                    <ellipse cx={0} cy={14} rx={24} ry={5} fill="#D97706" stroke={rim} strokeWidth={2.2} />
+                  )}
                   <path
-                    d="M -22 -4 Q -18 16 0 16 Q 18 16 22 -4 Z"
-                    fill={isCopperLentil ? "#B45309" : "#FFF7DF"}
+                    d={isHoneyMilk ? "M -15 -8 L 15 -8 Q 11 12 0 12 Q -11 12 -15 -8 Z" : "M -22 -4 Q -18 16 0 16 Q 18 16 22 -4 Z"}
+                    fill={isHoneyMilk ? "#FFFBEB" : isCopperLentil ? "#B45309" : "#FFF7DF"}
                     stroke={rim}
                     strokeWidth={3}
                   />
-                  <ellipse cx={0} cy={-4} rx={22} ry={6} fill={isCopperLentil ? "#F59E0B" : rim} opacity={0.9} />
+                  <ellipse
+                    cx={0}
+                    cy={isHoneyMilk ? -8 : -4}
+                    rx={isHoneyMilk ? 14 : 22}
+                    ry={isHoneyMilk ? 4.2 : 6}
+                    fill={isHoneyMilk ? "#FCD34D" : isCopperLentil ? "#F59E0B" : rim}
+                    opacity={0.92}
+                  />
                   {[0, 1, 2].map((si) => {
                     const sp = (((tSec * 0.72 + si * 0.333) % 1) + 1) % 1;
                     const sSin = Math.sin(sp * Math.PI);
@@ -1536,6 +1571,51 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
                   </g>
                 );
               })}
+            </g>
+          );
+        })()}
+
+        {/* Pass 24: Kindle Courtyard Olive Brazier — pierced brass tripod olive-wood hearth with C∞ flame & rising amber embers */}
+        {realAction === "kindle_courtyard_olive_brazier" && (() => {
+          const igniteU = easeInOut(clamp01((p - 0.24) / 0.44));
+          const bx = curX + curFacing * 124;
+          const flameBreath = 0.85 + 0.15 * Math.sin(tSec * 4.6);
+          return (
+            <g>
+              <ellipse cx={bx} cy={groundY + 3} rx={78 + igniteU * 62} ry={15 + igniteU * 9} fill={rim} opacity={0.12 + igniteU * 0.20 * flameBreath} />
+              <line x1={bx - 20} y1={groundY - 24} x2={bx - 28} y2={groundY} stroke={rim} strokeWidth={5} strokeLinecap="round" />
+              <line x1={bx + 20} y1={groundY - 24} x2={bx + 28} y2={groundY} stroke={rim} strokeWidth={5} strokeLinecap="round" />
+              <polygon
+                points={`${bx - 36},${groundY - 68} ${bx + 36},${groundY - 68} ${bx + 24},${groundY - 24} ${bx - 24},${groundY - 24}`}
+                fill="#92400E"
+                stroke={rim}
+                strokeWidth={3}
+              />
+              {igniteU > 0.01 && (
+                <g opacity={igniteU}>
+                  <circle cx={bx} cy={groundY - 88} r={54 * igniteU * flameBreath} fill={rim} opacity={0.28} />
+                  <path
+                    d={`M ${bx} ${groundY - 68 - 52 * igniteU * flameBreath} Q ${bx + 18} ${groundY - 88} ${bx} ${groundY - 68} Q ${bx - 18} ${groundY - 88} ${bx} ${groundY - 68 - 52 * igniteU * flameBreath} Z`}
+                    fill="#FFF7D4"
+                    stroke={rim}
+                    strokeWidth={2.4}
+                  />
+                  {[0, 1, 2, 3].map((ei) => {
+                    const ep = (((tSec * 0.70 + ei * 0.25) % 1) + 1) % 1;
+                    const eSin = Math.sin(ep * Math.PI);
+                    return (
+                      <circle
+                        key={`olive-brazier-ember-${ei}`}
+                        cx={bx + Math.sin(tSec * 2.3 + ei * 1.8) * 20}
+                        cy={groundY - 100 - ep * 96}
+                        r={2.6 * eSin + 0.8}
+                        fill="#FFF8D6"
+                        opacity={eSin * eSin * 0.82 * igniteU}
+                      />
+                    );
+                  })}
+                </g>
+              )}
             </g>
           );
         })()}

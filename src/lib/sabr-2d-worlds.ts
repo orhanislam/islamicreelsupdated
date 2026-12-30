@@ -207,6 +207,12 @@ export function resolveTransitionDurationSec(
   ) {
     base = 0.733; // 44 intermediate frames @ 60fps for Pass 24 zellige octagram iris, zamzam arch cascade & candelabra tri-arch reveal
   } else if (
+    transition === "astrolabe_compass_aperture_bloom" ||
+    transition === "brazier_hearth_lantern_veil" ||
+    transition === "pomegranate_arch_petal_part"
+  ) {
+    base = 0.733; // 44 intermediate frames @ 60fps for Pass 24 astrolabe compass aperture, brazier hearth veil & pomegranate arch petal transitions
+  } else if (
     transition === "qandil_star_aperture_bloom" ||
     transition === "ibrik_water_arc_curtain" ||
     transition === "muqarnas_tiered_arch_part"

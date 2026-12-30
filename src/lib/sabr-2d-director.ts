@@ -1630,6 +1630,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "inscribe_marble_arch_medallion", prop: "carved_marble_arch_medallion" },
     { action: "tend_courtyard_pomegranate_trellis", prop: "stone_pomegranate_courtyard_trellis" },
     { action: "offer_warm_dates_milk_tray", prop: "hammered_silver_dates_milk_tray" },
+    { action: "polish_brass_astrolabe_disc", prop: "gilded_meridian_astrolabe_disc" },
+    { action: "sweep_sanctuary_marble_steps", prop: "woven_palm_sanctuary_broom" },
+    { action: "kindle_olive_wood_brazier", prop: "pierced_olive_wood_brazier" },
+    { action: "arrange_walnut_qalamdan_case", prop: "inlaid_walnut_qalamdan_case" },
+    { action: "water_pomegranate_sapling", prop: "glazed_terracotta_sapling_pitcher" },
+    { action: "offer_warm_honey_milk_cup", prop: "gilded_hospitality_milk_chalice" },
     { action: "inscribe_cedar_arch_beam", prop: "carved_cedar_arch_beam" },
     { action: "tend_courtyard_rose_trellis", prop: "jasmine_rose_courtyard_trellis" },
     { action: "offer_warm_barley_bowl", prop: "glazed_ceramic_charity_bowl" },
@@ -3135,7 +3141,19 @@ function pickActionAndProp(
   } else if (/(полива.*нар|корен.*нар|глинен.*стомн.*двор|water.*pomegranate|pomegranate.*roots)/iu.test(low)) {
     semanticCandidate = { action: "water_courtyard_pomegranate_roots", prop: "terracotta_courtyard_watering_jar" };
   } else if (/(чаша.*мед.*мляко|сребър.*чаша.*мед|топло.*мляко.*мед|honey.*milk.*goblet|silver.*goblet)/iu.test(low)) {
-    semanticCandidate = { action: "pass_warm_honey_milk_goblet", prop: "engraved_silver_hospitality_goblet" };
+    semanticCandidate = { action: "pass_warm_honey_milk_goblet", prop: "engraved_silver_hospitality_goblet" }
+  } else if (/(диск.*астролаб|полир.*астролаб|меридиан.*астролаб|astrolabe.*disc|polish.*astrolabe)/iu.test(low)) {
+    semanticCandidate = { action: "polish_brass_astrolabe_disc", prop: "gilded_meridian_astrolabe_disc" };
+  } else if (/(мрамор.*стъпал|мете.*стъпал|палмов.*метл|marble.*steps|sweep.*steps)/iu.test(low)) {
+    semanticCandidate = { action: "sweep_sanctuary_marble_steps", prop: "woven_palm_sanctuary_broom" };
+  } else if (/(маслинов.*мангал|разпал.*мангал|ажур.*мангал|olive.*brazier|kindle.*brazier)/iu.test(low)) {
+    semanticCandidate = { action: "kindle_olive_wood_brazier", prop: "pierced_olive_wood_brazier" };
+  } else if (/(калемдан|орехов.*кут.*калем|тръстиков.*калем|qalamdan|reed.*case)/iu.test(low)) {
+    semanticCandidate = { action: "arrange_walnut_qalamdan_case", prop: "inlaid_walnut_qalamdan_case" };
+  } else if (/(нар.*фиданк|полив.*нар|глинен.*кана.*нар|pomegranate.*sapling|water.*pomegranate)/iu.test(low)) {
+    semanticCandidate = { action: "water_pomegranate_sapling", prop: "glazed_terracotta_sapling_pitcher" };
+  } else if (/(мляко.*мед|чаша.*мед|топло.*мляко.*мед|honey.*milk|milk.*chalice)/iu.test(low)) {
+    semanticCandidate = { action: "offer_warm_honey_milk_cup", prop: "gilded_hospitality_milk_chalice" };
   } else if (/(запал.*михраб|михраб.*кандил|светилник.*михраб|ignite.*mihrab.*lamp)/iu.test(low)) {
     semanticCandidate = { action: "ignite_brass_mihrab_lamp", prop: "carved_mihrab_qandil" };
   } else if (/(разстел.*саф|саф.*килим|килим.*двор|unroll.*saf.*carpet)/iu.test(low)) {
@@ -4224,6 +4242,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "unbind_scroll_library_ribbon",
   "water_courtyard_pomegranate_roots",
   "pass_warm_honey_milk_goblet",
+  "polish_brass_astrolabe_disc",
+  "sweep_sanctuary_marble_steps",
+  "kindle_olive_wood_brazier",
+  "arrange_walnut_qalamdan_case",
+  "water_pomegranate_sapling",
+  "offer_warm_honey_milk_cup",
   "ignite_brass_mihrab_lamp",
   "unroll_courtyard_saf_carpet",
   "set_marble_ablution_pitcher",
@@ -4866,6 +4890,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "chandelier_halo_petal_iris",
     "sadaqah_grain_veil_cascade",
     "muqarnas_plumb_arch_curtain",
+    "astrolabe_compass_aperture_bloom",
+    "brazier_hearth_lantern_veil",
+    "pomegranate_arch_petal_part",
     "dissolve",
     "whip_slide",
   ];

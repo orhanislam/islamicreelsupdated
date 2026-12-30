@@ -134,6 +134,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "share_warm_honey_milk_hospitality",
   "measure_sadaqah_grain_sa",
   "sight_mason_plumb_archway",
+  "share_honey_milk_hospitality",
+  "polish_courtyard_brass_astrolabe",
+  "kindle_sanctuary_olive_brazier",
+  "water_pomegranate_courtyard_sapling",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [
