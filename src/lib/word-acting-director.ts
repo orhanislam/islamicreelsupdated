@@ -146,6 +146,9 @@ export type ActorBeatKind =
   | "gild_lapis_tile_act"
   | "hoist_qayrawan_lamp_act"
   | "align_armillary_act"
+  | "present_saffron_dates_act"
+  | "align_qibla_armillary_act"
+  | "raise_emerald_fanous_act"
   | "polish_bukhara_finial_act"
   | "inscribe_thuluth_panel_act"
   | "hoist_amber_qandil_act";
@@ -281,6 +284,9 @@ export type StageEventKind =
   | "samarkand_lapis_star_shimmer"
   | "qayrawan_chandelier_gold_rays"
   | "armillary_meridian_zenith_rings"
+  | "saffron_honey_warmth_motes"
+  | "qibla_armillary_azimuth_arcs"
+  | "emerald_fanous_sanctuary_rays"
   | "bukhara_turquoise_dome_rays"
   | "cordoba_amber_arch_caustics"
   | "damascus_qandil_lantern_bloom";
@@ -1179,6 +1185,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(шафран.*фурм|меджул.*шафран|поднася.*шафран.*фурм)/iu,
+    actorKind: "present_saffron_dates_act",
+    stageKind: "saffron_honey_warmth_motes",
+    priority: 10,
+  },
+  {
+    re: /^(кибл.*армиляр|азимут.*кибл|настройва.*кибл.*сфер)/iu,
+    actorKind: "align_qibla_armillary_act",
+    stageKind: "qibla_armillary_azimuth_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(изумруд.*фанус|дворен.*изумруд.*фенер|окач.*изумруд.*фанус)/iu,
+    actorKind: "raise_emerald_fanous_act",
+    stageKind: "emerald_fanous_sanctuary_rays",
+    priority: 10,
+  },
+  {
     re: /^(небе|облац|звезд|вселен|горе|възвиш)/iu,
     actorKind: "gaze_sky",
     stageKind: "celestial_crescent_halo",
@@ -1345,6 +1369,36 @@ function computeTargetsForBeat(
           hand: "right",
         },
       };
+    case "pour_rosewater_flagon_act":
+    case "present_saffron_dates_act":
+      return {
+        gazeTarget: { x: actorX + facing * 124, y: shoulderY + 12 },
+        ikHandTarget: {
+          x: actorX + facing * 102,
+          y: shoulderY + 14,
+          hand: "both",
+        },
+      };
+    case "calibrate_brass_orrery_act":
+    case "align_qibla_armillary_act":
+      return {
+        gazeTarget: { x: actorX + facing * 128, y: shoulderY - 12 },
+        ikHandTarget: {
+          x: actorX + facing * 108,
+          y: shoulderY - 8,
+          hand: "right",
+        },
+      };
+    case "kindle_sapphire_qandil_act":
+    case "raise_emerald_fanous_act":
+      return {
+        gazeTarget: { x: actorX + facing * 116, y: shoulderY - 42 },
+        ikHandTarget: {
+          x: actorX + facing * 98,
+          y: shoulderY - 38,
+          hand: "right",
+        },
+      };
     default:
       return {
         gazeTarget: { x: actorX + facing * 110, y: shoulderY - 6 },
@@ -1431,8 +1485,39 @@ export function buildVideoActingCueSheets(params: {
       word: EnrichedWordSyncEntry;
       rule: VerbActingRule;
     }> = [];
-    for (const w of sceneWords) {
-      const rule = matchActingRule(w.cleanLower);
+    for (let wi = 0; wi < sceneWords.length; wi++) {
+      const w = sceneWords[wi];
+      // Pass 42: Check 3-word, 2-word, and 1-word phrase windows starting at wi so multi-word Bulgarian/Arabic acting rules trigger reliably
+      // without being shadowed by earlier single-word prefix rules!
+      const singleRule = matchActingRule(w.cleanLower);
+      const bigramText = wi + 1 < sceneWords.length ? `${w.cleanLower} ${sceneWords[wi + 1].cleanLower}` : "";
+      const trigramText = wi + 2 < sceneWords.length ? `${bigramText} ${sceneWords[wi + 2].cleanLower}` : "";
+      const matchPhraseOnly = (phrase: string, firstWord: string): VerbActingRule | null => {
+        if (!phrase) return null;
+        let best: VerbActingRule | null = null;
+        for (const r of ACTING_RULES) {
+          if (r.re.test(phrase) && !r.re.test(firstWord)) {
+            if (!best || r.priority > best.priority) {
+              best = r;
+            }
+          }
+        }
+        return best;
+      };
+      const bigramRule = matchPhraseOnly(bigramText, w.cleanLower);
+      const trigramRule = matchPhraseOnly(trigramText, bigramText || w.cleanLower);
+
+      let rule: VerbActingRule | null = singleRule;
+      let consumedWords = 1;
+      if (bigramRule && (!rule || bigramRule.priority >= rule.priority)) {
+        rule = bigramRule;
+        consumedWords = 2;
+      }
+      if (trigramRule && (!rule || trigramRule.priority >= rule.priority)) {
+        rule = trigramRule;
+        consumedWords = 3;
+      }
+
       if (rule) {
         // Deduplicate back-to-back identical beat kinds within 0.62s for higher choreography density
         const prev = matchedCandidates[matchedCandidates.length - 1];
@@ -1444,6 +1529,9 @@ export function buildVideoActingCueSheets(params: {
           continue;
         }
         matchedCandidates.push({ word: w, rule });
+        if (consumedWords > 1) {
+          wi += consumedWords - 1;
+        }
       }
     }
 

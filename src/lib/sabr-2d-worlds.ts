@@ -195,11 +195,14 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "qibla_armillary_azimuth_iris" ||
+    transition === "emerald_fanous_sanctuary_veil" ||
+    transition === "iznik_octagram_tile_parting" ||
     transition === "bukhara_turquoise_dome_iris" ||
     transition === "cordoba_amber_arch_curtain" ||
     transition === "obsidian_kufic_brass_sweep"
   ) {
-    base = 1.000; // 60 intermediate frames @ 60fps for Pass 44 bukhara turquoise dome iris, cordoba amber arch curtain & obsidian kufic brass sweep
+    base = 1.000; // 60 intermediate frames @ 60fps for Pass 44/45 optical transitions
   } else if (
     transition === "lapis_muqarnas_vault_iris" ||
     transition === "samarkand_calligraphy_scroll_unfurl" ||

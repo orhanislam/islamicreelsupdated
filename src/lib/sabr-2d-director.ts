@@ -1719,6 +1719,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "tend_courtyard_date_sapling", prop: "carved_sandstone_palm_planter" },
     { action: "calibrate_qibla_armillary_sphere", prop: "turned_walnut_armillary_pedestal" },
     { action: "offer_warm_fig_sesame_tray", prop: "inlaid_brass_courtyard_hospitality_stand" },
+    { action: "align_brass_qibla_armillary", prop: "marble_qibla_armillary_pedestal" },
+    { action: "steep_damascus_mint_samovar_kettle", prop: "copper_mint_samovar_hearth" },
+    { action: "carve_iznik_octagram_tile", prop: "cedar_iznik_tile_workbench" },
+    { action: "bind_gilded_hadith_codex", prop: "walnut_bookbinding_press_desk" },
+    { action: "raise_emerald_courtyard_fanous", prop: "stone_emerald_fanous_hook_post" },
+    { action: "present_warm_saffron_dates_sofra", prop: "carved_walnut_saffron_sofra" },
     { action: "offer_warm_almond_halwa_platter", prop: "low_cedar_hospitality_halwa_sofra" },
     { action: "calibrate_brass_meridian_orrery", prop: "pedestal_brass_meridian_orrery" },
     { action: "pour_rosewater_crystal_flagon", prop: "marble_rosewater_flagon_stand" },
@@ -3391,6 +3397,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "calibrate_qibla_armillary_sphere", prop: "turned_walnut_armillary_pedestal" };
   } else if (/(смокин.*сусам|глазир.*смокин|месингов.*поднос.*смокин|fig.*sesame.*tray|glazed.*figs)/iu.test(low)) {
     semanticCandidate = { action: "offer_warm_fig_sesame_tray", prop: "inlaid_brass_courtyard_hospitality_stand" };
+  } else if (/(кибл.*армиляр|азимут.*кибл|настройва.*кибл.*сфер|qibla.*armillary)/iu.test(low)) {
+    semanticCandidate = { action: "align_brass_qibla_armillary", prop: "marble_qibla_armillary_pedestal" };
+  } else if (/(дамаск.*ментов.*самовар|меден.*самовар.*мент|запарва.*мент.*самовар|mint.*samovar)/iu.test(low)) {
+    semanticCandidate = { action: "steep_damascus_mint_samovar_kettle", prop: "copper_mint_samovar_hearth" };
+  } else if (/(изник.*плочк|осмоъгъл.*изник|резбова.*изник|iznik.*octagram)/iu.test(low)) {
+    semanticCandidate = { action: "carve_iznik_octagram_tile", prop: "cedar_iznik_tile_workbench" };
+  } else if (/(подвърз.*хадис|кодекс.*хадис|орехов.*прес|hadith.*codex)/iu.test(low)) {
+    semanticCandidate = { action: "bind_gilded_hadith_codex", prop: "walnut_bookbinding_press_desk" };
+  } else if (/(изумруд.*фанус|дворен.*изумруд.*фенер|окач.*изумруд.*фанус|emerald.*fanous)/iu.test(low)) {
+    semanticCandidate = { action: "raise_emerald_courtyard_fanous", prop: "stone_emerald_fanous_hook_post" };
+  } else if (/(шафран.*фурм|меджул.*шафран|поднос.*шафран|saffron.*dates)/iu.test(low)) {
+    semanticCandidate = { action: "present_warm_saffron_dates_sofra", prop: "carved_walnut_saffron_sofra" };
   } else if (/(звън.*сабил|камбанк.*сабил|сабил.*вод.*звън|sabil.*bell|water.*bell)/iu.test(low)) {
     semanticCandidate = { action: "ring_brass_sabil_water_bell", prop: "carved_limestone_sabil_fountain_bell" };
   } else if (/(кошниц.*фурм|ифтар.*кошниц|кедр.*кошниц|date.*baskets|iftar.*basket)/iu.test(low)) {
@@ -4660,6 +4678,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "tend_courtyard_date_sapling",
   "calibrate_qibla_armillary_sphere",
   "offer_warm_fig_sesame_tray",
+  "align_brass_qibla_armillary",
+  "steep_damascus_mint_samovar_kettle",
+  "carve_iznik_octagram_tile",
+  "bind_gilded_hadith_codex",
+  "raise_emerald_courtyard_fanous",
+  "present_warm_saffron_dates_sofra",
 
   "ignite_brass_mihrab_lamp",
   "unroll_courtyard_saf_carpet",
@@ -5354,6 +5378,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "lapis_muqarnas_vault_iris",
     "samarkand_calligraphy_scroll_unfurl",
     "qayrawan_lantern_arch_curtain",
+    "qibla_armillary_azimuth_iris",
+    "emerald_fanous_sanctuary_veil",
+    "iznik_octagram_tile_parting",
     "bukhara_turquoise_dome_iris",
     "cordoba_amber_arch_curtain",
     "obsidian_kufic_brass_sweep",

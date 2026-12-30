@@ -367,6 +367,30 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 44: Symmetrical low-poly brass-and-emerald sanctuary courtyard fanous octagrams with C∞ gentle sway */}
+        {[-1.56, 1.56].map((fx, fi) => {
+          const swayZ = Math.sin(tSec * 1.05 + fi * 1.9) * 0.06;
+          const fGlow = 0.85 + 0.15 * Math.sin(tSec * 2.5 + fi * 1.4);
+          return (
+            <group key={`pass44-emerald-fanous-${fi}`} position={[fx, 1.72, -4.65]} rotation={[0, 0, swayZ]}>
+              <mesh position={[0, 0.14, 0]}>
+                <coneGeometry args={[0.12, 0.14, 8]} />
+                <meshStandardMaterial color="#D9A441" metalness={0.86} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.13, 0]} />
+                <meshStandardMaterial
+                  color="#6EE7B7"
+                  emissive="#10B981"
+                  emissiveIntensity={0.94 * fGlow}
+                  metalness={0.32}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>
