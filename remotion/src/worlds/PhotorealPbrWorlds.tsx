@@ -390,6 +390,20 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                   side={THREE.DoubleSide}
                 />
               </mesh>
+              {/* Pass 26: Twin brass arch-spandrel inlaid star medallions flanking the Mihrab crown */}
+              {[-0.86, 0.86].map((mx, mi) => (
+                <mesh key={`mihrab-spandrel-star-${mi}`} position={[mx, 2.52, 0.05]} rotation={[0, 0, Math.PI / 8 + mi * 0.2]}>
+                  <ringGeometry args={[0.075, 0.135, 8]} />
+                  <meshStandardMaterial
+                    color="#FFF4CC"
+                    emissive="#F6C863"
+                    emissiveIntensity={0.54 * warmFlicker}
+                    metalness={0.84}
+                    roughness={0.22}
+                    side={THREE.DoubleSide}
+                  />
+                </mesh>
+              ))}
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, 0.56]}>
                 <planeGeometry args={[2.45, 0.14]} />
                 <meshBasicMaterial

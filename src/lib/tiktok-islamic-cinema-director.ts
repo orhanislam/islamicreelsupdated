@@ -1949,7 +1949,11 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "write_gilded_kufic_manuscript"
                         : /(сабил.*чаш|медна.*чаш.*сабил|черпи.*сабил)/iu.test(cl.text)
                           ? "draw_sabil_spring_water_cup"
-                          : /(зелидж|тюркоаз.*мозайк|плочк.*звезд)/iu.test(cl.text)
+                          : /(полилей|месингов.*полилей|вериг.*кандил)/iu.test(cl.text)
+                            ? "lower_mosque_brass_chandelier"
+                            : /(зидарск.*отвес|отвес.*арк|мукарнас.*отвес)/iu.test(cl.text)
+                              ? "sight_mason_plumb_archway"
+                              : /(зелидж|тюркоаз.*мозайк|плочк.*звезд)/iu.test(cl.text)
                       ? "inlay_turquoise_zellige_star"
                       : /(трисвещник|михраб.*свещник|запал.*канделаб)/iu.test(cl.text)
                       ? "kindle_mihrab_candelabra_lamps"
@@ -2013,7 +2017,11 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(джинджифил.*чай|подправ.*чай|топъл.*чай.*поднос)/iu.test(cl.text)
                         ? "share_spiced_tea_hospitality"
-                        : /(морск.*астролаб|звезд.*астролаб|мери.*звезд)/iu.test(cl.text)
+                        : /(чаша.*мед.*мляко|сребър.*чаша.*мед|топло.*мляко.*мед)/iu.test(cl.text)
+                          ? "share_warm_honey_milk_hospitality"
+                          : /(саа.*зърн|мярка.*зърн|отмерва.*зърн.*садака)/iu.test(cl.text)
+                            ? "measure_sadaqah_grain_sa"
+                            : /(морск.*астролаб|звезд.*астролаб|мери.*звезд)/iu.test(cl.text)
                         ? "sight_celestial_brass_astrolabe"
                         : /(ечемич.*хляб|кошниц.*хляб|топъл.*хляб.*садака)/iu.test(cl.text)
                           ? "share_warm_charity_bread"

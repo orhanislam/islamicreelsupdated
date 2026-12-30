@@ -579,9 +579,27 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                       </span>
                     </span>
                   </div>
-                  <div style={{ position: "relative", fontSize: 30, fontWeight: 800, color: palette.textPrimary, letterSpacing: 1.2 }}>
+                  <div style={{ position: "relative", flex: 1, fontSize: 30, fontWeight: 800, color: palette.textPrimary, letterSpacing: 1.2 }}>
                     {step}
                   </div>
+                  {/* Pass 26: C2-eased golden diamond completion crest anchoring lit steps_ladder row */}
+                  {litSmooth > 0.05 && (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        position: "relative",
+                        width: 11,
+                        height: 11,
+                        borderRadius: 2,
+                        background: "#FFFBE6",
+                        border: `1.5px solid ${palette.accent}`,
+                        boxShadow: `0 0 12px ${palette.accentGlow}`,
+                        transform: `rotate(45deg) scale(${(0.45 + 0.55 * litSmooth).toFixed(3)})`,
+                        opacity: litSmooth * 0.94,
+                        flexShrink: 0,
+                      }}
+                    />
+                  )}
                 </div>
               );
             })}
