@@ -3228,6 +3228,9 @@ export function composeUniqueNurPazarEpisode(params: {
     "amber_qandil_halo_curtain",
     "qibla_meridian_gold_parting",
     "sahn_rain_ripple_iris",
+    "damascus_fanous_lattice_iris",
+    "sundial_meridian_gold_wipe",
+    "scriptorium_gold_leaf_curtain",
 
     "dissolve",
   ];

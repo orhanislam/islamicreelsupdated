@@ -162,6 +162,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "open_inlaid_qibla_compass_box",
   "stack_charity_date_baskets_dawn",
   "trim_amber_mihrab_qandil_wick",
+  "share_chamomile_ewer_hospitality",
+  "gild_mushaf_margin_scriptorium",
+  "hang_damascus_fanous_colonnade",
+  "calibrate_travertine_sundial_meridian",
 
 ];
 

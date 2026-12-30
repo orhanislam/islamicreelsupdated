@@ -11,6 +11,7 @@ interface HerkMotionCardsProps {
   totalFrames: number;
   brandHandle?: string;
   citationLabel?: string;
+  hasExternalCitationBadge?: boolean;
 }
 
 /**
@@ -28,6 +29,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
   totalFrames,
   brandHandle = "@orhan.islam",
   citationLabel,
+  hasExternalCitationBadge = false,
 }) => {
   const { fps } = useVideoConfig();
   const progress = Math.min(1, Math.max(0, localFrame / Math.max(1, durationInFrames)));
@@ -74,7 +76,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
           <div
             style={{
               position: "absolute",
-              top: 400,
+              top: 416,
               left: "50%",
               overflow: "hidden",
               transform: `translateX(-50%) scale(${interpolate(enter, [0, 1], [0.92, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })})`,
@@ -107,11 +109,11 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
         );
       })()}
 
-      {/* 3. Beat-Driven Herk Motion Graphics Card (positioned cleanly below title & optional citation pill, x <= 950 TikTok safe corridor) */}
+      {/* 3. Beat-Driven Herk Motion Graphics Card (positioned cleanly below 2-line title & citation badge, x <= 950 TikTok safe corridor) */}
       <div
         style={{
           position: "absolute",
-          top: citationLabel ? 458 : 416,
+          top: citationLabel || hasExternalCitationBadge ? 492 : 434,
           left: 68,
           right: 130, // Strictly respects TikTok right engagement rail safe corridor (x <= 950)
           display: "flex",
@@ -295,19 +297,25 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               }}
             />
             {/* Pass 30: C∞ luminous corner filigree crown ticks framing glass_quote safe-zone silhouette */}
+            {/* Pass 34: Symmetrical C∞ four-corner golden architectural filigree ticks balancing glass_quote card */}
             {[
-              { top: 10, left: 10, borderTop: `2px solid ${palette.accent}`, borderLeft: `2px solid ${palette.accent}` },
-              { top: 10, right: 10, borderTop: `2px solid ${palette.accent}`, borderRight: `2px solid ${palette.accent}` },
+              { top: 21, left: 23 },
+              { top: 21, right: 23 },
+              { bottom: 21, left: 23 },
+              { bottom: 21, right: 23 },
             ].map((corner, ci) => (
               <div
                 key={`quote-crown-tick-${ci}`}
                 aria-hidden="true"
                 style={{
                   position: "absolute",
-                  width: 14,
-                  height: 14,
-                  borderRadius: 3,
-                  opacity: (0.48 + 0.24 * sheenEnv).toFixed(3),
+                  width: 6,
+                  height: 6,
+                  borderRadius: 1,
+                  background: "#FFFBE6",
+                  border: `1px solid ${palette.accent}`,
+                  transform: "rotate(45deg)",
+                  opacity: (0.42 + 0.24 * sheenEnv).toFixed(3),
                   pointerEvents: "none",
                   ...corner,
                 }}

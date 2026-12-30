@@ -225,6 +225,38 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 34: Low-poly carved Damascus archway brass suspension finials & warm sanctuary meridian halo ring */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.338, -4.4]}>
+          <ringGeometry args={[1.05, 1.18, 12]} />
+          <meshBasicMaterial
+            color={accentColor}
+            transparent
+            opacity={0.14 + 0.08 * Math.sin(tSec * 1.45)}
+            depthWrite={false}
+          />
+        </mesh>
+        {[-2.85, 2.85].map((fx, fi) => {
+          const fBreath = 0.90 + 0.10 * Math.sin(tSec * 2.4 + fi * 1.5);
+          return (
+            <group key={`pass34-damascus-finial-${fi}`} position={[fx, -2.4, -5.8]}>
+              <mesh position={[0, 0.72, 0]}>
+                <cylinderGeometry args={[0.09, 0.14, 1.44, 6]} />
+                <meshStandardMaterial color={stoneColor} roughness={0.44} metalness={0.30} />
+              </mesh>
+              <mesh position={[0, 1.54, 0]}>
+                <octahedronGeometry args={[0.13, 0]} />
+                <meshStandardMaterial
+                  color="#FFF6D6"
+                  emissive={accentColor}
+                  emissiveIntensity={1.10 * fBreath}
+                  metalness={0.78}
+                  roughness={0.22}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>

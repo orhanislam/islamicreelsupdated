@@ -397,6 +397,12 @@ const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
   "sweep_marble_sahn_rainwater",
   "open_inlaid_compass_qibla_box",
   "offer_steaming_barley_broth_bowl",
+  "gild_quran_margin_leaf",
+  "hang_damascus_courtyard_fanous",
+  "pour_chamomile_hospitality_ewer",
+  "trim_courtyard_laurel_hedge",
+  "align_brass_sundial_gnomon",
+  "offer_warm_fig_honey_chalice",
 
 ];
 

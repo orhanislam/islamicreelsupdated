@@ -983,6 +983,43 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
+          {realAction === "symbolic_damascus_fanous_archway" && (() => {
+            const glowP = easeInOut(clamp01(p / 0.74));
+            const sway = Math.sin(tSec * 1.9) * 8;
+            return (
+              <g transform={`translate(${cx}, ${groundY - 18})`}>
+                <ellipse cx={sway} cy={-216} rx={124 + glowP * 76} ry={124 + glowP * 76} fill={rim} opacity={0.18 + glowP * 0.24} />
+                <path d="M -112 0 L -112 -220 Q -112 -328 0 -362 Q 112 -328 112 -220 L 112 0" fill="none" stroke={rim} strokeWidth={4} />
+                <line x1={0} y1={-360} x2={sway} y2={-248} stroke={rim} strokeWidth={2.8} />
+                <path d={`M ${sway - 26} -224 Q ${sway} -256 ${sway + 26} -224 Z`} fill="#D97706" stroke={rim} strokeWidth={2.4} />
+                <polygon points={`${sway - 22},-224 ${sway + 22},-224 ${sway + 15},-176 ${sway - 15},-176`} fill="#FEF08A" stroke={rim} strokeWidth={2.4} />
+                <ellipse cx={sway} cy={-202} rx={8 + 2 * glowP} ry={16 + 7 * glowP} fill="#FFFBEB" />
+              </g>
+            );
+          })()}
+          {realAction === "symbolic_travertine_sundial_meridian" && (() => {
+            const sunP = easeInOut(clamp01(p / 0.74));
+            const ang = lerp(-2.35, -0.78, sunP);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 16})`}>
+                <ellipse cx={0} cy={-144} rx={118 + sunP * 70} ry={118 + sunP * 70} fill={rim} opacity={0.16 + sunP * 0.22} />
+                <rect x={-26} y={-112} width={52} height={112} fill="#D6C7AE" stroke={rim} strokeWidth={2.6} />
+                <rect x={-44} y={-126} width={88} height={16} fill="#D6C7AE" stroke={rim} strokeWidth={2.6} />
+                <ellipse cx={0} cy={-126} rx={42} ry={12} fill="#D97706" stroke={rim} strokeWidth={2.4} />
+                <polygon points="-14,-126 22,-126 18,-168" fill="#D97706" stroke={rim} strokeWidth={2.4} />
+                <line
+                  x1={18}
+                  y1={-168}
+                  x2={18 + Math.cos(ang) * 148}
+                  y2={-168 + Math.sin(ang) * 148}
+                  stroke="#FEF08A"
+                  strokeWidth={3.6}
+                  strokeLinecap="round"
+                  opacity={0.48 + sunP * 0.46}
+                />
+              </g>
+            );
+          })()}
           {realAction !== "symbolic_open_book_revelation" &&
             realAction !== "symbolic_chains_shatter" &&
             realAction !== "symbolic_zellige_star_bloom" &&
@@ -1000,7 +1037,9 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction !== "symbolic_mizan_balance_sanctuary" &&
             realAction !== "symbolic_orange_blossom_fountain" &&
             realAction !== "symbolic_amber_mihrab_qandil_bloom" &&
-            realAction !== "symbolic_marble_sahn_rain_ripples" && (
+            realAction !== "symbolic_marble_sahn_rain_ripples" &&
+            realAction !== "symbolic_damascus_fanous_archway" &&
+            realAction !== "symbolic_travertine_sundial_meridian" && (
 
             <g>
               {[0, 1, 2, 3].map((i) => {
@@ -1079,7 +1118,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     realAction === "share_cardamom_qahwa_brother" ||
           realAction === "share_mint_tea_brother" ||
     realAction === "share_pomegranate_goblet_brother" ||
-    realAction === "share_barley_broth_brother"
+    realAction === "share_barley_broth_brother" ||
+    realAction === "share_chamomile_tea_brother"
 
   ) {
     showSecond = true;
@@ -1212,6 +1252,23 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
       robeFlare: 0.18 + low * 0.07,
     };
     rig = blendRig(RIG_IDLE, mabkharaRig, stoopU);
+  } else if (realAction === "gild_mushaf_scriptorium_desk") {
+    curX = cx - 54;
+    curFacing = 1;
+    const gildU = easeInOut(clamp01((p - 0.12) / 0.48));
+    const penSweep = Math.sin(tSec * 3.0) * 0.05 * gildU;
+    const scriptoriumRig: SvgPoseRig = {
+      ...RIG_IDLE,
+      pelvisDrop: 12 * gildU,
+      torsoLean: 0.24 * gildU,
+      headTilt: 0.22 * gildU,
+      lShoulder: 0.44 * gildU,
+      lElbow: 0.56,
+      rShoulder: 1.04 * gildU + penSweep,
+      rElbow: 0.38,
+      robeFlare: 0.18 + gildU * 0.07,
+    };
+    rig = blendRig(RIG_IDLE, scriptoriumRig, gildU);
   } else if (realAction === "reconcile_two_brothers") {
     showSecond = true;
     // Start facing each other from distance (avoid abrupt 1-frame 180° flip!) -> hesitant pause -> warm walk together -> embrace/handshake!
@@ -1710,7 +1767,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_cardamom_qahwa_brother" ||
           realAction === "share_mint_tea_brother" ||
           realAction === "share_pomegranate_goblet_brother" ||
-          realAction === "share_barley_broth_brother") && skSecond && (() => {
+          realAction === "share_barley_broth_brother" ||
+          realAction === "share_chamomile_tea_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
           const arcLift = arcBell * arcBell;
@@ -1725,7 +1783,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_hospitality_fig_platter_brother" ||
             realAction === "share_cardamom_qahwa_brother" ||
           realAction === "share_mint_tea_brother" ||
-            realAction === "share_barley_broth_brother";
+            realAction === "share_barley_broth_brother" ||
+            realAction === "share_chamomile_tea_brother";
           const isCopperLentil =
             realAction === "share_hospitality_lentil_brother" ||
             realAction === "share_barley_broth_brother";
@@ -1734,7 +1793,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_hospitality_honey_milk_brother" ||
             realAction === "share_hospitality_tea_brother" ||
             realAction === "share_cardamom_qahwa_brother" ||
-            realAction === "share_mint_tea_brother";
+            realAction === "share_mint_tea_brother" ||
+            realAction === "share_chamomile_tea_brother";
           const isHoneyGoblet =
             realAction === "share_honey_milk_goblet_brother" ||
             realAction === "share_pomegranate_goblet_brother";
@@ -2157,6 +2217,47 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
                     strokeWidth={2.4}
                     strokeLinecap="round"
                     opacity={mSin * mSin * (0.35 + kindleU * 0.45)}
+                  />
+                );
+              })}
+            </g>
+          );
+        })()}
+
+        {/* Pass 34: Gild Mushaf Scriptorium Desk — carved walnut scriptorium desk, illuminated folio & C∞ rising gold-leaf motes */}
+        {realAction === "gild_mushaf_scriptorium_desk" && (() => {
+          const gildU = easeInOut(clamp01((p - 0.22) / 0.54));
+          const dx = curX + curFacing * 116;
+          return (
+            <g>
+              <rect x={dx - 24} y={groundY - 88} width={8} height={88} fill="#5C3A21" stroke={rim} strokeWidth={2.0} />
+              <rect x={dx + 16} y={groundY - 88} width={8} height={88} fill="#5C3A21" stroke={rim} strokeWidth={2.0} />
+              <polygon
+                points={`${dx - 34},${groundY - 84} ${dx + 34},${groundY - 100} ${dx + 34},${groundY - 90} ${dx - 34},${groundY - 74}`}
+                fill="#5C3A21"
+                stroke={rim}
+                strokeWidth={2.2}
+              />
+              <polygon
+                points={`${dx - 24},${groundY - 86} ${dx + 24},${groundY - 98} ${dx + 18},${groundY - 108} ${dx - 26},${groundY - 96}`}
+                fill="#FEF9E7"
+                stroke={rim}
+                strokeWidth={2.0}
+              />
+              <circle cx={dx} cy={groundY - 104} r={34 + gildU * 38} fill={rim} opacity={0.16 + gildU * 0.22} />
+              {[0, 1, 2].map((mi) => {
+                const mu = (((tSec * 0.52 + mi * 0.333) % 1) + 1) % 1;
+                const mSin = Math.sin(mu * Math.PI);
+                const mx = dx + (mi - 1) * 14 + Math.sin(tSec * 2.1 + mi * 1.6) * 8;
+                const my = groundY - 108 - mu * (66 + gildU * 48);
+                return (
+                  <circle
+                    key={`gild-mote-${mi}`}
+                    cx={mx}
+                    cy={my}
+                    r={2.2 + mSin * 2.4}
+                    fill="#FFF7CC"
+                    opacity={mSin * mSin * (0.38 + gildU * 0.48)}
                   />
                 );
               })}

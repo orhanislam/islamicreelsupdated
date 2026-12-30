@@ -858,6 +858,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             {/* Pass 26: Subtle C∞ golden subtitle focus pedestal hairline grounding active 3D speech cue */}
             {/* Pass 30: C∞ flanking golden diamond cadence accents unifying active 3D subtitle pedestal */}
             {/* Pass 31: Synchronized dual-end golden filigree micro-beads flanking the active 3D Cyrillic subtitle focus pedestal */}
+            {/* Pass 34: Synchronized C∞ golden calligraphic outer flank sparks framing active 3D Cyrillic subtitle focus */}
             <div
               aria-hidden="true"
               style={{
@@ -869,6 +870,15 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                 pointerEvents: "none",
               }}
             >
+              <span
+                style={{
+                  width: 3.5,
+                  height: 3.5,
+                  borderRadius: 999,
+                  background: palette.accent,
+                  opacity: (0.44 + 0.24 * Math.sin(tSec * 2.4 + 0.4)).toFixed(3),
+                }}
+              />
               <span
                 style={{
                   width: 5,
@@ -900,6 +910,15 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                   boxShadow: `0 0 8px ${palette.accentGlow}`,
                   transform: `rotate(45deg) scale(${(0.80 + 0.20 * Math.sin(tSec * 2.2 + 0.8)).toFixed(3)})`,
                   opacity: (0.52 + 0.22 * Math.sin(tSec * 2.2 + 0.8)).toFixed(3),
+                }}
+              />
+              <span
+                style={{
+                  width: 3.5,
+                  height: 3.5,
+                  borderRadius: 999,
+                  background: palette.accent,
+                  opacity: (0.44 + 0.24 * Math.sin(tSec * 2.4 + 1.2)).toFixed(3),
                 }}
               />
             </div>

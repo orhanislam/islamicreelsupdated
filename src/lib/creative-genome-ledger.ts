@@ -112,7 +112,9 @@ export type DawahLightingMoodId =
   | "kairouan_pearl_lantern_dusk"
   | "alhambra_blossom_marble_fajr"
   | "istanbul_imaret_hearth_amber"
-  | "medina_sahn_rain_pearl";
+  | "medina_sahn_rain_pearl"
+  | "cordoba_scriptorium_gold_duha"
+  | "damascus_fanous_amber_tahajjud";
 
 
 export type NurPazarLightingMoodId =
@@ -250,6 +252,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "alhambra_blossom_marble_fajr",
   "istanbul_imaret_hearth_amber",
   "medina_sahn_rain_pearl",
+  "cordoba_scriptorium_gold_duha",
+  "damascus_fanous_amber_tahajjud",
 
 ] as const;
 
@@ -1950,6 +1954,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
 
     warmthShift: 0.18,
   },
+  cordoba_scriptorium_gold_duha: {
+    id: "cordoba_scriptorium_gold_duha",
+    labelBg: "Кордоба — Скрипторий Златен Духа",
+    skyTopTint: "#1C140A",
+    skyBottomTint: "#9A6B2F",
+    accentGlow: "#FFE9A3",
+    shadowTint: "#0D0904",
+    fogColor: "rgba(255, 224, 146, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: 0.34,
+    warmthShift: 0.62,
+  },
+  damascus_fanous_amber_tahajjud: {
+    id: "damascus_fanous_amber_tahajjud",
+    labelBg: "Дамаск — Ажурен Фанус и Кехлибарен Тахаджуд",
+    skyTopTint: "#091021",
+    skyBottomTint: "#3E3224",
+    accentGlow: "#FDE68A",
+    shadowTint: "#040812",
+    fogColor: "rgba(245, 199, 107, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: -0.26,
+    warmthShift: 0.44,
+  },
   walnut_roastery_warmth: {
     id: "walnut_roastery_warmth",
     labelBg: "Орехов Бар & Топъл Кехлибар",
@@ -2225,7 +2255,10 @@ export type CinemaTransitionId =
   | "mizan_arch_balance_curtain"
   | "amber_qandil_halo_curtain"
   | "qibla_meridian_gold_parting"
-  | "sahn_rain_ripple_iris";
+  | "sahn_rain_ripple_iris"
+  | "damascus_fanous_lattice_iris"
+  | "sundial_meridian_gold_wipe"
+  | "scriptorium_gold_leaf_curtain";
 
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
@@ -2381,6 +2414,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "amber_qandil_halo_curtain",
   "qibla_meridian_gold_parting",
   "sahn_rain_ripple_iris",
+  "damascus_fanous_lattice_iris",
+  "sundial_meridian_gold_wipe",
+  "scriptorium_gold_leaf_curtain",
 
 ] as const;
 

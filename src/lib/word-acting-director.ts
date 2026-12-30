@@ -115,7 +115,10 @@ export type ActorBeatKind =
   | "calibrate_mizan_scale_act"
   | "offer_barley_broth_act"
   | "open_qibla_box_act"
-  | "sweep_sahn_rain_act";
+  | "sweep_sahn_rain_act"
+  | "pour_chamomile_ewer_act"
+  | "gild_scriptorium_act"
+  | "align_sundial_act";
 
 
 export type StageEventKind =
@@ -217,7 +220,10 @@ export type StageEventKind =
   | "mizan_equilibrium_gold_halo"
   | "barley_broth_hearth_wisps"
   | "qibla_compass_golden_meridian"
-  | "sahn_marble_rain_shimmer";
+  | "sahn_marble_rain_shimmer"
+  | "chamomile_golden_steam_ribbons"
+  | "scriptorium_gold_leaf_motes"
+  | "sundial_meridian_sunbeam_arc";
 
 
 export interface WordActingBeat {
@@ -912,6 +918,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(калибрир.*мизан|мизан.*пиедест|равновес.*мизан)/iu,
     actorKind: "calibrate_mizan_scale_act",
     stageKind: "mizan_equilibrium_gold_halo",
+    priority: 10,
+  },
+  {
+    re: /^(лайк.*чай|ибрик.*лайк|билков.*ибрик|лайк)/iu,
+    actorKind: "pour_chamomile_ewer_act",
+    stageKind: "chamomile_golden_steam_ribbons",
+    priority: 10,
+  },
+  {
+    re: /^(позлат|злат.*лист|скриптор|калиграф.*позлат)/iu,
+    actorKind: "gild_scriptorium_act",
+    stageKind: "scriptorium_gold_leaf_motes",
+    priority: 10,
+  },
+  {
+    re: /^(слънчев.*часовник|гномон|травертин.*меридиан)/iu,
+    actorKind: "align_sundial_act",
+    stageKind: "sundial_meridian_sunbeam_arc",
     priority: 10,
   },
   {

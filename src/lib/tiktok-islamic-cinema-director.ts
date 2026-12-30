@@ -1943,7 +1943,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(тръстик.*килим|тъче.*тръстик|тръстик.*постелк)/iu.test(cl.text)
+                    ? /(позлат.*коран|злат.*лист|скриптор)/iu.test(cl.text)
+                      ? "gild_mushaf_margin_scriptorium"
+                      : /(дамаск.*фенер|дамаск.*фанус|желязн.*конзол)/iu.test(cl.text)
+                        ? "hang_damascus_fanous_colonnade"
+                        : /(слънчев.*часовник|гномон|травертин.*меридиан)/iu.test(cl.text)
+                          ? "calibrate_travertine_sundial_meridian"
+                          : /(тръстик.*килим|тъче.*тръстик|тръстик.*постелк)/iu.test(cl.text)
                       ? "weave_sanctuary_reed_mat"
                       : /(калибрир.*мизан|златн.*мизан.*пиедест|везна.*справедл.*пиедест)/iu.test(cl.text)
                         ? "calibrate_sanctuary_mizan_scale"
@@ -2046,7 +2052,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(бокал.*нар|сок.*нар.*поднос|рубинен.*бокал)/iu.test(cl.text)
+                      ? /(лайк.*чай|ибрик.*лайк|билков.*ибрик)/iu.test(cl.text)
+                        ? "share_chamomile_ewer_hospitality"
+                        : /(бокал.*нар|сок.*нар.*поднос|рубинен.*бокал)/iu.test(cl.text)
                         ? "share_pomegranate_goblet_hospitality"
                       : /(ечемич.*чорб|топла.*чорб|имарет.*купа)/iu.test(cl.text)
                         ? "share_warm_barley_broth_hospitality"
