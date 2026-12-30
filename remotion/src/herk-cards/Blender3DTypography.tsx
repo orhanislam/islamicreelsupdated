@@ -648,6 +648,18 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                       opacity: (0.68 + 0.24 * Math.sin(tSec * 2.2 + 0.5)).toFixed(3),
                     }}
                   />
+                  {/* Pass 31: Synchronized amber-gold basal-bevel specular pin harmonizing title crown cadence */}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 5,
+                      height: 5,
+                      borderRadius: 999,
+                      background: "#FEF3C7",
+                      boxShadow: `0 0 8px ${palette.accentGlow}`,
+                      opacity: (0.70 + 0.25 * Math.sin(tSec * 2.6 + 0.8)).toFixed(3),
+                    }}
+                  />
                   <span
                     style={{
                       width: 7,

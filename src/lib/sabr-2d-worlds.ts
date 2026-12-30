@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "amber_qandil_halo_curtain" ||
+    transition === "qibla_meridian_gold_parting" ||
+    transition === "sahn_rain_ripple_iris"
+  ) {
+    base = 0.833; // 50 intermediate frames @ 60fps for Pass 31 amber qandil halo curtain, qibla meridian gold parting & sahn rain ripple iris
+  } else if (
     transition === "cypress_arch_emerald_veil" ||
     transition === "dallah_crescent_steam_iris" ||
     transition === "mizan_twin_beam_parting"

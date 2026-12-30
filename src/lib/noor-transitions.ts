@@ -72,10 +72,12 @@ export type NoorTransitionKind =
   | "sabil_fountain_prism_bloom"
   | "kufic_vellum_arch_curtain"
   | "cypress_arch_dawn_prism"
-  | "dallah_amber_rosette_bloom";
+  | "dallah_amber_rosette_bloom"
+  | "barley_hearth_warm_prism"
+  | "qibla_star_compass_bloom";
 
 /**
- * Resolves silky 28-52 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-56 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -84,7 +86,9 @@ export function resolveNoorTransitionDurationSec(
 ): number {
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
-  if (kind === "cypress_arch_dawn_prism" || kind === "dallah_amber_rosette_bloom") {
+  if (kind === "barley_hearth_warm_prism" || kind === "qibla_star_compass_bloom") {
+    base = 0.933; // 56 intermediate frames @ 60fps for Pass 31 barley hearth warm prism & qibla star compass bloom
+  } else if (kind === "cypress_arch_dawn_prism" || kind === "dallah_amber_rosette_bloom") {
     base = 0.900; // 54 intermediate frames @ 60fps for Pass 29 cypress arch dawn prism & dallah amber rosette bloom
   } else if (kind === "rosette_girih_star_bloom" || kind === "qandil_cobalt_arch_curtain") {
     base = 0.867; // 52 intermediate frames @ 60fps for Pass 27 rosette girih star bloom & qandil cobalt arch curtain
@@ -251,6 +255,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "sabr_moonlight_prayer_dua"
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
+      "qibla_star_compass_bloom",
       "dallah_amber_rosette_bloom",
       "sabil_fountain_prism_bloom",
       "chandelier_star_halo_bloom",
@@ -275,6 +280,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_serene_lake_reflection"
   ) {
     const dawnCycle: readonly NoorTransitionKind[] = [
+      "barley_hearth_warm_prism",
       "cypress_arch_dawn_prism",
       "kufic_vellum_arch_curtain",
       "qibla_plumb_arch_curtain",
@@ -3335,6 +3341,100 @@ export function renderShotTransition(params: {
       ctx.lineWidth = 5.5;
       ctx.beginPath();
       ctx.arc(cx, cy, r * 0.88, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "barley_hearth_warm_prism") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const maxR = Math.hypot(W * 0.58, H * 0.62);
+    const r = ease * maxR;
+    const pulse = Math.sin(u * Math.PI);
+    const traceHearthArch = (rad: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - rad * 1.12);
+      ctx.bezierCurveTo(cx + rad * 0.88, cy - rad * 0.52, cx + rad * 0.94, cy + rad * 0.52, cx, cy + rad * 1.04);
+      ctx.bezierCurveTo(cx - rad * 0.94, cy + rad * 0.52, cx - rad * 0.88, cy - rad * 0.52, cx, cy - rad * 1.12);
+      ctx.closePath();
+    };
+    if (r > 2) {
+      ctx.save();
+      traceHearthArch(r);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && r > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F59E0B", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceHearthArch(r);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FEF3C7", pulse * 0.66);
+      ctx.lineWidth = 5.5;
+      traceHearthArch(r * 0.92);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "qibla_star_compass_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.62, H * 0.62);
+    const r = ease * maxR;
+    const rot = ease * Math.PI * 0.25;
+    const pulse = Math.sin(u * Math.PI);
+    const traceCompassStar = (rad: number, angleOff: number) => {
+      ctx.beginPath();
+      const points = 16;
+      for (let i = 0; i < points * 2; i++) {
+        const a = (i / (points * 2)) * Math.PI * 2 + angleOff;
+        const rr = i % 2 === 0 ? rad : rad * 0.78;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 2) {
+      ctx.save();
+      traceCompassStar(r, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && r > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#FACC15", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceCompassStar(r, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FFFBEB", pulse * 0.64);
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }

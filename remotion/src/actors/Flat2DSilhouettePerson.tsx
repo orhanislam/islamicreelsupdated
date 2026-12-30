@@ -839,6 +839,53 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
+          {realAction === "symbolic_amber_mihrab_qandil_bloom" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.78));
+            const sway = Math.sin(tSec * 1.9) * 7;
+            return (
+              <g transform={`translate(${cx}, ${groundY - 22})`}>
+                <path d="M -112 22 L -112 -220 Q -106 -340 0 -376 Q 106 -340 112 -220 L 112 22" fill="none" stroke={rim} strokeWidth={3.4} />
+                <line x1={0} y1={-370} x2={sway} y2={-224} stroke="#F59E0B" strokeWidth={2.8} />
+                <circle cx={sway} cy={-196} r={54 + bloomP * 76} fill={rim} opacity={0.18 + bloomP * 0.24} />
+                <ellipse cx={sway} cy={-196} rx={22} ry={30} fill="#F59E0B" stroke={rim} strokeWidth={2.6} />
+                <ellipse cx={sway} cy={-200} rx={8 + bloomP * 3} ry={14 + bloomP * 6} fill="#FFFCE8" />
+              </g>
+            );
+          })()}
+          {realAction === "symbolic_marble_sahn_rain_ripples" && (() => {
+            const calmP = easeInOut(clamp01(p / 0.78));
+            return (
+              <g transform={`translate(${cx}, ${groundY - 12})`}>
+                {[-1, 0, 1].map((ai) => (
+                  <path
+                    key={`sahn-arch-${ai}`}
+                    d={`M ${ai * 112 - 42} -14 L ${ai * 112 - 42} -132 Q ${ai * 112} -186 ${ai * 112 + 42} -132 L ${ai * 112 + 42} -14`}
+                    fill="none"
+                    stroke={rim}
+                    strokeWidth={2.8}
+                    opacity={0.78}
+                  />
+                ))}
+                {[0, 1, 2, 3].map((ri) => {
+                  const ru = (((tSec * 0.46 + ri * 0.25) % 1) + 1) % 1;
+                  const rEnv = Math.sin(ru * Math.PI);
+                  return (
+                    <ellipse
+                      key={`sahn-ripple-${ri}`}
+                      cx={(ri - 1.5) * 68}
+                      cy={6}
+                      rx={20 + ru * 102}
+                      ry={4 + ru * 16}
+                      fill="none"
+                      stroke="#7DD3FC"
+                      strokeWidth={2.6}
+                      opacity={rEnv * rEnv * (0.36 + 0.46 * calmP)}
+                    />
+                  );
+                })}
+              </g>
+            );
+          })()}
           {realAction !== "symbolic_open_book_revelation" &&
             realAction !== "symbolic_chains_shatter" &&
             realAction !== "symbolic_zellige_star_bloom" &&
@@ -850,7 +897,9 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction !== "symbolic_kufic_vellum_scroll" &&
             realAction !== "symbolic_sabil_marble_arch_spring" &&
             realAction !== "symbolic_cypress_courtyard_dawn" &&
-            realAction !== "symbolic_brass_dallah_barakah_hearth" && (
+            realAction !== "symbolic_brass_dallah_barakah_hearth" &&
+            realAction !== "symbolic_amber_mihrab_qandil_bloom" &&
+            realAction !== "symbolic_marble_sahn_rain_ripples" && (
             <g>
               {[0, 1, 2, 3].map((i) => {
                 const f = ((tSec * 0.55 + i / 4) % 1 + 1) % 1;
@@ -925,7 +974,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     realAction === "share_honey_milk_goblet_brother" ||
     realAction === "share_hospitality_tea_brother" ||
     realAction === "share_hospitality_fig_platter_brother" ||
-    realAction === "share_cardamom_qahwa_brother"
+    realAction === "share_cardamom_qahwa_brother" ||
+    realAction === "share_barley_broth_brother"
   ) {
     showSecond = true;
     const approach = clamp01(p / 0.45);
@@ -1534,7 +1584,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_honey_milk_goblet_brother" ||
           realAction === "share_hospitality_tea_brother" ||
           realAction === "share_hospitality_fig_platter_brother" ||
-          realAction === "share_cardamom_qahwa_brother") && skSecond && (() => {
+          realAction === "share_cardamom_qahwa_brother" ||
+          realAction === "share_barley_broth_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
           const arcLift = arcBell * arcBell;
@@ -1547,8 +1598,11 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_hospitality_honey_milk_brother" ||
             realAction === "share_hospitality_tea_brother" ||
             realAction === "share_hospitality_fig_platter_brother" ||
-            realAction === "share_cardamom_qahwa_brother";
-          const isCopperLentil = realAction === "share_hospitality_lentil_brother";
+            realAction === "share_cardamom_qahwa_brother" ||
+            realAction === "share_barley_broth_brother";
+          const isCopperLentil =
+            realAction === "share_hospitality_lentil_brother" ||
+            realAction === "share_barley_broth_brother";
           const isDatesMilk = realAction === "share_dates_milk_brother";
           const isHoneyMilk =
             realAction === "share_hospitality_honey_milk_brother" ||
@@ -1875,6 +1929,44 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               <rect x={lanX - 15} y={lanY - 14} width={30} height={32} rx={5} fill="#FEF08A" stroke={rim} strokeWidth={2.2} />
               <path d={`M ${lanX - 18} ${lanY - 14} Q ${lanX} ${lanY - 34} ${lanX + 18} ${lanY - 14} Z`} fill="#D97706" stroke={rim} strokeWidth={2.2} />
               <ellipse cx={lanX} cy={lanY + 2} rx={5 + 2 * hoistU} ry={(9 + 6 * hoistU) * flameBreath} fill="#FFFBEB" />
+            </g>
+          );
+        })()}
+
+        {/* Pass 31: Open Inlaid Qibla Compass Pedestal — mother-of-pearl walnut pedestal, opening brass lid & golden Qibla meridian ray */}
+        {realAction === "open_inlaid_qibla_compass_pedestal" && (() => {
+          const openU = easeInOut(clamp01((p - 0.24) / 0.54));
+          const pedX = curX + curFacing * 108;
+          const topY = groundY - 118;
+          return (
+            <g>
+              <rect x={pedX - 18} y={groundY - 106} width={36} height={106} fill="#5C3A21" stroke={rim} strokeWidth={2.2} />
+              <rect x={pedX - 28} y={groundY - 114} width={56} height={10} fill="#78350F" stroke={rim} strokeWidth={2.0} />
+              <rect x={pedX - 20} y={topY - 8} width={40} height={12} fill="#D97706" stroke={rim} strokeWidth={2.0} />
+              <line
+                x1={pedX + curFacing * 18}
+                y1={topY - 8}
+                x2={pedX + curFacing * (18 - 38 * Math.cos(openU * 1.15))}
+                y2={topY - 8 - 38 * Math.sin(openU * 1.15)}
+                stroke="#F59E0B"
+                strokeWidth={4.0}
+                strokeLinecap="round"
+              />
+              {openU > 0.04 && (
+                <>
+                  <circle cx={pedX} cy={topY - 14} r={42 + openU * 48} fill={rim} opacity={0.18 + openU * 0.24} />
+                  <line
+                    x1={pedX}
+                    y1={topY - 12}
+                    x2={pedX + curFacing * 86 * openU}
+                    y2={topY - 12 - 96 * openU}
+                    stroke="#FEF08A"
+                    strokeWidth={3.0}
+                    strokeLinecap="round"
+                    opacity={0.78 * openU}
+                  />
+                </>
+              )}
             </g>
           );
         })()}

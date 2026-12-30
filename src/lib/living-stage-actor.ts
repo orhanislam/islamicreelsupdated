@@ -3408,6 +3408,90 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "barley_broth_hearth_wisps") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const baseY = floorY - 122;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const glow = ctx.createRadialGradient(cx, baseY - 24, 8, cx, baseY - 24, 180);
+      glow.addColorStop(0, `rgba(255, 236, 174, ${(0.30 * env).toFixed(3)})`);
+      glow.addColorStop(1, "rgba(255, 236, 174, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, baseY - 24, 180, 0, Math.PI * 2);
+      ctx.fill();
+      for (let s = 0; s < 4; s++) {
+        const su = (((tSec * 0.35 + s * 0.25) % 1) + 1) % 1;
+        const sSin = Math.sin(su * Math.PI);
+        const ox = cx + (s - 1.5) * 32;
+        const oy = baseY - su * 150;
+        ctx.strokeStyle = `rgba(255, 246, 212, ${(sSin * sSin * env * 0.56).toFixed(3)})`;
+        ctx.lineWidth = 2.8;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(ox, oy + 42);
+        ctx.bezierCurveTo(
+          ox + Math.sin(tSec * 1.9 + s * 1.3) * 20 + wind01 * 12,
+          oy + 18,
+          ox - Math.sin(tSec * 1.9 + s * 1.3) * 16 + wind01 * 18,
+          oy - 10,
+          ox + wind01 * 22,
+          oy - 32,
+        );
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "qibla_compass_golden_meridian") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 210;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let r = 0; r < 2; r++) {
+        const rad = 52 + r * 42 + Math.sin(tSec * 1.8 + r) * 5;
+        ctx.strokeStyle = `rgba(253, 224, 71, ${((0.46 - r * 0.14) * env).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      const rot = tSec * 0.45;
+      for (let i = 0; i < 4; i++) {
+        const ang = rot + i * (Math.PI * 0.5);
+        ctx.strokeStyle = `rgba(255, 248, 200, ${(0.48 * env).toFixed(3)})`;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * 18, cy + Math.sin(ang) * 18);
+        ctx.lineTo(cx + Math.cos(ang) * 124, cy + Math.sin(ang) * 124);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "sahn_marble_rain_shimmer") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const oy = floorY - 12;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let r = 0; r < 4; r++) {
+        const ru = (((tSec * 0.48 + r * 0.25) % 1) + 1) % 1;
+        const rSin = Math.sin(ru * Math.PI);
+        ctx.strokeStyle = `rgba(125, 211, 252, ${(rSin * rSin * env * 0.62).toFixed(3)})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(cx + (r - 1.5) * 46, oy, 22 + ru * 116, 4 + ru * 18, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 }
 

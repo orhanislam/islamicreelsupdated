@@ -448,6 +448,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                   </mesh>
                 </group>
               ))}
+              {/* Pass 31: Twin PBR sculpted amber-brass sanctuary hearth finials grounding the Mihrab threshold */}
+              {[-1.24, 1.24].map((hxPos, hi) => (
+                <group key={`mihrab-hearth-finial-${hi}`} position={[hxPos, 0.06, 0.34]}>
+                  <mesh position={[0, 0.08, 0]}>
+                    <cylinderGeometry args={[0.09, 0.12, 0.16, 8]} />
+                    <meshStandardMaterial color="#B45309" metalness={0.84} roughness={0.28} />
+                  </mesh>
+                  <mesh position={[0, 0.22, 0]}>
+                    <octahedronGeometry args={[0.075, 0]} />
+                    <meshStandardMaterial
+                      color="#FDE68A"
+                      emissive="#F59E0B"
+                      emissiveIntensity={0.44 * warmFlicker}
+                      metalness={0.76}
+                      roughness={0.20}
+                    />
+                  </mesh>
+                </group>
+              ))}
               {/* Pass 17: Flanking sculpted brass sanctuary floor lanterns framing the Mihrab niche */}
               {[-1.36, 1.36].map((fx, fi) => (
                 <group key={`mihrab-floor-lamp-${fi}`} position={[fx, 0, 0.24]}>
