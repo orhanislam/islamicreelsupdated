@@ -91,6 +91,8 @@ export type DawahLightingMoodId =
   | "candelabra_sanctuary_gold"
   | "alhambra_beacon_amber_night"
   | "medina_oasis_fajr_emerald"
+  | "qayrawan_qandil_gold_isha"
+  | "cordoba_ibrik_dawn_jade"
   | "cordoba_zellige_twilight_teal"
   | "damascus_rosewater_dawn_amber";
 
@@ -207,6 +209,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "candelabra_sanctuary_gold",
   "alhambra_beacon_amber_night",
   "medina_oasis_fajr_emerald",
+  "qayrawan_qandil_gold_isha",
+  "cordoba_ibrik_dawn_jade",
   "cordoba_zellige_twilight_teal",
   "damascus_rosewater_dawn_amber",
 ] as const;
@@ -1621,6 +1625,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.28,
     warmthShift: -0.08,
   },
+  qayrawan_qandil_gold_isha: {
+    id: "qayrawan_qandil_gold_isha",
+    labelBg: "Кайруан — Звезден Кандил и Златна Иша",
+    skyTopTint: "#0B1126",
+    skyBottomTint: "#6E4B23",
+    accentGlow: "#FFE39A",
+    shadowTint: "#040712",
+    fogColor: "rgba(246, 194, 96, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.25,
+    sunAngleRad: -0.24,
+    warmthShift: 0.52,
+  },
+  cordoba_ibrik_dawn_jade: {
+    id: "cordoba_ibrik_dawn_jade",
+    labelBg: "Кордоба — Ибрик и Нефритен Фаджр",
+    skyTopTint: "#0D272B",
+    skyBottomTint: "#56B4A6",
+    accentGlow: "#FFF1B8",
+    shadowTint: "#061518",
+    fogColor: "rgba(134, 232, 212, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.30,
+    warmthShift: -0.06,
+  },
   cordoba_zellige_twilight_teal: {
     id: "cordoba_zellige_twilight_teal",
     labelBg: "Кордобски Зелидж (Тюркоаз & Ковано Злато)",
@@ -1890,6 +1920,9 @@ export type CinemaTransitionId =
   | "mihrab_muqarnas_prism_curtain"
   | "crescent_astrolabe_horizon_iris"
   | "sanctuary_qandil_gold_veil"
+  | "qandil_star_aperture_bloom"
+  | "ibrik_water_arc_curtain"
+  | "muqarnas_tiered_arch_part"
   | "astrolabe_celestial_ring_aperture"
   | "damascene_muqarnas_cascade_wipe"
   | "crescent_minaret_dawn_curtain";
@@ -2014,6 +2047,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "mihrab_muqarnas_prism_curtain",
   "crescent_astrolabe_horizon_iris",
   "sanctuary_qandil_gold_veil",
+  "qandil_star_aperture_bloom",
+  "ibrik_water_arc_curtain",
+  "muqarnas_tiered_arch_part",
   "astrolabe_celestial_ring_aperture",
   "damascene_muqarnas_cascade_wipe",
   "crescent_minaret_dawn_curtain",

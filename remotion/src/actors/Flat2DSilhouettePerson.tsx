@@ -711,7 +711,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
   } else if (
     realAction === "give_sadaqah" ||
     realAction === "offer_iftar_dates_brother" ||
-    realAction === "share_charity_bowl_brother"
+    realAction === "share_charity_bowl_brother" ||
+    realAction === "share_hospitality_lentil_brother"
   ) {
     showSecond = true;
     const approach = clamp01(p / 0.45);
@@ -739,6 +740,23 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
       robeFlare: 0.18 + igniteU * 0.06,
     };
     rig = blendRig(RIG_IDLE, kindleRig, igniteU);
+  } else if (realAction === "hang_sanctuary_star_qandil") {
+    curX = cx - 46;
+    curFacing = 1;
+    const liftU = easeInOut(clamp01((p - 0.10) / 0.50));
+    const gentleHold = Math.sin(tSec * 2.3) * 0.04 * liftU;
+    const qandilRig: SvgPoseRig = {
+      ...RIG_IDLE,
+      pelvisDrop: -2,
+      torsoLean: -0.07 * liftU,
+      headTilt: -0.24 * liftU,
+      lShoulder: 0.52 * liftU,
+      lElbow: 0.50,
+      rShoulder: 2.02 + gentleHold,
+      rElbow: 0.28 - gentleHold * 0.5,
+      robeFlare: 0.16 + liftU * 0.06,
+    };
+    rig = blendRig(RIG_IDLE, qandilRig, liftU);
   } else if (realAction === "reconcile_two_brothers") {
     showSecond = true;
     // Start facing each other from distance (avoid abrupt 1-frame 180° flip!) -> hesitant pause -> warm walk together -> embrace/handshake!
@@ -1167,7 +1185,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           />
         )}
 
-        {/* Pass 23: Engraved brass mariner astrolabe with golden celestial sighting arcs */}
+        {/* Pass 22: Engraved brass mariner astrolabe with golden celestial sighting arcs */}
         {realAction === "calibrate_brass_astrolabe_sky" && (() => {
           const sightU = easeInOut(clamp01((p - 0.14) / 0.52));
           const ax = skMain.rHand.x + curFacing * 18;
@@ -1195,10 +1213,11 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           );
         })()}
 
-        {/* Give Sadaqah / Pass 18 Offer Iftar Dates / Pass 22 Share Charity Bowl / Pass 23 Share Charity Bread: luminous golden parcel, tray, bowl, or bread basket transferring smoothly from giver to receiver */}
+        {/* Give Sadaqah / Pass 18 Offer Iftar Dates / Pass 22 Share Charity Bowl / Pass 23 Share Hospitality Lentil Bowl */}
         {(realAction === "give_sadaqah" ||
           realAction === "offer_iftar_dates_brother" ||
           realAction === "share_charity_bowl_brother" ||
+          realAction === "share_hospitality_lentil_brother" ||
           realAction === "share_charity_bread_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
@@ -1206,16 +1225,24 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           const gx = lerp(skMain.rHand.x, skSecond.rHand.x, transferU);
           const gy = lerp(skMain.rHand.y, skSecond.rHand.y, transferU) - arcLift * 28;
           const bridgeX = (curX + secondX) * 0.5;
-          const isBowl = realAction === "share_charity_bowl_brother";
+          const isBowl =
+            realAction === "share_charity_bowl_brother" ||
+            realAction === "share_hospitality_lentil_brother";
+          const isCopperLentil = realAction === "share_hospitality_lentil_brother";
           return (
             <g>
-              {/* Pass 18: Warm floor hospitality light bridge unifying both silhouettes (Pass 22 extended for charity bowl) */}
+              {/* Pass 18: Warm floor hospitality light bridge unifying both silhouettes (Pass 22/23 extended for charity & lentil bowls) */}
               <ellipse cx={bridgeX} cy={groundY + 3} rx={124 + arcLift * 36} ry={18} fill={rim} opacity={0.14 + transferU * 0.10} />
               <circle cx={gx} cy={gy} r={34 + arcLift * 20} fill={rim} opacity={0.28 + transferU * 0.16} />
               {isBowl ? (
                 <g transform={`translate(${gx}, ${gy})`}>
-                  <path d="M -22 -4 Q -18 16 0 16 Q 18 16 22 -4 Z" fill="#FFF7DF" stroke={rim} strokeWidth={3} />
-                  <ellipse cx={0} cy={-4} rx={22} ry={6} fill={rim} opacity={0.85} />
+                  <path
+                    d="M -22 -4 Q -18 16 0 16 Q 18 16 22 -4 Z"
+                    fill={isCopperLentil ? "#B45309" : "#FFF7DF"}
+                    stroke={rim}
+                    strokeWidth={3}
+                  />
+                  <ellipse cx={0} cy={-4} rx={22} ry={6} fill={isCopperLentil ? "#F59E0B" : rim} opacity={0.9} />
                   {[0, 1, 2].map((si) => {
                     const sp = (((tSec * 0.72 + si * 0.333) % 1) + 1) % 1;
                     const sSin = Math.sin(sp * Math.PI);
@@ -1273,6 +1300,35 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
                   })}
                 </g>
               )}
+            </g>
+          );
+        })()}
+
+        {/* Pass 23: Hang Sanctuary Star Qandil — wrought-iron archway bracket & pierced 6-sided brass qandil with C∞ pendulum sway */}
+        {realAction === "hang_sanctuary_star_qandil" && (() => {
+          const hangU = easeInOut(clamp01((p - 0.18) / 0.46));
+          const qx = curX + curFacing * 116;
+          const hookY = groundY - 294;
+          const qy = lerp(groundY - 196, hookY + 34, hangU);
+          const swingDeg = Math.sin(tSec * 2.5) * 6.5 * (0.35 + 0.65 * hangU);
+          const glowBreath = 0.86 + 0.14 * Math.sin(tSec * 4.6);
+          return (
+            <g>
+              <ellipse cx={qx} cy={groundY + 3} rx={72 + hangU * 62} ry={14 + hangU * 9} fill={rim} opacity={0.12 + hangU * 0.18 * glowBreath} />
+              <path
+                d={`M ${qx + curFacing * 72} ${hookY - 26} Q ${qx + curFacing * 26} ${hookY - 28} ${qx} ${hookY}`}
+                fill="none"
+                stroke={rim}
+                strokeWidth={5}
+                strokeLinecap="round"
+              />
+              <g transform={`translate(${qx}, ${qy}) rotate(${swingDeg})`}>
+                <circle cx={0} cy={26} r={(46 + hangU * 38) * glowBreath} fill={rim} opacity={0.22 + hangU * 0.14} />
+                <line x1={0} y1={-24} x2={0} y2={6} stroke={rim} strokeWidth={3} />
+                <polygon points="-16,14 16,14 11,44 0,58 -11,44" fill="#FFF5D4" stroke={rim} strokeWidth={2.6} />
+                <line x1={-10} y1={28} x2={10} y2={28} stroke={rim} strokeWidth={2} />
+                <line x1={0} y1={16} x2={0} y2={42} stroke={rim} strokeWidth={2} />
+              </g>
             </g>
           );
         })()}

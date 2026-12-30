@@ -221,6 +221,26 @@ const Extruded3DTextMesh: React.FC<{
         />
       )}
 
+      {/* Pass 23: C2-eased active-word luminous diamond spark crest anchoring word-sync focus */}
+      {!isTitle && variant !== "arabic" && goldBlend > 0.08 && (
+        <span
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            left: "50%",
+            bottom: -9.5,
+            width: 7,
+            height: 7,
+            borderRadius: 1.5,
+            background: "#FFFCE8",
+            boxShadow: `0 0 10px rgba(255, 224, 96, ${(0.75 * goldBlend).toFixed(3)})`,
+            transform: `translateX(-50%) translateZ(1.8px) rotate(45deg) scale(${(0.35 + 0.65 * goldBlend).toFixed(3)})`,
+            opacity: goldBlend * 0.94,
+            pointerEvents: "none",
+          }}
+        />
+      )}
+
       {/* Pass 15: C2-eased active-word luminous vertical specular halo crest for crisp 3D word-sync separation */}
       {!isTitle && variant !== "arabic" && goldBlend > 0.02 && (
         <span

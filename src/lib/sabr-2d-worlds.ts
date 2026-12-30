@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "qandil_star_aperture_bloom" ||
+    transition === "ibrik_water_arc_curtain" ||
+    transition === "muqarnas_tiered_arch_part"
+  ) {
+    base = 0.700; // 42 intermediate frames @ 60fps for Pass 23 qandil star aperture, ibrik water arc & muqarnas tiered arch transitions
+  } else if (
     transition === "astrolabe_celestial_ring_aperture" ||
     transition === "damascene_muqarnas_cascade_wipe" ||
     transition === "crescent_minaret_dawn_curtain" ||
@@ -202,7 +208,7 @@ export function resolveTransitionDurationSec(
     transition === "crescent_astrolabe_horizon_iris" ||
     transition === "sanctuary_qandil_gold_veil"
   ) {
-    base = 0.667; // 40 intermediate frames @ 60fps for Pass 22/23 celestial astrolabe, Damascene muqarnas, minaret dawn & sanctuary qandil transitions
+    base = 0.667; // 40 intermediate frames @ 60fps for Pass 22 muqarnas prism curtain, astrolabe horizon iris & sanctuary qandil gold veil
   } else if (
     transition === "andalusian_courtyard_arch_bloom" ||
     transition === "qibla_meridian_radial_sweep" ||

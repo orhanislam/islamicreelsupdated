@@ -355,6 +355,20 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                   }}
                 />
                 <div style={{ position: "relative", fontSize: 22, color: palette.accent, fontWeight: 800, letterSpacing: 1.5 }}>
+                  {/* Pass 23: C2 spring-driven golden crown diamond & lower reflection bevel on comparison_split */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      width: 8,
+                      height: 8,
+                      margin: "0 auto 8px",
+                      borderRadius: 2,
+                      background: "#FFFBE6",
+                      border: `1.5px solid ${palette.accent}`,
+                      boxShadow: `0 0 12px ${palette.accentGlow}`,
+                      transform: `rotate(45deg) scale(${interpolate(rightEnter, [0, 1], [0.2, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }).toFixed(3)})`,
+                    }}
+                  />
                   {beat.rightLabel || "ВЕЧНО"}
                 </div>
                 <div style={{ position: "relative", fontSize: 34, color: palette.accent, fontWeight: 900, marginTop: 6 }}>

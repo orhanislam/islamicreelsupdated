@@ -57,11 +57,13 @@ export type NoorTransitionKind =
   | "aqueduct_prism_ribbon_dissolve"
   | "starlight_muqarnas_halo_bloom"
   | "oasis_mirror_ripple_curtain"
+  | "qandil_filigree_rosette_bloom"
+  | "muqarnas_twin_dome_curtain"
   | "astrolabe_star_wheel_iris"
   | "caravanserai_arch_ribbon_dissolve";
 
 /**
- * Resolves silky 28-46 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-48 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -70,13 +72,15 @@ export function resolveNoorTransitionDurationSec(
 ): number {
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
-  if (
+  if (kind === "qandil_filigree_rosette_bloom" || kind === "muqarnas_twin_dome_curtain") {
+    base = 0.800; // 48 intermediate frames @ 60fps for Pass 23 qandil filigree rosette bloom & muqarnas twin dome curtain
+  } else if (
     kind === "astrolabe_star_wheel_iris" ||
     kind === "caravanserai_arch_ribbon_dissolve" ||
     kind === "starlight_muqarnas_halo_bloom" ||
     kind === "oasis_mirror_ripple_curtain"
   ) {
-    base = 0.767; // 46 intermediate frames @ 60fps for Pass 22/23 astrolabe star wheel, caravanserai arch ribbon, starlight muqarnas & oasis mirror dissolves
+    base = 0.767; // 46 intermediate frames @ 60fps for Pass 22 starlight muqarnas halo bloom & oasis mirror ripple curtain
   } else if (kind === "candelabra_amber_veil_bloom" || kind === "aqueduct_prism_ribbon_dissolve") {
     base = 0.733; // 44 intermediate frames @ 60fps for Pass 18/21 candelabra amber veil & aqueduct prism ribbon dissolves
   } else if (kind === "mashrabiya_prism_curtain_reveal" || kind === "kufic_scroll_unfurl_dissolve") {
@@ -220,6 +224,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "sabr_moonlight_prayer_dua"
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
+      "qandil_filigree_rosette_bloom",
       "astrolabe_star_wheel_iris",
       "starlight_muqarnas_halo_bloom",
       "arabesque_star_iris_bloom",
@@ -237,6 +242,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_serene_lake_reflection"
   ) {
     const dawnCycle: readonly NoorTransitionKind[] = [
+      "muqarnas_twin_dome_curtain",
       "caravanserai_arch_ribbon_dissolve",
       "oasis_mirror_ripple_curtain",
       "aqueduct_prism_ribbon_dissolve",
@@ -2498,6 +2504,101 @@ export function renderShotTransition(params: {
       ctx.restore();
     }
 
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "qandil_filigree_rosette_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.62, H * 0.62);
+    const r = ease * maxR;
+    const rot = ease * Math.PI * 0.25;
+    const pulse = Math.sin(u * Math.PI);
+    const traceRosette = (rad: number, angleOff: number) => {
+      ctx.beginPath();
+      const spikes = 8;
+      for (let i = 0; i < spikes * 2; i++) {
+        const a = (i / (spikes * 2)) * Math.PI * 2 + angleOff;
+        const rr = i % 2 === 0 ? rad : rad * 0.74;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 2) {
+      ctx.save();
+      traceRosette(r, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && r > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F6C863", pulse * 0.44);
+      ctx.lineWidth = 18;
+      traceRosette(r, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FFF6D2", pulse * 0.62);
+      ctx.lineWidth = 5.5;
+      traceRosette(r * 0.96, -rot * 0.6);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "muqarnas_twin_dome_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const halfW = W * 0.64 * ease;
+    const halfH = H * 0.62 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const tracePointedDome = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh);
+      ctx.quadraticCurveTo(cx + hw * 1.05, cy - hh * 0.2, cx + hw, cy + hh * 0.45);
+      ctx.quadraticCurveTo(cx + hw * 0.6, cy + hh, cx, cy + hh);
+      ctx.quadraticCurveTo(cx - hw * 0.6, cy + hh, cx - hw, cy + hh * 0.45);
+      ctx.quadraticCurveTo(cx - hw * 1.05, cy - hh * 0.2, cx, cy - hh);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      tracePointedDome(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.46);
+      ctx.lineWidth = 18;
+      tracePointedDome(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FFF7D6", pulse * 0.62);
+      ctx.lineWidth = 5.5;
+      tracePointedDome(halfW * 0.94, halfH * 0.94);
+      ctx.stroke();
+      ctx.restore();
+    }
     if (u > 0.96) {
       const fin = smootherstep01((u - 0.96) / 0.04);
       ctx.save();

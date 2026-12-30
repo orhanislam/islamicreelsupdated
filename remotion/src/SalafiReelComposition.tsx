@@ -117,6 +117,14 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
         }}
       />
 
+      {/* Pass 23: Warm golden sanctuary top-arch atmospheric breath unifying 3D stage & 3D typography */}
+      <AbsoluteFill
+        style={{
+          background: `radial-gradient(ellipse 68% 26% at 50% 18%, rgba(255, 228, 148, ${(0.075 + 0.025 * Math.sin(tSec * 1.15)).toFixed(3)}) 0%, transparent 72%)`,
+          pointerEvents: "none",
+        }}
+      />
+
       {/* Soft cinematic beat-boundary velvet bridge with Pass 22 warm golden optical horizon ribbon (keeps title/subtitles crisp above) */}
       {beatBridgeAlpha > 0.005 && (
         <AbsoluteFill

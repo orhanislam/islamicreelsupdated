@@ -83,6 +83,9 @@ export type ActorBeatKind =
   | "kindle_beacon_act"
   | "offer_charity_bowl_act"
   | "carve_cedar_arch_act"
+  | "hang_qandil_act"
+  | "pour_ibrik_act"
+  | "sculpt_muqarnas_act"
   | "sight_astrolabe_act"
   | "share_bread_basket_act"
   | "inlay_zellige_tile_act";
@@ -154,6 +157,9 @@ export type StageEventKind =
   | "sanctuary_beacon_ember_rise"
   | "oasis_channel_shimmer_stream"
   | "muqarnas_celestial_gold_lattice"
+  | "qandil_star_filigree_rays"
+  | "ibrik_crystal_ripple_mist"
+  | "muqarnas_artisan_gold_dust"
   | "astrolabe_celestial_reticle_rings"
   | "charity_hearth_warmth_wisps"
   | "zellige_turquoise_prism_glints";
@@ -652,6 +658,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(мукарнас|кедров.*гред|звезд.*свод|резбов.*арк)/iu,
     actorKind: "carve_cedar_arch_act",
     stageKind: "muqarnas_celestial_gold_lattice",
+    priority: 10,
+  },
+  {
+    re: /^(ажур|филигран|шестоъгъл|звезд.*кандил|окач.*звезд)/iu,
+    actorKind: "hang_qandil_act",
+    stageKind: "qandil_star_filigree_rays",
+    priority: 10,
+  },
+  {
+    re: /^(леген|излива|месингов.*ибрик|ибрик.*леген|лива.*ибрик)/iu,
+    actorKind: "pour_ibrik_act",
+    stageKind: "ibrik_crystal_ripple_mist",
+    priority: 10,
+  },
+  {
+    re: /^(варовик|длето|дял|каменодел|дял.*мукарнас|камен.*мукарнас)/iu,
+    actorKind: "sculpt_muqarnas_act",
+    stageKind: "muqarnas_artisan_gold_dust",
     priority: 10,
   },
   {

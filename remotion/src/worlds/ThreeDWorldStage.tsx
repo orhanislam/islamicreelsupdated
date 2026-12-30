@@ -235,6 +235,27 @@ const SceneContents: React.FC<{
                   depthWrite={false}
                 />
               </mesh>
+              {/* Pass 23: Sculpted brass sanctuary pillar-crown lanterns with C∞ warm amber breath */}
+              {[-1.9, 1.9].map((px, pi) => {
+                const crownGlow = 1.05 + 0.22 * Math.sin(tSec * 2.6 + pi * 1.4);
+                return (
+                  <group key={`arch-crown-lamp-${pi}`} position={[px, 4.52, 0.22]}>
+                    <mesh position={[0, 0.14, 0]}>
+                      <cylinderGeometry args={[0.095, 0.075, 0.26, 6]} />
+                      <meshStandardMaterial
+                        color="#FFF6D6"
+                        emissive={accentColor}
+                        emissiveIntensity={crownGlow}
+                        roughness={0.2}
+                      />
+                    </mesh>
+                    <mesh position={[0, 0.31, 0]}>
+                      <coneGeometry args={[0.13, 0.13, 6]} />
+                      <meshStandardMaterial color={accentColor} metalness={0.82} roughness={0.24} />
+                    </mesh>
+                  </group>
+                );
+              })}
               {/* 3D Arch Crown Torus */}
               <mesh position={[0, 4.3, 0]}>
                 <torusGeometry args={[1.9, 0.26, 12, 32, Math.PI]} />

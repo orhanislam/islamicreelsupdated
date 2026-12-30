@@ -555,6 +555,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               );
             })}
+            {/* Pass 23: Deterministic C∞ gilded arched window caustics grounding PBR sanctuary floor */}
+            {[-1.18, 1.18].map((cx, cIdx) => {
+              const winPulse = 0.09 + 0.035 * Math.sin(tSec * 1.45 + cIdx * 1.7);
+              return (
+                <mesh
+                  key={`pbr-window-caustic-${cIdx}`}
+                  rotation={[-Math.PI / 2, 0, cIdx === 0 ? 0.12 : -0.12]}
+                  position={[cx, 0.017, isStudy ? -1.45 : -2.25]}
+                >
+                  <circleGeometry args={[0.72, 18]} />
+                  <meshBasicMaterial
+                    color="#FFE9AD"
+                    transparent
+                    opacity={winPulse * warmFlicker}
+                    depthWrite={false}
+                  />
+                </mesh>
+              );
+            })}
             {/* Pass 15: Sculpted brass sanctuary wall sconces with deterministic C∞ warm flame breath */}
             {[-2.05, 2.05].map((wx, wi) => (
               <group key={`pbr-sconce-${wi}`} position={[wx, 2.18, isStudy ? -3.55 : -5.18]}>
