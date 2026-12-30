@@ -124,7 +124,10 @@ export type ActorBeatKind =
   | "align_sundial_act"
   | "pour_spearmint_tea_act"
   | "gild_kufic_folio_act"
-  | "draw_oasis_well_act";
+  | "draw_oasis_well_act"
+  | "pour_cardamom_elixir_act"
+  | "carve_cedar_mihrab_act"
+  | "fill_copper_ibriq_act";
 
 
 export type StageEventKind =
@@ -235,7 +238,10 @@ export type StageEventKind =
   | "sundial_meridian_sunbeam_arc"
   | "mint_tea_steam_arabesques"
   | "kufic_gold_leaf_motes"
-  | "oasis_well_starlight_ripples";
+  | "oasis_well_starlight_ripples"
+  | "cardamom_saffron_steam_curls"
+  | "cedar_rosette_gold_shavings"
+  | "wudu_fountain_crystal_droplets";
 
 
 export interface WordActingBeat {
@@ -984,6 +990,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(мирт|райхан|миртов.*двор)/iu,
     actorKind: "nurture_myrtle_act",
     stageKind: "myrtle_courtyard_dew_shimmer",
+    priority: 10,
+  },
+  {
+    re: /^(шафран.*кардамон|еликсир.*кардамон|осмоъгълн.*маса|шафранов.*чай)/iu,
+    actorKind: "pour_cardamom_elixir_act",
+    stageKind: "cardamom_saffron_steam_curls",
+    priority: 10,
+  },
+  {
+    re: /^(роцет.*кедър|дърворезб.*михраб|резбов.*маслин|длето.*розет)/iu,
+    actorKind: "carve_cedar_mihrab_act",
+    stageKind: "cedar_rosette_gold_shavings",
+    priority: 10,
+  },
+  {
+    re: /^(меден.*ибрик|чешм.*абдест|пълн.*ибрик|абдест.*чешм)/iu,
+    actorKind: "fill_copper_ibriq_act",
+    stageKind: "wudu_fountain_crystal_droplets",
     priority: 10,
   },
   {

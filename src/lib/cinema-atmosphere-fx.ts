@@ -742,7 +742,10 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "scriptorium_gold_leaf_curtain" ||
     t === "kufic_gold_leaf_shimmer_veil" ||
     t === "oasis_well_starlight_iris" ||
-    t === "brazier_ember_arch_parting"
+    t === "brazier_ember_arch_parting" ||
+    t === "emerald_qandil_prism_iris" ||
+    t === "cedar_rosette_filigree_parting" ||
+    t === "wudu_crystal_ripple_curtain"
   );
 }
 
@@ -6865,6 +6868,129 @@ export function compositeExtendedCinemaTransition(params: {
         rimA,
         1.06,
       );
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "emerald_qandil_prism_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.66;
+    const r = maxR * e;
+    const rot = e * 0.36;
+    const tracePrism = (rad: number, angleOff: number) => {
+      ctx.beginPath();
+      const facets = 12;
+      for (let i = 0; i < facets * 2; i++) {
+        const a = (i / (facets * 2)) * Math.PI * 2 + angleOff;
+        const rr = i % 2 === 0 ? rad : rad * 0.78;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 1) {
+      ctx.save();
+      tracePrism(r, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.82;
+    if (rimA > 0.01 && r > 6) {
+      strokeOpticalGoldRim(() => tracePrism(r, rot), rimA, 1.08);
+      strokeOpticalGoldRim(() => tracePrism(Math.max(4, r * 0.84), -rot * 0.5), rimA * 0.52, 0.78);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "cedar_rosette_filigree_parting") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.54 * e;
+    const bow = W * 0.065 * Math.sin(t * Math.PI);
+    const traceParting = (hw: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - hw, 0);
+      ctx.quadraticCurveTo(cx - hw - bow, H * 0.5, cx - hw, H);
+      ctx.lineTo(cx + hw, H);
+      ctx.quadraticCurveTo(cx + hw + bow, H * 0.5, cx + hw, 0);
+      ctx.closePath();
+    };
+    if (halfW > 1) {
+      ctx.save();
+      traceParting(halfW);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.80;
+    if (rimA > 0.01 && halfW > 4) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.moveTo(cx - halfW, 0);
+        ctx.quadraticCurveTo(cx - halfW - bow, H * 0.5, cx - halfW, H);
+        ctx.moveTo(cx + halfW, 0);
+        ctx.quadraticCurveTo(cx + halfW + bow, H * 0.5, cx + halfW, H);
+      }, rimA, 1.06);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "wudu_crystal_ripple_curtain") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const maxR = Math.hypot(W * 0.58, H * 0.60);
+    const r = maxR * e;
+    const traceCrystalRipple = (rad: number) => {
+      ctx.beginPath();
+      const segs = 40;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const ripple = 1 + 0.045 * Math.sin(a * 12 - t * Math.PI * 2) * smoothBell(t);
+        const px = cx + Math.cos(a) * rad * ripple;
+        const py = cy + Math.sin(a) * rad * ripple;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 1) {
+      ctx.save();
+      traceCrystalRipple(r);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.78;
+    if (rimA > 0.01 && r > 6) {
+      strokeOpticalGoldRim(() => traceCrystalRipple(r), rimA, 1.04);
+      strokeOpticalGoldRim(() => traceCrystalRipple(Math.max(4, r * 0.86)), rimA * 0.48, 0.74);
     }
     if (t > 0.96) {
       ctx.save();

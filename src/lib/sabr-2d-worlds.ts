@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "emerald_qandil_prism_iris" ||
+    transition === "cedar_rosette_filigree_parting" ||
+    transition === "wudu_crystal_ripple_curtain"
+  ) {
+    base = 0.900; // 54 intermediate frames @ 60fps for Pass 37 emerald qandil prism iris, cedar rosette filigree parting & wudu crystal ripple curtain
+  } else if (
     transition === "damascus_fanous_lattice_iris" ||
     transition === "sundial_meridian_gold_wipe" ||
     transition === "scriptorium_gold_leaf_curtain" ||

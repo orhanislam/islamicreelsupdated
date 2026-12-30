@@ -174,6 +174,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "gild_kufic_manuscript_desk",
   "hoist_fajr_shade_canopy",
   "kindle_sanctuary_hearth_brazier",
+  "share_cardamom_elixir_hospitality",
+  "carve_cedar_rosette_easel",
+  "fill_copper_ibriq_fountain",
+  "study_celestial_meridian_chart",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [
