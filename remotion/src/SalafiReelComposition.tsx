@@ -173,10 +173,18 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
         }}
       />
 
+      {/* Pass 34: Subtle C∞ sanctuary mid-horizon amber-emerald balance veil harmonizing 3D fanous depth & 2D silhouette */}
+      <AbsoluteFill
+        style={{
+          background: `radial-gradient(ellipse 70% 18% at 50% 56%, rgba(246, 214, 128, ${(0.036 + 0.012 * Math.sin(tSec * 1.14 + 0.4)).toFixed(3)}) 0%, transparent 72%)`,
+          pointerEvents: "none",
+        }}
+      />
+
       {/* Pass 30: Subtle C∞ lower-arch golden ground-mist horizon feather unifying 3D floor & 2D actor shadow */}
       <AbsoluteFill
         style={{
-          background: `radial-gradient(ellipse 72% 16% at 50% 68%, rgba(255, 236, 174, ${(0.042 + 0.014 * Math.sin(tSec * 1.1 + 0.7)).toFixed(3)}) 0%, transparent 74%)`,
+          background: `radial-gradient(ellipse 72% 16% at 50% 68%, rgba(255, 236, 174, ${(0.048 + 0.016 * Math.sin(tSec * 1.1 + 0.7)).toFixed(3)}) 0%, transparent 74%)`,
           pointerEvents: "none",
         }}
       />
@@ -184,7 +192,7 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
       {/* Pass 31: Subtle C∞ warm amber-gold sanctuary arch-crest atmospheric glaze unifying 3D vault depth & 2D storyteller contrast */}
       <AbsoluteFill
         style={{
-          background: `radial-gradient(ellipse 60% 24% at 50% 30%, rgba(253, 224, 138, ${(0.032 + 0.011 * Math.sin(tSec * 1.12 + 0.3)).toFixed(3)}) 0%, transparent 76%)`,
+          background: `radial-gradient(ellipse 60% 24% at 50% 30%, rgba(253, 224, 138, ${(0.036 + 0.012 * Math.sin(tSec * 1.12 + 0.3)).toFixed(3)}) 0%, transparent 76%)`,
           pointerEvents: "none",
         }}
       />
@@ -218,6 +226,20 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
               background: `linear-gradient(90deg, transparent 0%, ${edl.palette.accent || "#F5C76B"} 50%, transparent 100%)`,
               opacity: Math.min(1, beatBridgeAlpha * 1.35),
               transform: `scaleX(${(0.3 + 0.7 * Math.min(1, beatBridgeAlpha * 1.7)).toFixed(3)})`,
+            }}
+          />
+          {/* Pass 31: C2-eased warm golden sanctuary optical shimmer crown centering beat transitions */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              left: "24%",
+              right: "24%",
+              top: "57.2%",
+              height: 10,
+              borderRadius: 999,
+              background: `radial-gradient(ellipse 60% 100% at 50% 50%, rgba(255, 248, 214, ${(Math.min(1, beatBridgeAlpha * 1.4) * 0.42).toFixed(3)}) 0%, transparent 100%)`,
+              transform: `scaleX(${(0.45 + 0.55 * Math.min(1, beatBridgeAlpha * 1.7)).toFixed(3)})`,
             }}
           />
         </AbsoluteFill>

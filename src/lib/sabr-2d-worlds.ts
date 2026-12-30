@@ -195,17 +195,26 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "fanous_starlight_lattice_iris" ||
+    transition === "waqf_parchment_emerald_unfurl" ||
+    transition === "myrtle_courtyard_dew_veil" ||
     transition === "kufic_gold_leaf_shimmer_veil" ||
     transition === "oasis_well_starlight_iris" ||
     transition === "brazier_ember_arch_parting"
   ) {
-    base = 0.867; // 52 intermediate frames @ 60fps for Pass 33 kufic gold leaf shimmer veil, oasis well starlight iris & brazier ember arch parting
+    base = 0.867; // 52 intermediate frames @ 60fps for Pass 34 fanous starlight lattice iris, waqf parchment emerald unfurl & myrtle courtyard dew veil
   } else if (
     transition === "amber_qandil_halo_curtain" ||
     transition === "qibla_meridian_gold_parting" ||
     transition === "sahn_rain_ripple_iris"
   ) {
     base = 0.833; // 50 intermediate frames @ 60fps for Pass 31 amber qandil halo curtain, qibla meridian gold parting & sahn rain ripple iris
+  } else if (
+    transition === "olive_canopy_emerald_part" ||
+    transition === "mabkhara_amber_mist_iris" ||
+    transition === "azimuth_compass_gold_sweep"
+  ) {
+    base = 0.833; // 50 intermediate frames @ 60fps for Pass 33 olive canopy emerald part, mabkhara amber mist iris & azimuth compass gold sweep
   } else if (
     transition === "cypress_arch_emerald_veil" ||
     transition === "dallah_crescent_steam_iris" ||

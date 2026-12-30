@@ -685,6 +685,24 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 roughness={0.22}
               />
             </mesh>
+            {/* Pass 34: Twin carved brass Andalusian sanctuary niche wall sconces with C∞ amber filament breath */}
+            {[-2.08, 2.08].map((sx, si) => (
+              <group key={`pbr-niche-sconce-${si}`} position={[sx, 1.72, isStudy ? -2.95 : -4.45]}>
+                <mesh position={[0, -0.10, 0]}>
+                  <cylinderGeometry args={[0.065, 0.045, 0.18, 6]} />
+                  <meshStandardMaterial color="#D4A64A" metalness={0.86} roughness={0.24} />
+                </mesh>
+                <mesh position={[0, 0.08, 0]}>
+                  <octahedronGeometry args={[0.105, 0]} />
+                  <meshStandardMaterial
+                    color="#FFF8DE"
+                    emissive="#F5C156"
+                    emissiveIntensity={(0.92 + 0.22 * Math.sin(tSec * 2.35 + si * 1.5)) * warmFlicker}
+                    roughness={0.18}
+                  />
+                </mesh>
+              </group>
+            ))}
             {/* Pass 30: Twin sculpted brass-capped sanctuary aisle threshold plinth finials with C∞ warm bounce */}
             {[-1.56, 1.56].map((px, pi) => (
               <mesh key={`pbr-aisle-finial-${pi}`} position={[px, 0.24, isStudy ? -1.85 : -2.65]}>
@@ -737,6 +755,43 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {/* Pass 31: Sculpted brass sanctuary floor mabkhara incense plinths with C∞ rising mist rings */}
+            {[-1.58, 1.58].map((mx, mi) => {
+              const mLoop = (((tSec * 0.38 + mi * 0.5) % 1) + 1) % 1;
+              const mSin = Math.sin(mLoop * Math.PI);
+              return (
+                <group key={`pass31-mabkhara-${mi}`} position={[mx, 0, isStudy ? -2.35 : -3.55]}>
+                  <mesh position={[0, 0.32, 0]}>
+                    <cylinderGeometry args={[0.11, 0.14, 0.64, 6]} />
+                    <meshStandardMaterial color="#6B3A1E" roughness={0.48} metalness={0.18} />
+                  </mesh>
+                  <mesh position={[0, 0.72, 0]}>
+                    <cylinderGeometry args={[0.13, 0.08, 0.18, 6]} />
+                    <meshStandardMaterial
+                      color="#F6D57A"
+                      emissive="#D9A441"
+                      emissiveIntensity={0.45 * warmFlicker}
+                      metalness={0.86}
+                      roughness={0.22}
+                    />
+                  </mesh>
+                  <mesh
+                    position={[Math.sin(tSec * 1.4 + mi * 1.9) * 0.03, 0.88 + mLoop * 0.52, 0]}
+                    rotation={[Math.PI / 2, 0, 0]}
+                    scale={0.65 + mLoop * 0.85}
+                  >
+                    <ringGeometry args={[0.035, 0.052, 12]} />
+                    <meshBasicMaterial
+                      color="#FFF8E2"
+                      transparent
+                      opacity={mSin * mSin * 0.24}
+                      side={THREE.DoubleSide}
+                      depthWrite={false}
+                    />
+                  </mesh>
+                </group>
+              );
+            })}
           </group>
         )}
 

@@ -107,8 +107,12 @@ export type DawahLightingMoodId =
   | "fez_kufic_parchment_amber"
   | "cordoba_cypress_fajr_emerald"
   | "damascus_dallah_amber_isha"
+  | "granada_olive_terrace_fajr"
+  | "fez_mabkhara_amber_twilight"
   | "kairouan_pearl_lantern_dusk"
   | "alhambra_blossom_marble_fajr"
+  | "cordoba_fanous_starlight_isha"
+  | "granada_myrtle_fountain_duha"
   | "istanbul_imaret_hearth_amber"
   | "medina_sahn_rain_pearl"
   | "fez_scriptorium_gold_leaf_dawn"
@@ -244,12 +248,17 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "fez_kufic_parchment_amber",
   "cordoba_cypress_fajr_emerald",
   "damascus_dallah_amber_isha",
+  "granada_olive_terrace_fajr",
+  "fez_mabkhara_amber_twilight",
   "kairouan_pearl_lantern_dusk",
   "alhambra_blossom_marble_fajr",
+  "cordoba_fanous_starlight_isha",
+  "granada_myrtle_fountain_duha",
   "istanbul_imaret_hearth_amber",
   "medina_sahn_rain_pearl",
   "fez_scriptorium_gold_leaf_dawn",
   "oasis_well_starlight_indigo",
+
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -1870,6 +1879,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.30,
     warmthShift: 0.56,
   },
+  granada_olive_terrace_fajr: {
+    id: "granada_olive_terrace_fajr",
+    labelBg: "Гранада — Маслинова Тераса и Зора Фаджр",
+    skyTopTint: "#0C1E1C",
+    skyBottomTint: "#3E7B68",
+    accentGlow: "#E6FCD8",
+    shadowTint: "#05100E",
+    fogColor: "rgba(167, 243, 208, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.24,
+    warmthShift: 0.28,
+  },
+  fez_mabkhara_amber_twilight: {
+    id: "fez_mabkhara_amber_twilight",
+    labelBg: "Фес — Месингова Мабхара и Кехлибарен Здрач",
+    skyTopTint: "#160E14",
+    skyBottomTint: "#8F5829",
+    accentGlow: "#FFE8AC",
+    shadowTint: "#0B0709",
+    fogColor: "rgba(253, 212, 134, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: 0.32,
+    warmthShift: 0.58,
+  },
   kairouan_pearl_lantern_dusk: {
     id: "kairouan_pearl_lantern_dusk",
     labelBg: "Кайруан — Седефен Фенер на Здрач",
@@ -1920,7 +1955,34 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     overlayBlend: "soft-light",
     overlayAlpha: 0.22,
     sunAngleRad: -0.20,
+
     warmthShift: 0.18,
+  },
+  cordoba_fanous_starlight_isha: {
+    id: "cordoba_fanous_starlight_isha",
+    labelBg: "Кордоба — Звезден Фанус на Иша",
+    skyTopTint: "#0B1126",
+    skyBottomTint: "#5B3E2B",
+    accentGlow: "#FFE6A3",
+    shadowTint: "#050814",
+    fogColor: "rgba(245, 199, 107, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: -0.24,
+    warmthShift: 0.48,
+  },
+  granada_myrtle_fountain_duha: {
+    id: "granada_myrtle_fountain_duha",
+    labelBg: "Гранада — Миртов Двор & Шадраван на Духа",
+    skyTopTint: "#0A2422",
+    skyBottomTint: "#3E7A6B",
+    accentGlow: "#E8FFF5",
+    shadowTint: "#051412",
+    fogColor: "rgba(134, 239, 198, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.26,
+    warmthShift: 0.20,
   },
   fez_scriptorium_gold_leaf_dawn: {
     id: "fez_scriptorium_gold_leaf_dawn",
@@ -2215,9 +2277,15 @@ export type CinemaTransitionId =
   | "cypress_arch_emerald_veil"
   | "dallah_crescent_steam_iris"
   | "mizan_twin_beam_parting"
+  | "olive_canopy_emerald_part"
+  | "mabkhara_amber_mist_iris"
+  | "azimuth_compass_gold_sweep"
   | "mother_of_pearl_star_iris"
   | "orange_blossom_ripple_veil"
   | "mizan_arch_balance_curtain"
+  | "fanous_starlight_lattice_iris"
+  | "waqf_parchment_emerald_unfurl"
+  | "myrtle_courtyard_dew_veil"
   | "amber_qandil_halo_curtain"
   | "qibla_meridian_gold_parting"
   | "sahn_rain_ripple_iris"
@@ -2370,15 +2438,22 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cypress_arch_emerald_veil",
   "dallah_crescent_steam_iris",
   "mizan_twin_beam_parting",
+  "olive_canopy_emerald_part",
+  "mabkhara_amber_mist_iris",
+  "azimuth_compass_gold_sweep",
   "mother_of_pearl_star_iris",
   "orange_blossom_ripple_veil",
   "mizan_arch_balance_curtain",
+  "fanous_starlight_lattice_iris",
+  "waqf_parchment_emerald_unfurl",
+  "myrtle_courtyard_dew_veil",
   "amber_qandil_halo_curtain",
   "qibla_meridian_gold_parting",
   "sahn_rain_ripple_iris",
   "kufic_gold_leaf_shimmer_veil",
   "oasis_well_starlight_iris",
   "brazier_ember_arch_parting",
+
 ] as const;
 
 export interface ShotVisualDNA {

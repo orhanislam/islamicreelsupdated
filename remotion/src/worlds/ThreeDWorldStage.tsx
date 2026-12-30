@@ -199,6 +199,32 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 31: Low-poly carved travertine sanctuary colonnade lantern obelisks with C∞ warm amber breath */}
+        {[-2.35, 2.35].map((ox, oi) => {
+          const obGlow = 0.90 + 0.14 * Math.sin(tSec * 2.5 + oi * 1.8);
+          return (
+            <group key={`pass31-obelisk-${oi}`} position={[ox, -2.4, -3.8]}>
+              <mesh position={[0, 0.55, 0]}>
+                <cylinderGeometry args={[0.11, 0.16, 1.1, 6]} />
+                <meshStandardMaterial color={stoneColor} roughness={0.44} metalness={0.30} />
+              </mesh>
+              <mesh position={[0, 1.24, 0]}>
+                <cylinderGeometry args={[0.10, 0.085, 0.28, 6]} />
+                <meshStandardMaterial
+                  color="#FFF6D6"
+                  emissive={accentColor}
+                  emissiveIntensity={1.18 * obGlow}
+                  roughness={0.18}
+                />
+              </mesh>
+              <mesh position={[0, 1.46, 0]}>
+                <coneGeometry args={[0.14, 0.18, 6]} />
+                <meshStandardMaterial color={accentColor} metalness={0.82} roughness={0.22} />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>
@@ -437,6 +463,31 @@ const SceneContents: React.FC<{
                   depthWrite={false}
                 />
               </mesh>
+              {/* Pass 34: Twin low-poly sculpted Andalusian bronze fanous floor-lantern pedestals with C∞ starlight core breath */}
+              {[-1.44, 1.44].map((lx, li) => {
+                const fanousBreath = 0.88 + 0.16 * Math.sin(tSec * 2.45 + li * 1.4);
+                return (
+                  <group key={`arch-fanous-pedestal-${li}`} position={[lx, 0, 1.75]}>
+                    <mesh position={[0, 0.18, 0]}>
+                      <cylinderGeometry args={[0.11, 0.14, 0.36, 6]} />
+                      <meshStandardMaterial color={stoneColor} roughness={0.46} metalness={0.34} />
+                    </mesh>
+                    <mesh position={[0, 0.48, 0]}>
+                      <cylinderGeometry args={[0.095, 0.085, 0.24, 6]} />
+                      <meshStandardMaterial
+                        color="#FFF6D6"
+                        emissive={accentColor}
+                        emissiveIntensity={1.08 * fanousBreath}
+                        roughness={0.22}
+                      />
+                    </mesh>
+                    <mesh position={[0, 0.66, 0]}>
+                      <coneGeometry args={[0.125, 0.14, 6]} />
+                      <meshStandardMaterial color={accentColor} metalness={0.82} roughness={0.24} />
+                    </mesh>
+                  </group>
+                );
+              })}
               {/* Pass 30: Twin C∞ gilded sanctuary floor-channel light inlays flanking archway path */}
               {[-1.58, 1.58].map((fx, fi) => (
                 <mesh key={`arch-floor-rail-${fi}`} rotation={[-Math.PI / 2, 0, 0]} position={[fx, 0.02, 0.65]}>

@@ -107,9 +107,15 @@ export type ActorBeatKind =
   | "hoist_lantern_winch_act"
   | "pour_cardamom_qahwa_act"
   | "nurture_cypress_act"
+  | "kindle_mabkhara_act"
+  | "pour_mint_tea_act"
+  | "tend_olive_bough_act"
   | "inlay_pearl_rahle_act"
   | "pour_blossom_carafe_act"
   | "calibrate_mizan_scale_act"
+  | "kindle_fanous_act"
+  | "unroll_waqf_scroll_act"
+  | "nurture_myrtle_act"
   | "offer_barley_broth_act"
   | "open_qibla_box_act"
   | "sweep_sahn_rain_act"
@@ -209,9 +215,15 @@ export type StageEventKind =
   | "minaret_lantern_golden_rays"
   | "cardamom_qahwa_steam_ribbons"
   | "cypress_dawn_emerald_dewdrops"
+  | "mabkhara_amber_incense_veils"
+  | "mint_tea_golden_steam_arcs"
+  | "olive_bough_sunbeam_pollen"
   | "mother_of_pearl_star_glints"
   | "orange_blossom_basin_ripples"
   | "mizan_equilibrium_gold_halo"
+  | "fanous_starlight_filigree_rays"
+  | "waqf_scroll_emerald_gold_motes"
+  | "myrtle_courtyard_dew_shimmer"
   | "barley_broth_hearth_wisps"
   | "qibla_compass_golden_meridian"
   | "sahn_marble_rain_shimmer"
@@ -897,6 +909,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(мабхара|тамян|бахур|благовон)/iu,
+    actorKind: "kindle_mabkhara_act",
+    stageKind: "mabkhara_amber_incense_veils",
+    priority: 10,
+  },
+  {
+    re: /^(ментов.*чай|чайник.*мента|мароканск.*чай|мента)/iu,
+    actorKind: "pour_mint_tea_act",
+    stageKind: "mint_tea_golden_steam_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(маслинов.*клон|подрязва.*маслин|терас.*маслин)/iu,
+    actorKind: "tend_olive_bough_act",
+    stageKind: "olive_bough_sunbeam_pollen",
+    priority: 10,
+  },
+  {
     re: /^(седеф.*рахле|инкруст.*седеф|седеф)/iu,
     actorKind: "inlay_pearl_rahle_act",
     stageKind: "mother_of_pearl_star_glints",
@@ -912,6 +942,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(калибрир.*мизан|мизан.*пиедест|равновес.*мизан)/iu,
     actorKind: "calibrate_mizan_scale_act",
     stageKind: "mizan_equilibrium_gold_halo",
+    priority: 10,
+  },
+  {
+    re: /^(фанус|бронзов.*фанус|звезден.*фанус)/iu,
+    actorKind: "kindle_fanous_act",
+    stageKind: "fanous_starlight_filigree_rays",
+    priority: 10,
+  },
+  {
+    re: /^(вакъф|кедров.*пулт|свитък.*вакъф)/iu,
+    actorKind: "unroll_waqf_scroll_act",
+    stageKind: "waqf_scroll_emerald_gold_motes",
+    priority: 10,
+  },
+  {
+    re: /^(мирт|райхан|миртов.*двор)/iu,
+    actorKind: "nurture_myrtle_act",
+    stageKind: "myrtle_courtyard_dew_shimmer",
     priority: 10,
   },
   {

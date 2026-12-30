@@ -294,6 +294,24 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 pointerEvents: "none",
               }}
             />
+            {/* Pass 34: C2-eased bottom-center golden filigree keystone seal grounding glass_quote safe-zone silhouette */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                bottom: 8,
+                left: "50%",
+                width: 8,
+                height: 8,
+                borderRadius: 1.5,
+                background: "#FFF8DC",
+                border: `1.5px solid ${palette.accent}`,
+                boxShadow: `0 0 ${(10 + 6 * sheenEnv).toFixed(1)}px ${palette.accentGlow}`,
+                transform: `translateX(-50%) rotate(45deg) scale(${(0.76 + 0.24 * sheenEnv).toFixed(3)})`,
+                opacity: (0.58 + 0.28 * sheenEnv).toFixed(3),
+                pointerEvents: "none",
+              }}
+            />
             {/* Pass 30: C∞ luminous corner filigree crown ticks framing glass_quote safe-zone silhouette */}
             {[
               { top: 10, left: 10, borderTop: `2px solid ${palette.accent}`, borderLeft: `2px solid ${palette.accent}` },
@@ -923,20 +941,37 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
             const sOut = fadeOutSpark * fadeOutSpark * fadeOutSpark * (fadeOutSpark * (fadeOutSpark * 6 - 15) + 10);
             const sparkAlpha = sIn * sOut;
             return sparkAlpha > 0.004 ? (
-              <div
-                aria-hidden="true"
-                style={{
-                  position: "absolute",
-                  right: -4,
-                  top: -2.5,
-                  width: 10,
-                  height: 10,
-                  borderRadius: 999,
-                  background: "#FFFBE6",
-                  opacity: sparkAlpha,
-                  boxShadow: `0 0 12px ${palette.accent}, 0 0 22px ${palette.accentGlow}`,
-                }}
-              />
+              <>
+                {/* Pass 31: C2-eased warm optical trailing comet aura anchoring retention bar motion */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    right: 2,
+                    top: -1.5,
+                    width: 44,
+                    height: 8,
+                    borderRadius: 999,
+                    background: `linear-gradient(90deg, transparent 0%, ${palette.accentGlow} 100%)`,
+                    opacity: sparkAlpha * 0.78,
+                    pointerEvents: "none",
+                  }}
+                />
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    right: -4,
+                    top: -2.5,
+                    width: 10,
+                    height: 10,
+                    borderRadius: 999,
+                    background: "#FFFBE6",
+                    opacity: sparkAlpha,
+                    boxShadow: `0 0 12px ${palette.accent}, 0 0 22px ${palette.accentGlow}`,
+                  }}
+                />
+              </>
             ) : null;
           })()}
         </div>
