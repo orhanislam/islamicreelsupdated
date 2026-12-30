@@ -775,7 +775,10 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "obsidian_kufic_brass_sweep" ||
     t === "cordoba_alabaster_arch_iris" ||
     t === "marquetry_cedar_star_veil" ||
-    t === "saffron_quill_folio_sweep"
+    t === "saffron_quill_folio_sweep" ||
+    t === "fez_octagram_lattice_iris" ||
+    t === "qayrawan_meridian_arc_veil" ||
+    t === "maghribi_gilded_folio_sweep"
   );
 }
 
@@ -8427,6 +8430,161 @@ export function compositeExtendedCinemaTransition(params: {
         ctx.fillStyle = `rgba(253, 224, 132, ${(rimA * 0.74).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(sx, sy, 4.8 + (si % 2) * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  // Pass 48 (66f @ 60fps): Fez Octagram Lattice Iris — 8-fold emerald-gold carved cedar lattice portal expanding cleanly from center
+  if (transition === "fez_octagram_lattice_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const maxR = Math.hypot(W, H) * 0.70;
+    const rad = maxR * e;
+    const rot = e * 0.38;
+    const traceFezOctagram = (r: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? r : r * 0.69;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 1) {
+      ctx.save();
+      traceFezOctagram(rad, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.88;
+    if (rimA > 0.01 && rad > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(52, 211, 153, ${(rimA * 0.48).toFixed(3)})`;
+      ctx.lineWidth = 16;
+      traceFezOctagram(rad, rot);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceFezOctagram(rad * 0.91, -rot * 0.42), rimA, 1.08);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  // Pass 48 (66f @ 60fps): Qayrawan Meridian Arc Veil — sweeping Maghribi pointed arch meridian aperture with brass-teal rim
+  if (transition === "qayrawan_meridian_arc_veil") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const hw = W * 0.72 * e;
+    const hh = H * 0.72 * e;
+    const traceQayrawanArch = (rx: number, ry: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - ry * 1.05);
+      ctx.bezierCurveTo(cx + rx * 0.96, cy - ry * 0.60, cx + rx * 1.08, cy + ry * 0.24, cx + rx * 0.66, cy + ry * 0.72);
+      ctx.lineTo(cx + rx * 0.66, cy + ry * 1.06);
+      ctx.lineTo(cx - rx * 0.66, cy + ry * 1.06);
+      ctx.lineTo(cx - rx * 0.66, cy + ry * 0.72);
+      ctx.bezierCurveTo(cx - rx * 1.08, cy + ry * 0.24, cx - rx * 0.96, cy - ry * 0.60, cx, cy - ry * 1.05);
+      ctx.closePath();
+    };
+    if (hw > 1 && hh > 1) {
+      ctx.save();
+      traceQayrawanArch(hw, hh);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.86;
+    if (rimA > 0.01 && hw > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(94, 234, 212, ${(rimA * 0.44).toFixed(3)})`;
+      ctx.lineWidth = 16;
+      traceQayrawanArch(hw, hh);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceQayrawanArch(hw * 0.92, hh * 0.92), rimA, 1.08);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  // Pass 48 (66f @ 60fps): Maghribi Gilded Folio Sweep — curved calligraphic Maghribi parchment sweep with emerald-gold bokeh crest
+  if (transition === "maghribi_gilded_folio_sweep") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const sweepX = -W * 0.16 + e * W * 1.32;
+    const bow = W * 0.17 * smoothBell(t);
+    const traceMaghribiSweep = (sx: number) => {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(sx, 0);
+      ctx.bezierCurveTo(sx - bow * 0.45, H * 0.34, sx + bow * 1.22, H * 0.66, sx, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+    };
+    if (e > 0.002) {
+      ctx.save();
+      traceMaghribiSweep(sweepX);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.86;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(sweepX, 0);
+          ctx.bezierCurveTo(sweepX - bow * 0.45, H * 0.34, sweepX + bow * 1.22, H * 0.66, sweepX, H);
+        },
+        rimA,
+        1.10,
+      );
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let si = 0; si < 6; si++) {
+        const su = (si + 0.5) / 6;
+        const inv = 1 - su;
+        const sx =
+          inv * inv * inv * sweepX +
+          3 * inv * inv * su * (sweepX - bow * 0.45) +
+          3 * inv * su * su * (sweepX + bow * 1.22) +
+          su * su * su * sweepX;
+        const sy = su * H;
+        ctx.fillStyle =
+          si % 2 === 0
+            ? `rgba(110, 231, 183, ${(rimA * 0.72).toFixed(3)})`
+            : `rgba(253, 224, 132, ${(rimA * 0.76).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 4.6 + (si % 2) * 2.2, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();

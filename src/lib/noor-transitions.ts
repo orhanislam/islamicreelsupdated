@@ -106,10 +106,12 @@ export type NoorTransitionKind =
   | "bukhara_turquoise_star_prism"
   | "cordoba_amber_colonnade_curtain"
   | "cordoba_alabaster_prism_reveal"
-  | "marquetry_gold_arch_curtain";
+  | "marquetry_gold_arch_curtain"
+  | "fez_emerald_octagram_portal"
+  | "qayrawan_arch_lantern_curtain";
 
 /**
- * Resolves silky 28-68 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-72 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -119,6 +121,11 @@ export function resolveNoorTransitionDurationSec(
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (
+    kind === "fez_emerald_octagram_portal" ||
+    kind === "qayrawan_arch_lantern_curtain"
+  ) {
+    base = 1.200; // 72 intermediate frames @ 60fps for Pass 48 Fez emerald octagram portal & Qayrawan arch lantern curtain
+  } else if (
     kind === "cordoba_alabaster_prism_reveal" ||
     kind === "marquetry_gold_arch_curtain"
   ) {
@@ -348,6 +355,8 @@ export function pickTransitionKind(
     activeBeat.sceneId === "sabr_moonlight_prayer_dua"
   ) {
     const starCycle: readonly NoorTransitionKind[] = [
+      "fez_emerald_octagram_portal",
+      "qayrawan_arch_lantern_curtain",
       "cordoba_alabaster_prism_reveal",
       "marquetry_gold_arch_curtain",
       "cordoba_crescent_qandil_bloom",
@@ -5088,6 +5097,103 @@ export function renderShotTransition(params: {
       ctx.strokeStyle = hexAlpha("#FFF8DC", pulse * 0.68);
       ctx.lineWidth = 5.5;
       traceMarquetry(rad * 0.86, -rot * 0.45);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  // Pass 48 (72f @ 60fps): Fez Emerald Octagram Portal — centered 8-fold emerald-gold octagram iris with dual rim sheen
+  if (kind === "fez_emerald_octagram_portal") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const maxR = Math.hypot(W, H) * 0.64;
+    const rad = maxR * ease;
+    const rot = ease * 0.36;
+    const pulse = Math.sin(u * Math.PI);
+    const traceFezPortal = (r: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? r : r * 0.69;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceFezPortal(rad, rot);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#34D399", pulse * 0.50);
+      ctx.lineWidth = 18;
+      traceFezPortal(rad, rot);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FEF08A", pulse * 0.68);
+      ctx.lineWidth = 5.5;
+      traceFezPortal(rad * 0.87, -rot * 0.42);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  // Pass 48 (72f @ 60fps): Qayrawan Arch Lantern Curtain — centered pointed Maghribi horseshoe arch reveal with teal-gold rim
+  if (kind === "qayrawan_arch_lantern_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const hw = W * 0.62 * ease;
+    const hh = H * 0.64 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceQayrawanPortal = (rw: number, rh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - rh * 1.04);
+      ctx.bezierCurveTo(cx + rw * 0.96, cy - rh * 0.56, cx + rw * 1.04, cy + rh * 0.24, cx + rw * 0.62, cy + rh * 0.68);
+      ctx.lineTo(cx + rw * 0.62, cy + rh * 1.02);
+      ctx.lineTo(cx - rw * 0.62, cy + rh * 1.02);
+      ctx.lineTo(cx - rw * 0.62, cy + rh * 0.68);
+      ctx.bezierCurveTo(cx - rw * 1.04, cy + rh * 0.24, cx - rw * 0.96, cy - rh * 0.56, cx, cy - rh * 1.04);
+      ctx.closePath();
+    };
+    if (hw > 2 && hh > 2) {
+      ctx.save();
+      traceQayrawanPortal(hw, hh);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && hw > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#5EEAD4", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceQayrawanPortal(hw, hh);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.68);
+      ctx.lineWidth = 5.5;
+      traceQayrawanPortal(hw * 0.90, hh * 0.90);
       ctx.stroke();
       ctx.restore();
     }

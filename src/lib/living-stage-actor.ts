@@ -4624,6 +4624,88 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "fez_cedar_octagram_light_beams") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 235;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Rotating 8-fold golden-emerald octagram shimmer beams radiating through carved cedar lattice
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + tSec * 0.24;
+        const len = 148 + Math.sin(tSec * 1.8 + i * 1.1) * 18;
+        const gx = cx + Math.cos(ang) * len;
+        const gy = cy + Math.sin(ang) * len;
+        const grad = ctx.createLinearGradient(cx, cy, gx, gy);
+        grad.addColorStop(0, `rgba(110, 231, 183, ${(env * 0.34).toFixed(3)})`);
+        grad.addColorStop(0.55, `rgba(253, 224, 132, ${(env * 0.22).toFixed(3)})`);
+        grad.addColorStop(1, "rgba(253, 224, 132, 0)");
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(gx, gy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "fez_mint_saffron_steam_wisp") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 5; i++) {
+        const u = (((tSec * 0.42 + i * 0.2) % 1) + 1) % 1;
+        const wEnv = Math.sin(u * Math.PI);
+        const sx = cx + (i - 2) * 32 + Math.sin(tSec * 2.1 + i * 1.4) * 16;
+        const sy = floorY - 82 - u * 238;
+        const g = ctx.createRadialGradient(sx, sy, 3, sx, sy, 32 + wEnv * 20);
+        g.addColorStop(0, `rgba(167, 243, 208, ${(env * wEnv * wEnv * 0.42).toFixed(3)})`);
+        g.addColorStop(0.55, `rgba(251, 191, 36, ${(env * wEnv * wEnv * 0.22).toFixed(3)})`);
+        g.addColorStop(1, "rgba(251, 191, 36, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 32 + wEnv * 20, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "qayrawan_meridian_zenith_arcs") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 216;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let ring = 0; ring < 3; ring++) {
+        const rad = 54 + ring * 42 + Math.sin(tSec * 1.5 + ring * 1.1) * 5;
+        const rot = tSec * (0.26 + ring * 0.11) * (ring % 2 === 0 ? 1 : -1);
+        ctx.strokeStyle =
+          ring % 2 === 0
+            ? `rgba(253, 224, 132, ${(env * 0.48).toFixed(3)})`
+            : `rgba(94, 234, 212, ${(env * 0.44).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, rot, rot + Math.PI * 1.4);
+        ctx.stroke();
+      }
+      for (let si = 0; si < 4; si++) {
+        const su = (((tSec * 0.48 + si * 0.25) % 1) + 1) % 1;
+        const sEnv = Math.sin(su * Math.PI);
+        const mx = cx + Math.cos(tSec * 1.4 + si * 1.6) * 84;
+        const my = cy + 36 - su * 140;
+        ctx.fillStyle = `rgba(254, 243, 199, ${(env * sEnv * sEnv * 0.65).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.6 + sEnv * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 }
 

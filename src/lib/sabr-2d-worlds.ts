@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "fez_octagram_lattice_iris" ||
+    transition === "qayrawan_meridian_arc_veil" ||
+    transition === "maghribi_gilded_folio_sweep"
+  ) {
+    base = 1.100; // 66 intermediate frames @ 60fps for Pass 48 Fez octagram lattice iris, Qayrawan meridian arc veil & Maghribi gilded folio sweep
+  } else if (
     transition === "cordoba_alabaster_arch_iris" ||
     transition === "marquetry_cedar_star_veil" ||
     transition === "saffron_quill_folio_sweep"

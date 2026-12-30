@@ -1063,6 +1063,28 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {/* Pass 48: Symmetrical PBR carved Qayrawan limestone & emerald-glass sanctuary lantern pedestals framing colonnade */}
+            {[-1.46, 1.46].map((qx4, qi4) => (
+              <group key={`pass48-qayrawan-emerald-pedestal-${qi4}`} position={[qx4, 0, isStudy ? -2.78 : -4.08]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.076, 0.106, 0.56, 8]} />
+                  <meshStandardMaterial map={marbleTex} color="#D6C7B2" roughness={0.34} metalness={0.12} />
+                </mesh>
+                <mesh position={[0, 0.68, 0]}>
+                  <cylinderGeometry args={[0.086, 0.068, 0.28, 8]} />
+                  <meshStandardMaterial
+                    color="#6EE7B7"
+                    emissive="#10B981"
+                    emissiveIntensity={(0.90 + 0.18 * Math.sin(tSec * 2.3 + qi4 * 1.6)) * warmFlicker}
+                    roughness={0.18}
+                  />
+                </mesh>
+                <mesh position={[0, 0.88, 0]}>
+                  <coneGeometry args={[0.102, 0.125, 8]} />
+                  <meshStandardMaterial color="#D9A441" metalness={0.86} roughness={0.22} />
+                </mesh>
+              </group>
+            ))}
           </group>
         )}
 

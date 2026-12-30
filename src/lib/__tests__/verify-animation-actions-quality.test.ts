@@ -220,6 +220,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "hoist_damascus_amber_qandil", "water_courtyard_citrus_sapling", "offer_warm_honey_sesame_halwa_tray",
   "carve_cordoba_alabaster_arch", "pour_clove_orange_tea_samovar", "adjust_baghdad_water_astrolabe",
   "bind_cordoba_gold_mushaf_spine", "raise_alabaster_mihrab_lamp", "offer_warm_cordoba_honey_halwa",
+  "engrave_fez_cedar_octagram", "pour_fez_mint_saffron_teapot", "sight_qayrawan_meridian_dial",
+  "illuminate_fez_maghribi_folio", "hoist_fez_emerald_courtyard_qandil", "serve_warm_almond_honey_sfouf",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [
