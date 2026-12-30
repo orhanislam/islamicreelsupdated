@@ -3944,6 +3944,75 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "thuluth_gilded_ink_motes") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 420 + 330;
+      const cy = floorY - 165;
+      ctx.globalCompositeOperation = "screen";
+      for (let k = 0; k < 6; k++) {
+        const mu = (((tSec * 0.56 + k * 0.166) % 1) + 1) % 1;
+        const mSin = Math.sin(mu * Math.PI);
+        const mx = cx + (k - 2.5) * 32 + Math.sin(tSec * 1.9 + k * 1.3) * 14;
+        const my = cy - mu * 136;
+        ctx.fillStyle = k % 2 === 0
+          ? `rgba(255, 236, 168, ${(mSin * mSin * env * 0.80).toFixed(3)})`
+          : `rgba(110, 231, 183, ${(mSin * mSin * env * 0.78).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.8 + mSin * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "turquoise_mosaic_star_rays") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 420 + 330;
+      const cy = floorY - 185;
+      ctx.globalCompositeOperation = "screen";
+      const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, 136 * env + 42);
+      g.addColorStop(0, `rgba(94, 234, 212, ${(0.36 * env).toFixed(3)})`);
+      g.addColorStop(0.55, `rgba(245, 199, 107, ${(0.20 * env).toFixed(3)})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 136 * env + 42, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(94, 234, 212, ${(0.52 * env).toFixed(3)})`;
+      ctx.lineWidth = 2.4;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + tSec * 0.24;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 20, cy + Math.sin(a) * 20);
+        ctx.lineTo(cx + Math.cos(a) * (64 + 66 * env), cy + Math.sin(a) * (64 + 66 * env));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "silver_sundial_meridian_beam") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 420 + 330;
+      const cy = floorY - 140;
+      ctx.globalCompositeOperation = "screen";
+      const beamG = ctx.createLinearGradient(cx, cy, cx + Math.sin(tSec * 0.8) * 32, cy - 220);
+      beamG.addColorStop(0, `rgba(255, 248, 214, ${(0.42 * env).toFixed(3)})`);
+      beamG.addColorStop(1, "rgba(255, 248, 214, 0)");
+      ctx.strokeStyle = beamG;
+      ctx.lineWidth = 10 * env + 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.sin(tSec * 0.8) * 32, cy - 220);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 }
 

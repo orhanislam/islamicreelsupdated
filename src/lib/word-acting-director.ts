@@ -116,6 +116,9 @@ export type ActorBeatKind =
   | "kindle_fanous_act"
   | "unroll_waqf_scroll_act"
   | "nurture_myrtle_act"
+  | "inscribe_thuluth_act"
+  | "hang_turquoise_qandil_act"
+  | "polish_sundial_act"
   | "offer_barley_broth_act"
   | "open_qibla_box_act"
   | "sweep_sahn_rain_act"
@@ -230,6 +233,9 @@ export type StageEventKind =
   | "fanous_starlight_filigree_rays"
   | "waqf_scroll_emerald_gold_motes"
   | "myrtle_courtyard_dew_shimmer"
+  | "thuluth_gilded_ink_motes"
+  | "turquoise_mosaic_star_rays"
+  | "silver_sundial_meridian_beam"
   | "barley_broth_hearth_wisps"
   | "qibla_compass_golden_meridian"
   | "sahn_marble_rain_shimmer"
@@ -1008,6 +1014,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(меден.*ибрик|чешм.*абдест|пълн.*ибрик|абдест.*чешм)/iu,
     actorKind: "fill_copper_ibriq_act",
     stageKind: "wudu_fountain_crystal_droplets",
+    priority: 10,
+  },
+  {
+    re: /^(сулюс|левха|калиграф|перо.*злат)/iu,
+    actorKind: "inscribe_thuluth_act",
+    stageKind: "thuluth_gilded_ink_motes",
+    priority: 10,
+  },
+  {
+    re: /^(тюркоаз|мозаеч.*кандил|тюркоаз.*фенер)/iu,
+    actorKind: "hang_turquoise_qandil_act",
+    stageKind: "turquoise_mosaic_star_rays",
+    priority: 10,
+  },
+  {
+    re: /^(слънчев.*часовник|гномон|меридиан)/iu,
+    actorKind: "polish_sundial_act",
+    stageKind: "silver_sundial_meridian_beam",
     priority: 10,
   },
   {

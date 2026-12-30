@@ -324,6 +324,27 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 pointerEvents: "none",
               }}
             />
+            {/* Pass 35: C∞ twin turquoise-gold sanctuary rail beacons framing glass_quote safe-zone symmetry */}
+            {[
+              { left: 10, top: "50%" },
+              { right: 10, top: "50%" },
+            ].map((pos, bi) => (
+              <div
+                key={`quote-rail-beacon-${bi}`}
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  ...pos,
+                  width: 4,
+                  height: 22,
+                  borderRadius: 999,
+                  background: `linear-gradient(180deg, transparent 0%, #5EEAD4 50%, transparent 100%)`,
+                  transform: `translateY(-50%) scaleY(${(0.78 + 0.22 * sheenEnv).toFixed(3)})`,
+                  opacity: (0.42 + 0.24 * sheenEnv).toFixed(3),
+                  pointerEvents: "none",
+                }}
+              />
+            ))}
             {/* Pass 30: C∞ luminous corner filigree crown ticks framing glass_quote safe-zone silhouette */}
             {/* Pass 34: Symmetrical C∞ four-corner golden architectural filigree ticks balancing glass_quote card */}
             {[

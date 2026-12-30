@@ -543,6 +543,32 @@ const SceneContents: React.FC<{
                   </group>
                 );
               })}
+              {/* Pass 35: Twin low-poly hanging Damascus turquoise-mosaic archway qandil lanterns with C∞ pendulum sway */}
+              {[-1.18, 1.18].map((qx, qi) => {
+                const qSway = Math.sin(tSec * 1.65 + qi * 1.3) * 0.07;
+                const qGlow = 0.88 + 0.16 * Math.sin(tSec * 2.55 + qi * 1.5);
+                return (
+                  <group key={`arch-turquoise-qandil-${qi}`} position={[qx, 3.85, 0.35]} rotation={[0, 0, qSway]}>
+                    <mesh position={[0, -0.28, 0]}>
+                      <cylinderGeometry args={[0.014, 0.014, 0.56, 6]} />
+                      <meshStandardMaterial color={accentColor} metalness={0.86} roughness={0.22} />
+                    </mesh>
+                    <mesh position={[0, -0.64, 0]}>
+                      <octahedronGeometry args={[0.135, 0]} />
+                      <meshStandardMaterial
+                        color="#99F6E4"
+                        emissive="#2DD4BF"
+                        emissiveIntensity={1.12 * qGlow}
+                        roughness={0.18}
+                      />
+                    </mesh>
+                    <mesh position={[0, -0.49, 0]}>
+                      <coneGeometry args={[0.11, 0.12, 6]} />
+                      <meshStandardMaterial color={accentColor} metalness={0.84} roughness={0.22} />
+                    </mesh>
+                  </group>
+                );
+              })}
               {/* Pass 30: Twin C∞ gilded sanctuary floor-channel light inlays flanking archway path */}
               {[-1.58, 1.58].map((fx, fi) => (
                 <mesh key={`arch-floor-rail-${fi}`} rotation={[-Math.PI / 2, 0, 0]} position={[fx, 0.02, 0.65]}>
