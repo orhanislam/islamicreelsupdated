@@ -186,7 +186,10 @@ export type ActorBeatKind =
   | "offer_damascus_sofra_act"
   | "align_maragheh_quadrant_act"
   | "hoist_alquds_qandil_act"
-  | "offer_alquds_sofra_act";
+  | "offer_alquds_sofra_act"
+  | "calibrate_fustat_astrolabe_act"
+  | "hoist_tlemcen_amber_qandil_act"
+  | "offer_tlemcen_sofra_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -362,7 +365,10 @@ export type StageEventKind =
   | "damascus_cardamom_steam_ribbons"
   | "maragheh_quadrant_starlight_arcs"
   | "alquds_olive_qandil_rays"
-  | "mosul_rosewater_mist_ribbons";
+  | "mosul_rosewater_mist_ribbons"
+  | "fustat_astrolabe_starlight_rings"
+  | "tlemcen_amber_qandil_rays"
+  | "kashan_lusterware_gold_shimmer";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -1437,6 +1443,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(фустат.*астролаб|египет.*астролаб|нилск.*астролаб|fustat.*astrolabe)/iu,
+    actorKind: "calibrate_fustat_astrolabe_act",
+    stageKind: "fustat_astrolabe_starlight_rings",
+    priority: 10,
+  },
+  {
+    re: /^(тлемсен.*кехлибар.*кандил|подковообраз.*кедров.*кандил|кедров.*кандил|tlemcen.*amber.*qandil)/iu,
+    actorKind: "hoist_tlemcen_amber_qandil_act",
+    stageKind: "tlemcen_amber_qandil_rays",
+    priority: 11,
+  },
+  {
+    re: /^(тлемсен.*софр|бадем.*мед.*софр|кашан.*плоч|шираз.*ибрик|tlemcen.*sofra)/iu,
+    actorKind: "offer_tlemcen_sofra_act",
+    stageKind: "kashan_lusterware_gold_shimmer",
+    priority: 10,
+  },
+  {
     re: /^(кайруан.*минбар|тиков.*минбар|резб.*минбар)/iu,
     actorKind: "carve_qayrawan_minbar_act",
     stageKind: "qayrawan_minbar_cedar_light_motes",
@@ -1723,6 +1747,7 @@ function computeTargetsForBeat(
     case "draw_sabil_cup_act":
     case "pour_cardamom_qahwa_act":
     case "nurture_cypress_act":
+    case "offer_tlemcen_sofra_act":
       return {
         gazeTarget: { x: actorX + facing * 124, y: shoulderY + 12 },
         ikHandTarget: {
@@ -1749,6 +1774,7 @@ function computeTargetsForBeat(
     case "sight_samarkand_sextant_act":
     case "align_damascus_sundial_act":
     case "align_maragheh_quadrant_act":
+    case "calibrate_fustat_astrolabe_act":
     case "hoist_alquds_qandil_act":
     case "offer_alquds_sofra_act":
     case "sight_qayrawan_ring_act":
@@ -1757,8 +1783,6 @@ function computeTargetsForBeat(
     case "kindle_oud_mabkhara_act":
     case "inscribe_kufic_wisdom_act":
     case "inlay_alhambra_muqarnas_act":
-    case "shatter_chains":
-    case "carry_heavy_burden":
     case "carve_qayrawan_minbar_act":
     case "calibrate_samarkand_sextant_act":
     case "calibrate_nishapur_torquetum_act":
@@ -1820,6 +1844,7 @@ function computeTargetsForBeat(
     case "hoist_sultan_hassan_qandil_act":
     case "hoist_cordoba_chandelier_act":
     case "hoist_qayrawan_qandil_act":
+    case "hoist_tlemcen_amber_qandil_act":
     case "pass_lantern_brother":
     case "kindle_mabkhara_act":
     case "kindle_fanous_act":

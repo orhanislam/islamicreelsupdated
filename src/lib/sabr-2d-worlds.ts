@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "fustat_astrolabe_azimuth_iris" ||
+    transition === "tlemcen_horseshoe_lantern_veil" ||
+    transition === "kashan_lusterware_star_unfurl"
+  ) {
+    base = 1.300; // 78 intermediate frames @ 60fps for Pass 59 Fustat astrolabe azimuth iris, Tlemcen horseshoe lantern veil & Kashan lusterware star unfurl
+  } else if (
     transition === "maragheh_quadrant_azimuth_iris" ||
     transition === "alquds_golden_arch_lantern_veil" ||
     transition === "mosul_inlaid_octagram_unfurl"
