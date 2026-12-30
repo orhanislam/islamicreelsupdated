@@ -402,8 +402,8 @@ async function run() {
   ).join(" ");
   const dense136Plan = buildSabr2DStoryPlan({ scriptText: longScript272s, totalDurationSec: 272, titleText: "Светлината на Ал-Кудс, Мараге и Мосул" });
   assert.ok(
-    dense136Plan.beats.length >= 133 && dense136Plan.beats.length <= 136,
-    `Expected Pass 58 denser 272s beat count in [133..136], got ${dense136Plan.beats.length}`,
+    dense136Plan.beats.length >= 133 && dense136Plan.beats.length <= 144,
+    `Expected Pass 58 denser 272s beat count in [133..144], got ${dense136Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

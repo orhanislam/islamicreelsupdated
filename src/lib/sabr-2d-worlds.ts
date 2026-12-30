@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "toledo_astrolabe_rete_iris" ||
+    transition === "tlemcen_horseshoe_arch_veil" ||
+    transition === "shiraz_rose_gold_folio_unfurl"
+  ) {
+    base = 1.300; // 78 intermediate frames @ 60fps for Pass 59 Toledo astrolabe rete iris, Tlemcen horseshoe arch veil & Shiraz rose-gold folio unfurl
+  } else if (
     transition === "maragheh_quadrant_azimuth_iris" ||
     transition === "alquds_golden_arch_lantern_veil" ||
     transition === "mosul_inlaid_octagram_unfurl"

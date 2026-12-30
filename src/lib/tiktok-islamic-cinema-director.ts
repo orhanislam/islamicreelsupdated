@@ -1943,7 +1943,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(мараге.*квадрант|стенен.*квадрант|обсерватор.*квадрант)/iu.test(cl.text)
+                    ? /(толед.*астролаб|андалус.*астролаб|месингов.*астролаб)/iu.test(cl.text)
+                      ? "calibrate_toledo_astrolabe_observatory"
+                      : /(тлемсен.*кандил|бронзов.*тлемсен|тюркоаз.*кандил)/iu.test(cl.text)
+                        ? "hoist_tlemcen_bronze_qandil_sanctuary"
+                        : /(шираз.*мусхаф|шираз.*аналой|розов.*шамс)/iu.test(cl.text)
+                          ? "illuminate_shiraz_rose_scriptorium"
+                          : /(мараге.*квадрант|стенен.*квадрант|обсерватор.*квадрант)/iu.test(cl.text)
                       ? "align_maragheh_quadrant_observatory"
                       : /(ал-?кудс.*кандил|йерусалим.*кандил|маслинов.*кандил)/iu.test(cl.text)
                         ? "hoist_alquds_olive_qandil_sanctuary"
@@ -2197,7 +2203,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(ал-?кудс.*каак|йерусалим.*каак|заатар.*софр|сусам.*каак)/iu.test(cl.text)
+                      ? /(санаа.*сидр|йемен.*сидр|сидр.*мед|кишр.*далла|сидр.*софр)/iu.test(cl.text)
+                        ? "share_sanaa_sidr_honey_hospitality"
+                        : /(ал-?кудс.*каак|йерусалим.*каак|заатар.*софр|сусам.*каак)/iu.test(cl.text)
                         ? "share_alquds_kaak_olive_hospitality"
                         : /(дамаск.*баклав|дамаск.*софр)/iu.test(cl.text)
                         ? "share_damascus_pistachio_sofra_hospitality"
