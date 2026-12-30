@@ -506,7 +506,10 @@ export function pickTanzilWorldForScene(params: {
       gild_mushaf_scriptorium_desk: "tanzil_night_masjid",
       symbolic_damascus_fanous_archway: "tanzil_night_masjid",
       symbolic_travertine_sundial_meridian: "tanzil_palm_courtyard",
-
+      share_spearmint_tea_brother: "tanzil_home_doorway",
+      gild_kufic_folio_desk: "tanzil_night_masjid",
+      symbolic_oasis_well_starlight: "tanzil_palm_courtyard",
+      symbolic_saffron_brazier_embers: "tanzil_night_masjid",
     };
     matched = actionToWorld[realAction] || null;
   }

@@ -200,7 +200,10 @@ export function resolveTransitionDurationSec(
     transition === "scriptorium_gold_leaf_curtain" ||
     transition === "fanous_starlight_lattice_iris" ||
     transition === "waqf_parchment_emerald_unfurl" ||
-    transition === "myrtle_courtyard_dew_veil"
+    transition === "myrtle_courtyard_dew_veil" ||
+    transition === "kufic_gold_leaf_shimmer_veil" ||
+    transition === "oasis_well_starlight_iris" ||
+    transition === "brazier_ember_arch_parting"
   ) {
     base = 0.867; // 52 intermediate frames @ 60fps for Pass 34/35 optical transitions
   } else if (

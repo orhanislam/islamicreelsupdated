@@ -615,6 +615,28 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                       transform: `rotate(45deg) scale(${(0.84 + 0.16 * Math.sin(tSec * 2.1)).toFixed(3)})`,
                     }}
                   />
+                  {/* Pass 33: Symmetrical left filigree micro-taper & jewel counterweight balancing Arabic calligraphic crown */}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 5,
+                      height: 5,
+                      borderRadius: 999,
+                      background: "#FEF3C7",
+                      boxShadow: `0 0 8px ${palette.accentGlow}`,
+                      opacity: (0.70 + 0.25 * Math.sin(tSec * 2.6 + 0.2)).toFixed(3),
+                    }}
+                  />
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 18,
+                      height: 2,
+                      borderRadius: 999,
+                      background: `linear-gradient(270deg, ${palette.accent} 0%, transparent 100%)`,
+                      opacity: (0.68 + 0.24 * Math.sin(tSec * 2.2 + 0.5)).toFixed(3),
+                    }}
+                  />
                   <div
                     style={{
                       width: `${interpolate(qEnter, [0, 1], [0, 240], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px`,

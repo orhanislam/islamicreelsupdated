@@ -116,7 +116,9 @@ export type DawahLightingMoodId =
   | "istanbul_imaret_hearth_amber"
   | "medina_sahn_rain_pearl"
   | "cordoba_scriptorium_gold_duha"
-  | "damascus_fanous_amber_tahajjud";
+  | "damascus_fanous_amber_tahajjud"
+  | "fez_scriptorium_gold_leaf_dawn"
+  | "oasis_well_starlight_indigo";
 
 
 export type NurPazarLightingMoodId =
@@ -258,7 +260,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "medina_sahn_rain_pearl",
   "cordoba_scriptorium_gold_duha",
   "damascus_fanous_amber_tahajjud",
-
+  "fez_scriptorium_gold_leaf_dawn",
+  "oasis_well_starlight_indigo",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -2010,6 +2013,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.26,
     warmthShift: 0.20,
   },
+  fez_scriptorium_gold_leaf_dawn: {
+    id: "fez_scriptorium_gold_leaf_dawn",
+    labelBg: "Фес — Куфически Скрипторий и Златен Изгрев",
+    skyTopTint: "#14101B",
+    skyBottomTint: "#8A5E2B",
+    accentGlow: "#FEF08A",
+    shadowTint: "#09070D",
+    fogColor: "rgba(253, 224, 138, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: 0.24,
+    warmthShift: 0.54,
+  },
+  oasis_well_starlight_indigo: {
+    id: "oasis_well_starlight_indigo",
+    labelBg: "Оазисен Кладенец — Звездно Индиго и Прозрачна Вода",
+    skyTopTint: "#061022",
+    skyBottomTint: "#1E4B6E",
+    accentGlow: "#BAE6FD",
+    shadowTint: "#030712",
+    fogColor: "rgba(125, 211, 252, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.22,
+    warmthShift: 0.12,
+  },
   walnut_roastery_warmth: {
     id: "walnut_roastery_warmth",
     labelBg: "Орехов Бар & Топъл Кехлибар",
@@ -2291,7 +2320,10 @@ export type CinemaTransitionId =
   | "sahn_rain_ripple_iris"
   | "damascus_fanous_lattice_iris"
   | "sundial_meridian_gold_wipe"
-  | "scriptorium_gold_leaf_curtain";
+  | "scriptorium_gold_leaf_curtain"
+  | "kufic_gold_leaf_shimmer_veil"
+  | "oasis_well_starlight_iris"
+  | "brazier_ember_arch_parting";
 
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
@@ -2453,7 +2485,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "damascus_fanous_lattice_iris",
   "sundial_meridian_gold_wipe",
   "scriptorium_gold_leaf_curtain",
-
+  "kufic_gold_leaf_shimmer_veil",
+  "oasis_well_starlight_iris",
+  "brazier_ember_arch_parting",
 ] as const;
 
 export interface ShotVisualDNA {

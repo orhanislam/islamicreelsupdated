@@ -3234,7 +3234,9 @@ export function composeUniqueNurPazarEpisode(params: {
     "damascus_fanous_lattice_iris",
     "sundial_meridian_gold_wipe",
     "scriptorium_gold_leaf_curtain",
-
+    "kufic_gold_leaf_shimmer_veil",
+    "oasis_well_starlight_iris",
+    "brazier_ember_arch_parting",
     "dissolve",
   ];
 
