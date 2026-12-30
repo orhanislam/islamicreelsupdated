@@ -3069,6 +3069,103 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "ceramic_qandil_cobalt_halo") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = Math.min(floorY - 220, 520);
+      const rg = ctx.createRadialGradient(cx, cy, 12, cx, cy, 200);
+      rg.addColorStop(0, `rgba(255, 236, 162, ${(0.34 * env).toFixed(3)})`);
+      rg.addColorStop(0.55, `rgba(96, 165, 250, ${(0.20 * env).toFixed(3)})`);
+      rg.addColorStop(1, "rgba(59, 130, 246, 0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 200, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.translate(cx, cy);
+      ctx.rotate(tSec * 0.12);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const rIn = 46 + 12 * env;
+        const rOut = 128 + 26 * env;
+        ctx.strokeStyle = i % 2 === 0
+          ? `rgba(255, 236, 160, ${(0.44 * env).toFixed(3)})`
+          : `rgba(147, 197, 253, ${(0.38 * env).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+        ctx.lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "sandstone_rosette_gold_motes") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 145;
+      ctx.strokeStyle = `rgba(253, 224, 138, ${(0.38 * env).toFixed(3)})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      const rOut = 84 + 18 * env;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + tSec * 0.14;
+        const r = i % 2 === 0 ? rOut : rOut * 0.56;
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+
+      for (let i = 0; i < 9; i++) {
+        const mu = (((tSec * (0.46 + (i % 3) * 0.10) + i * 0.111) % 1) + 1) % 1;
+        const mSin = Math.sin(mu * Math.PI);
+        const mx = cx + Math.sin(tSec * 2.0 + i * 1.6) * (48 + (i % 3) * 20) + wind01 * 18 * mu;
+        const my = cy - 42 + mu * 195;
+        ctx.fillStyle = `rgba(255, 240, 178, ${(mSin * mSin * env * 0.78).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.0 + mSin * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "citrus_blossom_spring_mist") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      ctx.save();
+      const cx = clamp01(actorFocus.x / 1080) * 460 + 310;
+      const oy = floorY - 14;
+      for (let i = 0; i < 3; i++) {
+        const ru = (((tSec * 0.58 + i * 0.333) % 1) + 1) % 1;
+        const rSin = Math.sin(ru * Math.PI);
+        ctx.strokeStyle = `rgba(186, 238, 250, ${(rSin * rSin * env * 0.62).toFixed(3)})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, oy, 26 + ru * 144, 6 + ru * 20, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let k = 0; k < 8; k++) {
+        const bu = (((tSec * 0.44 + k * 0.125) % 1) + 1) % 1;
+        const bSin = Math.sin(bu * Math.PI);
+        const bx = cx + (k - 3.5) * 42 + Math.sin(tSec * 1.8 + k * 1.5) * 18;
+        const by = oy - 22 - bu * 172;
+        ctx.fillStyle = k % 2 === 0
+          ? `rgba(255, 251, 235, ${(bSin * bSin * env * 0.78).toFixed(3)})`
+          : `rgba(253, 186, 116, ${(bSin * bSin * env * 0.72).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(bx, by, 2.2 + bSin * 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 }
 

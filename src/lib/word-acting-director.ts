@@ -94,7 +94,10 @@ export type ActorBeatKind =
   | "inlay_zellige_tile_act"
   | "align_astrolabe_act"
   | "kindle_brazier_act"
-  | "water_sapling_act";
+  | "water_sapling_act"
+  | "kindle_ceramic_lamp_act"
+  | "carve_sandstone_rosette_act"
+  | "water_citrus_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -174,7 +177,10 @@ export type StageEventKind =
   | "zellige_turquoise_prism_glints"
   | "astrolabe_meridian_star_arcs"
   | "brazier_amber_hearth_sparks"
-  | "pomegranate_blossom_dew_glint";
+  | "pomegranate_blossom_dew_glint"
+  | "ceramic_qandil_cobalt_halo"
+  | "sandstone_rosette_gold_motes"
+  | "citrus_blossom_spring_mist";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -742,6 +748,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(нар.*фиданк|полив.*нар|наров.*двор|глинен.*кана.*нар)/iu,
     actorKind: "water_sapling_act",
     stageKind: "pomegranate_blossom_dew_glint",
+    priority: 10,
+  },
+  {
+    re: /^(кобалт.*кандил|керамич.*ламп|керамич.*кандил|кобалт)/iu,
+    actorKind: "kindle_ceramic_lamp_act",
+    stageKind: "ceramic_qandil_cobalt_halo",
+    priority: 10,
+  },
+  {
+    re: /^(пясъчн.*розет|дяла.*розет|каменн.*розет|розетк)/iu,
+    actorKind: "carve_sandstone_rosette_act",
+    stageKind: "sandstone_rosette_gold_motes",
+    priority: 10,
+  },
+  {
+    re: /^(цитрус.*фиданк|портокал.*дърв|цитрус|полив.*цитрус)/iu,
+    actorKind: "water_citrus_act",
+    stageKind: "citrus_blossom_spring_mist",
     priority: 10,
   },
   {

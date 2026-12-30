@@ -1943,7 +1943,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(зелидж|тюркоаз.*мозайк|плочк.*звезд)/iu.test(cl.text)
+                    ? /(пясъчн.*розет|дяла.*розет|каменн.*розет)/iu.test(cl.text)
+                      ? "carve_sanctuary_sandstone_rosette"
+                      : /(кобалт.*кандил|керамич.*ламп|керамич.*кандил)/iu.test(cl.text)
+                        ? "kindle_glazed_ceramic_qandil"
+                        : /(цитрус.*фиданк|портокал.*дърв|полив.*цитрус)/iu.test(cl.text)
+                          ? "water_courtyard_citrus_sapling"
+                          : /(зелидж|тюркоаз.*мозайк|плочк.*звезд)/iu.test(cl.text)
                       ? "inlay_turquoise_zellige_star"
                       : /(трисвещник|михраб.*свещник|запал.*канделаб)/iu.test(cl.text)
                       ? "kindle_mihrab_candelabra_lamps"
@@ -2005,7 +2011,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(морск.*астролаб|звезд.*астролаб|мери.*звезд)/iu.test(cl.text)
+                      ? /(смокин.*орех|поднос.*смокин|топли.*смокин)/iu.test(cl.text)
+                        ? "share_fig_walnut_hospitality"
+                        : /(морск.*астролаб|звезд.*астролаб|мери.*звезд)/iu.test(cl.text)
                         ? "sight_celestial_brass_astrolabe"
                         : /(ечемич.*хляб|кошниц.*хляб|топъл.*хляб.*садака)/iu.test(cl.text)
                           ? "share_warm_charity_bread"

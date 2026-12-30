@@ -141,6 +141,14 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
         }}
       />
 
+      {/* Pass 27: Subtle C∞ upper-zenith skylight veil harmonizing 3D ceiling arch into top title safe zone */}
+      <AbsoluteFill
+        style={{
+          background: `radial-gradient(ellipse 62% 20% at 50% 10%, rgba(255, 240, 188, ${(0.055 + 0.018 * Math.sin(tSec * 1.2 + 0.6)).toFixed(3)}) 0%, transparent 72%)`,
+          pointerEvents: "none",
+        }}
+      />
+
       {/* Soft cinematic beat-boundary velvet bridge with Pass 22 warm golden optical horizon ribbon (keeps title/subtitles crisp above) */}
       {beatBridgeAlpha > 0.005 && (
         <AbsoluteFill

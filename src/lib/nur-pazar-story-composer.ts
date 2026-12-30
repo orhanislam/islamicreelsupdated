@@ -3207,6 +3207,9 @@ export function composeUniqueNurPazarEpisode(params: {
     "astrolabe_compass_aperture_bloom",
     "brazier_hearth_lantern_veil",
     "pomegranate_arch_petal_part",
+    "rosette_octagram_aperture_bloom",
+    "ceramic_qandil_cobalt_veil",
+    "citrus_grove_arch_curtain",
     "dissolve",
   ];
 
