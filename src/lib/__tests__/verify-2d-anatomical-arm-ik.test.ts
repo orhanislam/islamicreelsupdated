@@ -487,6 +487,12 @@ const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
   "bind_cordoba_gold_mushaf_spine",
   "raise_alabaster_mihrab_lamp",
   "offer_warm_cordoba_honey_halwa",
+  "tune_granada_brass_celestial_globe",
+  "pour_isfahan_rose_saffron_samovar",
+  "carve_alhambra_muqarnas_plaque",
+  "bind_granada_andalusi_codex",
+  "hoist_alhambra_cobalt_qandil",
+  "offer_warm_fig_pistachio_maqrud_sofra",
 
 ];
 

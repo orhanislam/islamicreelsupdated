@@ -778,7 +778,10 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "saffron_quill_folio_sweep" ||
     t === "fez_zellige_octagram_iris" ||
     t === "qarawiyyin_arch_lattice_veil" ||
-    t === "maghribi_gold_folio_unfurl"
+    t === "maghribi_gold_folio_unfurl" ||
+    t === "alhambra_muqarnas_star_iris" ||
+    t === "granada_cobalt_arch_veil" ||
+    t === "andalusi_gilded_folio_unfurl"
   );
 }
 
@@ -8557,6 +8560,151 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
       ctx.strokeStyle = `rgba(251, 191, 36, ${(rimA * 0.46).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, 0);
+      ctx.lineTo(cx - halfW, H);
+      ctx.moveTo(cx + halfW, 0);
+      ctx.lineTo(cx + halfW, H);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(cx - halfW, 0);
+          ctx.lineTo(cx - halfW, H);
+          ctx.moveTo(cx + halfW, 0);
+          ctx.lineTo(cx + halfW, H);
+        },
+        rimA,
+        1.05,
+      );
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "alhambra_muqarnas_star_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.49;
+    const maxR = Math.hypot(W, H) * 0.64;
+    const rad = maxR * e;
+    const rot = e * 0.42;
+    const traceMuqarnasStar = (r: number, ang: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + ang;
+        const rr = i % 2 === 0 ? r : r * 0.74;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 1) {
+      ctx.save();
+      traceMuqarnasStar(rad, rot);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.88;
+    if (rimA > 0.01 && rad > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(96, 165, 250, ${(rimA * 0.50).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      traceMuqarnasStar(rad, rot);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceMuqarnasStar(rad, rot), rimA, 1.05);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "granada_cobalt_arch_veil") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.52;
+    const hw = W * 0.68 * e;
+    const hh = H * 0.68 * e;
+    const traceAlhambraArch = (wHalf: number, hHalf: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - wHalf, cy + hHalf);
+      ctx.lineTo(cx - wHalf, cy - hHalf * 0.16);
+      ctx.bezierCurveTo(cx - wHalf * 0.92, cy - hHalf * 0.96, cx - wHalf * 0.20, cy - hHalf * 1.12, cx, cy - hHalf * 1.16);
+      ctx.bezierCurveTo(cx + wHalf * 0.20, cy - hHalf * 1.12, cx + wHalf * 0.92, cy - hHalf * 0.96, cx + wHalf, cy - hHalf * 0.16);
+      ctx.lineTo(cx + wHalf, cy + hHalf);
+      ctx.closePath();
+    };
+    if (hw > 1 && hh > 1) {
+      ctx.save();
+      traceAlhambraArch(hw, hh);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.86;
+    if (rimA > 0.01 && hw > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(59, 130, 246, ${(rimA * 0.48).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      traceAlhambraArch(hw, hh);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceAlhambraArch(hw, hh), rimA, 1.05);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "andalusi_gilded_folio_unfurl") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.56 * e;
+    const archDip = H * 0.08 * smoothBell(t);
+    const traceAndalusiFolio = (hw: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - hw, 0);
+      ctx.quadraticCurveTo(cx, archDip, cx + hw, 0);
+      ctx.lineTo(cx + hw, H);
+      ctx.quadraticCurveTo(cx, H - archDip, cx - hw, H);
+      ctx.closePath();
+    };
+    if (halfW > 1) {
+      ctx.save();
+      traceAndalusiFolio(halfW);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.86;
+    if (rimA > 0.01 && halfW > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(96, 165, 250, ${(rimA * 0.46).toFixed(3)})`;
       ctx.lineWidth = 14;
       ctx.beginPath();
       ctx.moveTo(cx - halfW, 0);

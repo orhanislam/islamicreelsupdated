@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "alhambra_muqarnas_star_iris" ||
+    transition === "granada_cobalt_arch_veil" ||
+    transition === "andalusi_gilded_folio_unfurl"
+  ) {
+    base = 1.1; // 66 intermediate frames @ 60fps for Pass 49 Alhambra muqarnas star iris, Granada cobalt arch veil & Andalusi gilded folio unfurl
+  } else if (
     transition === "fez_zellige_octagram_iris" ||
     transition === "qarawiyyin_arch_lattice_veil" ||
     transition === "maghribi_gold_folio_unfurl" ||

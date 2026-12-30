@@ -222,6 +222,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "carve_cordoba_alabaster_sanctuary",
   "adjust_baghdad_astrolabe_courtyard",
   "raise_alabaster_mihrab_lantern",
+  "share_maqrud_sofra_hospitality",
+  "calibrate_granada_celestial_globe",
+  "hoist_alhambra_cobalt_qandil_winch",
+  "bind_andalusi_codex_scriptorium",
 
 ];
 

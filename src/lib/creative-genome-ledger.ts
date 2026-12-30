@@ -142,7 +142,9 @@ export type DawahLightingMoodId =
   | "fez_qarawiyyin_turquoise_amber_dawn"
   | "aleppo_pomegranate_gold_courtyard"
   | "cordoba_alabaster_twilight_gold"
-  | "baghdad_observatory_amber_lapis";
+  | "baghdad_observatory_amber_lapis"
+  | "alhambra_cobalt_amber_courtyard"
+  | "isfahan_turquoise_gold_vault";
 
 
 
@@ -311,6 +313,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "aleppo_pomegranate_gold_courtyard",
   "cordoba_alabaster_twilight_gold",
   "baghdad_observatory_amber_lapis",
+  "alhambra_cobalt_amber_courtyard",
+  "isfahan_turquoise_gold_vault",
 
 ] as const;
 
@@ -2453,6 +2457,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.28,
     warmthShift: 0.38,
   },
+  alhambra_cobalt_amber_courtyard: {
+    id: "alhambra_cobalt_amber_courtyard",
+    labelBg: "Алхамбра Кобалтов и Кехлибарен Двор",
+    skyTopTint: "#08142C",
+    skyBottomTint: "#1E3A8A",
+    accentGlow: "#FDE68A",
+    shadowTint: "#050B18",
+    fogColor: "rgba(96, 165, 250, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: -0.22,
+    warmthShift: 0.14,
+  },
+  isfahan_turquoise_gold_vault: {
+    id: "isfahan_turquoise_gold_vault",
+    labelBg: "Исфахански Тюркоазен и Златен Свод",
+    skyTopTint: "#062028",
+    skyBottomTint: "#0F766E",
+    accentGlow: "#FEF08A",
+    shadowTint: "#04141A",
+    fogColor: "rgba(45, 212, 191, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: 0.24,
+    warmthShift: 0.18,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -2721,7 +2751,10 @@ export type CinemaTransitionId =
   | "maghribi_gold_folio_unfurl"
   | "cordoba_alabaster_arch_iris"
   | "marquetry_cedar_star_veil"
-  | "saffron_quill_folio_sweep";
+  | "saffron_quill_folio_sweep"
+  | "alhambra_muqarnas_star_iris"
+  | "granada_cobalt_arch_veil"
+  | "andalusi_gilded_folio_unfurl";
 
 
 
@@ -2923,6 +2956,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cordoba_alabaster_arch_iris",
   "marquetry_cedar_star_veil",
   "saffron_quill_folio_sweep",
+  "alhambra_muqarnas_star_iris",
+  "granada_cobalt_arch_veil",
+  "andalusi_gilded_folio_unfurl",
 
 ] as const;
 
