@@ -1647,7 +1647,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "unroll_damascus_silk_quran_wrap", prop: "carved_walnut_mushaf_console" },
     { action: "pour_cardamom_qahwa_dallah", prop: "engraved_brass_dallah_brazier_stand" },
     { action: "tend_courtyard_cypress_sapling", prop: "carved_sandstone_cypress_planter" },
-    { action: "offer_warm_fig_walnut_platter", prop: "footed_brass_hospitality_platter_stand" },
+    { action: "offer_warm_almond_fig_platter", prop: "footed_brass_hospitality_platter_stand" },
     { action: "inscribe_cedar_arch_beam", prop: "carved_cedar_arch_beam" },
     { action: "tend_courtyard_rose_trellis", prop: "jasmine_rose_courtyard_trellis" },
     { action: "offer_warm_barley_bowl", prop: "glazed_ceramic_charity_bowl" },
@@ -3189,7 +3189,7 @@ function pickActionAndProp(
   } else if (/(кипарис.*фиданк|полива.*кипарис|млад.*кипарис|cypress.*sapling|cypress.*planter)/iu.test(low)) {
     semanticCandidate = { action: "tend_courtyard_cypress_sapling", prop: "carved_sandstone_cypress_planter" };
   } else if (/(смокин.*орех|поднос.*смокин|топъл.*поднос.*орех|fig.*walnut|hospitality.*platter)/iu.test(low)) {
-    semanticCandidate = { action: "offer_warm_fig_walnut_platter", prop: "footed_brass_hospitality_platter_stand" };
+    semanticCandidate = { action: "offer_warm_almond_fig_platter", prop: "footed_brass_hospitality_platter_stand" };
   } else if (/(запал.*михраб|михраб.*кандил|светилник.*михраб|ignite.*mihrab.*lamp)/iu.test(low)) {
     semanticCandidate = { action: "ignite_brass_mihrab_lamp", prop: "carved_mihrab_qandil" };
   } else if (/(разстел.*саф|саф.*килим|килим.*двор|unroll.*saf.*carpet)/iu.test(low)) {
@@ -4295,7 +4295,7 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "unroll_damascus_silk_quran_wrap",
   "pour_cardamom_qahwa_dallah",
   "tend_courtyard_cypress_sapling",
-  "offer_warm_fig_walnut_platter",
+  "offer_warm_almond_fig_platter",
   "ignite_brass_mihrab_lamp",
   "unroll_courtyard_saf_carpet",
   "set_marble_ablution_pitcher",

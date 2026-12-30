@@ -372,7 +372,7 @@ const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
   "unroll_damascus_silk_quran_wrap",
   "pour_cardamom_qahwa_dallah",
   "tend_courtyard_cypress_sapling",
-  "offer_warm_fig_walnut_platter",
+  "offer_warm_almond_fig_platter",
 ];
 
 // 1. All 144 Sabr 2D actions: zero inverted elbows/knees & exact facing=-1 mirror symmetry

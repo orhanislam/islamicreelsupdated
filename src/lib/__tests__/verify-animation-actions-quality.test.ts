@@ -183,7 +183,7 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "trim_courtyard_olive_lamp_wick", "inscribe_kufic_parchment_folio", "weave_emerald_mihrab_tassel",
   "inspect_marble_qibla_compass", "fill_copper_sabil_water_cup", "share_warm_spiced_ginger_tea",
   "wind_brass_minaret_lantern_cord", "polish_emerald_mizan_pans", "unroll_damascus_silk_quran_wrap",
-  "pour_cardamom_qahwa_dallah", "tend_courtyard_cypress_sapling", "offer_warm_fig_walnut_platter",
+  "pour_cardamom_qahwa_dallah", "tend_courtyard_cypress_sapling", "offer_warm_almond_fig_platter",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [
@@ -12137,7 +12137,7 @@ async function run() {
       "unroll_damascus_silk_quran_wrap",
       "pour_cardamom_qahwa_dallah",
       "tend_courtyard_cypress_sapling",
-      "offer_warm_fig_walnut_platter",
+      "offer_warm_almond_fig_platter",
     ];
     let worstSabr68D = 0;
     let worstSabr68Id = "";

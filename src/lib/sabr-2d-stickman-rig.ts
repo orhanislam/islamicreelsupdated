@@ -248,7 +248,7 @@ export type Sabr2DActionId =
   | "unroll_damascus_silk_quran_wrap"
   | "pour_cardamom_qahwa_dallah"
   | "tend_courtyard_cypress_sapling"
-  | "offer_warm_fig_walnut_platter";
+  | "offer_warm_almond_fig_platter";
 export type Sabr2DPropId =
   | "none"
   | "umbrella_briefcase"
@@ -1530,7 +1530,7 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
       return "engraved_brass_dallah_brazier_stand";
     case "tend_courtyard_cypress_sapling":
       return "carved_sandstone_cypress_planter";
-    case "offer_warm_fig_walnut_platter":
+    case "offer_warm_almond_fig_platter":
       return "footed_brass_hospitality_platter_stand";
     case "pour_brass_zamzam_flask":
       return "etched_brass_zamzam_flask";
@@ -11254,7 +11254,7 @@ function buildActionPose(
     // ------------------------------------------------------------------------
     // 128. OFFER_WARM_FIG_WALNUT_PLATTER: Lift footed brass fig & walnut platter -> extend forward in generous hospitality -> serene gracious hold
     // ------------------------------------------------------------------------
-    case "offer_warm_fig_walnut_platter": {
+    case "offer_warm_almond_fig_platter": {
       const lift = smootherstep(clamp01((beat - 0.05) / 0.28));
       const extend = smootherstep(clamp01((beat - 0.32) / 0.44));
       const bow = Math.sin(clamp01((beat - 0.36) / 0.52) * Math.PI) * 0.11;
@@ -28856,7 +28856,7 @@ function drawCarvedSandstoneCypressPlanterProp(
 }
 
 /**
- * Pass 29 Prop 6: Footed brass hospitality platter stand with fresh figs & walnuts (`offer_warm_fig_walnut_platter`).
+ * Pass 29 Prop 6: Footed brass hospitality platter stand with fresh figs & walnuts (`offer_warm_almond_fig_platter`).
  */
 function drawFootedBrassHospitalityPlatterStandProp(
   ctx: any,
