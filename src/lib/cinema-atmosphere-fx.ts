@@ -739,7 +739,13 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "sundial_meridian_sweep_veil" ||
     t === "amber_qandil_halo_curtain" ||
     t === "qibla_meridian_gold_parting" ||
-    t === "sahn_rain_ripple_iris"
+    t === "sahn_rain_ripple_iris" ||
+    t === "damascus_fanous_lattice_iris" ||
+    t === "sundial_meridian_gold_wipe" ||
+    t === "scriptorium_gold_leaf_curtain" ||
+    t === "kufic_gold_leaf_shimmer_veil" ||
+    t === "oasis_well_starlight_iris" ||
+    t === "brazier_ember_arch_parting"
   );
 }
 
@@ -6534,6 +6540,110 @@ export function compositeExtendedCinemaTransition(params: {
     return;
   }
 
+  if (transition === "damascus_fanous_lattice_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.65;
+    const r = maxR * e;
+    const traceFanous = (rad: number) => {
+      ctx.beginPath();
+      const pts = 24;
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2 - Math.PI / 2 + e * 0.36;
+        const rr = i % 2 === 0 ? rad * 1.07 : rad * 0.84;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 1.5) {
+      ctx.save();
+      traceFanous(r);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.80;
+    if (rimA > 0.01 && r > 6) {
+      strokeOpticalGoldRim(() => traceFanous(r), rimA, 1.08);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "sundial_meridian_gold_wipe") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.52;
+    const maxR = Math.hypot(W, H) * 0.68;
+    const r = maxR * e;
+    const traceMeridian = (rad: number) => {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rad * 0.86, rad * 1.12, -0.22 * (1 - e), 0, Math.PI * 2);
+      ctx.closePath();
+    };
+    if (r > 1.5) {
+      ctx.save();
+      traceMeridian(r);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.78;
+    if (rimA > 0.01 && r > 6) {
+      strokeOpticalGoldRim(() => traceMeridian(r), rimA, 1.06);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "scriptorium_gold_leaf_curtain") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const halfW = W * 0.56 * e;
+    const traceFolio = (hw: number) => {
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5 - hw, 0);
+      ctx.quadraticCurveTo(W * 0.5 - hw * 1.12, H * 0.5, W * 0.5 - hw, H);
+      ctx.lineTo(W * 0.5 + hw, H);
+      ctx.quadraticCurveTo(W * 0.5 + hw * 1.12, H * 0.5, W * 0.5 + hw, 0);
+      ctx.closePath();
+    };
+    if (halfW > 1.5) {
+      ctx.save();
+      traceFolio(halfW);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.78;
+    if (rimA > 0.01 && halfW > 5) {
+      strokeOpticalGoldRim(() => traceFolio(halfW), rimA, 1.05);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
   if (transition === "fanous_starlight_lattice_iris") {
     drawPrev();
     const e = easeInOutCubic(t);
@@ -6640,6 +6750,124 @@ export function compositeExtendedCinemaTransition(params: {
         ctx.beginPath();
         ctx.arc(cx, cy, Math.max(6, Math.min(hw, hh) * 0.76), 0, Math.PI * 2);
       }, rimA * 0.48, 0.76);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "kufic_gold_leaf_shimmer_veil") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.46;
+    const maxR = Math.hypot(W * 0.56, H * 0.62);
+    const r = maxR * e;
+    const traceFolioVeil = (rad: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - rad * 1.14);
+      ctx.bezierCurveTo(cx + rad * 0.94, cy - rad * 0.54, cx + rad * 0.96, cy + rad * 0.54, cx, cy + rad * 1.06);
+      ctx.bezierCurveTo(cx - rad * 0.96, cy + rad * 0.54, cx - rad * 0.94, cy - rad * 0.54, cx, cy - rad * 1.14);
+      ctx.closePath();
+    };
+    if (r > 1) {
+      ctx.save();
+      traceFolioVeil(r);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.82;
+    if (rimA > 0.01 && r > 6) {
+      strokeOpticalGoldRim(() => traceFolioVeil(r), rimA, 1.08);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "oasis_well_starlight_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const maxR = Math.hypot(W * 0.56, H * 0.58);
+    const r = maxR * e;
+    const traceStarRipple = (rad: number) => {
+      ctx.beginPath();
+      const segs = 36;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const wave = 1 + 0.050 * Math.sin(a * 10 + t * Math.PI * 2) * smoothBell(t);
+        const px = cx + Math.cos(a) * rad * wave;
+        const py = cy + Math.sin(a) * rad * wave;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (r > 1) {
+      ctx.save();
+      traceStarRipple(r);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.78;
+    if (rimA > 0.01 && r > 6) {
+      strokeOpticalGoldRim(() => traceStarRipple(r), rimA, 1.04);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "brazier_ember_arch_parting") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.54 * e;
+    const archDip = H * 0.09 * Math.sin(t * Math.PI);
+    const traceHearthPart = (hw: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - hw, 0);
+      ctx.quadraticCurveTo(cx, archDip, cx + hw, 0);
+      ctx.lineTo(cx + hw, H);
+      ctx.quadraticCurveTo(cx, H - archDip, cx - hw, H);
+      ctx.closePath();
+    };
+    if (halfW > 1) {
+      ctx.save();
+      traceHearthPart(halfW);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.80;
+    if (rimA > 0.01 && halfW > 4) {
+      strokeOpticalGoldRim(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(cx - halfW, 0);
+          ctx.lineTo(cx - halfW, H);
+          ctx.moveTo(cx + halfW, 0);
+          ctx.lineTo(cx + halfW, H);
+        },
+        rimA,
+        1.06,
+      );
     }
     if (t > 0.96) {
       ctx.save();

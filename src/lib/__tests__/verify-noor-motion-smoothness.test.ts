@@ -170,6 +170,14 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "inscribe_gilded_thuluth_easel",
   "hang_turquoise_courtyard_qandil",
   "tend_stone_pomegranate_basin",
+  "share_chamomile_ewer_hospitality",
+  "gild_mushaf_margin_scriptorium",
+  "hang_damascus_fanous_colonnade",
+  "calibrate_travertine_sundial_meridian",
+  "share_spearmint_tea_hospitality",
+  "gild_kufic_manuscript_desk",
+  "hoist_fajr_shade_canopy",
+  "kindle_sanctuary_hearth_brazier",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

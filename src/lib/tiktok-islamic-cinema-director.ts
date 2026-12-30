@@ -1949,13 +1949,19 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "hang_turquoise_courtyard_qandil"
                         : /(корен.*нар|каменн.*корито.*нар|двор.*нар.*фиданк)/iu.test(cl.text)
                           ? "tend_stone_pomegranate_basin"
-                          : /(бронзов.*фанус|звезден.*фанус|запал.*фанус)/iu.test(cl.text)
-                      ? "kindle_andalus_bronze_fanous"
-                      : /(вакъф.*свитък|кедров.*пулт|разгъва.*вакъф)/iu.test(cl.text)
-                        ? "unroll_waqf_sanctuary_scroll"
-                        : /(мирт.*двор|райхан.*двор|подрязва.*мирт)/iu.test(cl.text)
-                          ? "nurture_courtyard_myrtle_planter"
-                          : /(тръстик.*килим|тъче.*тръстик|тръстик.*постелк)/iu.test(cl.text)
+                          : /(позлат.*коран|злат.*лист|скриптор)/iu.test(cl.text)
+                            ? "gild_mushaf_margin_scriptorium"
+                            : /(дамаск.*фенер|дамаск.*фанус|желязн.*конзол)/iu.test(cl.text)
+                              ? "hang_damascus_fanous_colonnade"
+                              : /(слънчев.*часовник|гномон|травертин.*меридиан)/iu.test(cl.text)
+                                ? "calibrate_travertine_sundial_meridian"
+                                : /(бронзов.*фанус|звезден.*фанус|запал.*фанус)/iu.test(cl.text)
+                                  ? "kindle_andalus_bronze_fanous"
+                                  : /(вакъф.*свитък|кедров.*пулт|разгъва.*вакъф)/iu.test(cl.text)
+                                    ? "unroll_waqf_sanctuary_scroll"
+                                    : /(мирт.*двор|райхан.*двор|подрязва.*мирт)/iu.test(cl.text)
+                                      ? "nurture_courtyard_myrtle_planter"
+                                      : /(тръстик.*килим|тъче.*тръстик|тръстик.*постелк)/iu.test(cl.text)
                       ? "weave_sanctuary_reed_mat"
                       : /(калибрир.*мизан|златн.*мизан.*пиедест|везна.*справедл.*пиедест)/iu.test(cl.text)
                         ? "calibrate_sanctuary_mizan_scale"
@@ -1967,6 +1973,12 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "stack_charity_date_baskets_dawn"
                         : /(кехлибар.*кандил|ножиц.*фитил|михраб.*фитил)/iu.test(cl.text)
                           ? "trim_amber_mihrab_qandil_wick"
+                        : /(златн.*лист.*куф|куф.*позлат|скриптор.*злат)/iu.test(cl.text)
+                          ? "gild_kufic_manuscript_desk"
+                        : /(фаджр.*тент|сенник.*двор|ленен.*сенник)/iu.test(cl.text)
+                          ? "hoist_fajr_shade_canopy"
+                        : /(пясъчник.*мангал|жарав.*мангал|запал.*мангал)/iu.test(cl.text)
+                          ? "kindle_sanctuary_hearth_brazier"
 
                           : /(мабхара|благовон.*тамян|тамян.*жарав)/iu.test(cl.text)
                       ? "kindle_courtyard_brass_mabkhara"
@@ -2060,12 +2072,16 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(сусам.*геврек|каак.*кошниц|дамаск.*самовар)/iu.test(cl.text)
                         ? "share_warm_kaak_samovar_hospitality"
-                        : /(шамфъстък.*баклав|ментов.*чай.*поднос|поднос.*шамфъстък)/iu.test(cl.text)
-                        ? "share_mint_tea_pistachio_hospitality"
-                        : /(бокал.*нар|сок.*нар.*поднос|рубинен.*бокал)/iu.test(cl.text)
+                        : /(лайк.*чай|ибрик.*лайк|билков.*ибрик)/iu.test(cl.text)
+                          ? "share_chamomile_ewer_hospitality"
+                          : /(шамфъстък.*баклав|ментов.*чай.*поднос|поднос.*шамфъстък)/iu.test(cl.text)
+                            ? "share_mint_tea_pistachio_hospitality"
+                            : /(бокал.*нар|сок.*нар.*поднос|рубинен.*бокал)/iu.test(cl.text)
                         ? "share_pomegranate_goblet_hospitality"
                       : /(ечемич.*чорб|топла.*чорб|имарет.*купа)/iu.test(cl.text)
                         ? "share_warm_barley_broth_hospitality"
+                      : /(ментов.*чай|чайник.*мента|поднос.*мента)/iu.test(cl.text)
+                        ? "share_spearmint_tea_hospitality"
 
                         : /(ментов.*чай|чайник.*мента|мароканск.*чай)/iu.test(cl.text)
                         ? "share_mint_tea_hospitality"

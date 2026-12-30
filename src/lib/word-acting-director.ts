@@ -121,7 +121,13 @@ export type ActorBeatKind =
   | "polish_sundial_act"
   | "offer_barley_broth_act"
   | "open_qibla_box_act"
-  | "sweep_sahn_rain_act";
+  | "sweep_sahn_rain_act"
+  | "pour_chamomile_ewer_act"
+  | "gild_scriptorium_act"
+  | "align_sundial_act"
+  | "pour_spearmint_tea_act"
+  | "gild_kufic_folio_act"
+  | "draw_oasis_well_act";
 
 
 export type StageEventKind =
@@ -229,7 +235,13 @@ export type StageEventKind =
   | "silver_sundial_meridian_beam"
   | "barley_broth_hearth_wisps"
   | "qibla_compass_golden_meridian"
-  | "sahn_marble_rain_shimmer";
+  | "sahn_marble_rain_shimmer"
+  | "chamomile_golden_steam_ribbons"
+  | "scriptorium_gold_leaf_motes"
+  | "sundial_meridian_sunbeam_arc"
+  | "mint_tea_steam_arabesques"
+  | "kufic_gold_leaf_motes"
+  | "oasis_well_starlight_ripples";
 
 
 export interface WordActingBeat {
@@ -879,6 +891,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(ментов.*чай|чайник.*мента|поднос.*мента|мента)/iu,
+    actorKind: "pour_spearmint_tea_act",
+    stageKind: "mint_tea_steam_arabesques",
+    priority: 10,
+  },
+  {
+    re: /^(златн.*лист.*куф|куф.*позлат|скриптор.*злат|позлат)/iu,
+    actorKind: "gild_kufic_folio_act",
+    stageKind: "kufic_gold_leaf_motes",
+    priority: 10,
+  },
+  {
+    re: /^(оазис.*кладен|кладен.*ведро|полумесец.*кладен|кладенец)/iu,
+    actorKind: "draw_oasis_well_act",
+    stageKind: "oasis_well_starlight_ripples",
+    priority: 10,
+  },
+  {
     re: /^(кардамон.*кафе|дала|месингов.*дала|налива.*кахуа|кахуа)/iu,
     actorKind: "pour_cardamom_qahwa_act",
     stageKind: "cardamom_qahwa_steam_ribbons",
@@ -924,6 +954,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(калибрир.*мизан|мизан.*пиедест|равновес.*мизан)/iu,
     actorKind: "calibrate_mizan_scale_act",
     stageKind: "mizan_equilibrium_gold_halo",
+    priority: 10,
+  },
+  {
+    re: /^(лайк.*чай|ибрик.*лайк|билков.*ибрик|лайк)/iu,
+    actorKind: "pour_chamomile_ewer_act",
+    stageKind: "chamomile_golden_steam_ribbons",
+    priority: 10,
+  },
+  {
+    re: /^(позлат|злат.*лист|скриптор|калиграф.*позлат)/iu,
+    actorKind: "gild_scriptorium_act",
+    stageKind: "scriptorium_gold_leaf_motes",
+    priority: 10,
+  },
+  {
+    re: /^(слънчев.*часовник|гномон|травертин.*меридиан)/iu,
+    actorKind: "align_sundial_act",
+    stageKind: "sundial_meridian_sunbeam_arc",
     priority: 10,
   },
   {
