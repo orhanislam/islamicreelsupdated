@@ -216,7 +216,9 @@ export type DawahLightingMoodId =
   | "alula_sandstone_amber_observatory"
   | "skopje_mustafa_copper_sanctuary"
   | "razgrad_travertine_amber_dawn"
-  | "chefchaouen_rif_indigo_twilight";
+  | "chefchaouen_rif_indigo_twilight"
+  | "ganja_turquoise_brick_dawn"
+  | "kutahya_cobalt_sanctuary_glow";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -457,6 +459,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "skopje_mustafa_copper_sanctuary",
   "razgrad_travertine_amber_dawn",
   "chefchaouen_rif_indigo_twilight",
+  "ganja_turquoise_brick_dawn",
+  "kutahya_cobalt_sanctuary_glow",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -3560,6 +3564,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.20,
     warmthShift: 0.14,
   },
+  ganja_turquoise_brick_dawn: {
+    id: "ganja_turquoise_brick_dawn",
+    labelBg: "Гянджа Тюркоазена Зора",
+    skyTopTint: "#05141E",
+    skyBottomTint: "#134E4A",
+    accentGlow: "#2DD4BF",
+    shadowTint: "#020A10",
+    fogColor: "rgba(20, 184, 166, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.21,
+    warmthShift: 0.17,
+  },
+  kutahya_cobalt_sanctuary_glow: {
+    id: "kutahya_cobalt_sanctuary_glow",
+    labelBg: "Кютахия Кобалтово Сияние",
+    skyTopTint: "#071024",
+    skyBottomTint: "#1E3A8A",
+    accentGlow: "#F5C76B",
+    shadowTint: "#030712",
+    fogColor: "rgba(37, 99, 235, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.19,
+    warmthShift: 0.19,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -3939,7 +3969,10 @@ export type CinemaTransitionId =
   | "zanjan_soltaniyeh_lattice_unfurl"
   | "razgrad_ibrahim_solar_iris"
   | "aceh_camphor_emerald_veil"
-  | "ahmedabad_jaali_sandstone_unfurl";
+  | "ahmedabad_jaali_sandstone_unfurl"
+  | "ganja_turquoise_octagram_iris"
+  | "kutahya_cobalt_qandil_veil"
+  | "brunei_merbau_sanctuary_unfurl";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -4250,6 +4283,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "razgrad_ibrahim_solar_iris",
   "aceh_camphor_emerald_veil",
   "ahmedabad_jaali_sandstone_unfurl",
+  "ganja_turquoise_octagram_iris",
+  "kutahya_cobalt_qandil_veil",
+  "brunei_merbau_sanctuary_unfurl",
 ] as const;
 
 export interface ShotVisualDNA {

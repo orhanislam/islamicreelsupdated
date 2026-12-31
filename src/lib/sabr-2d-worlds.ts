@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "ganja_turquoise_octagram_iris" ||
+    transition === "kutahya_cobalt_qandil_veil" ||
+    transition === "brunei_merbau_sanctuary_unfurl"
+  ) {
+    base = 2.200; // 132 intermediate frames @ 60fps for Pass 86 Ganja turquoise octagram iris, Kutahya cobalt qandil veil & Brunei merbau sanctuary unfurl
+  } else if (
     transition === "razgrad_ibrahim_solar_iris" ||
     transition === "aceh_camphor_emerald_veil" ||
     transition === "ahmedabad_jaali_sandstone_unfurl"
