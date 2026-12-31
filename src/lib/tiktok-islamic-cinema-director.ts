@@ -1943,7 +1943,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(заварех.*астролаб|заварех.*гипс|заварех.*слънч)/iu.test(cl.text)
+                    ? /(булгар.*астролаб|волжск.*астролаб|булгар.*варов)/iu.test(cl.text)
+                      ? "calibrate_bulgar_limestone_observatory"
+                      : /(гулбарг.*кандил|гулбарг.*фенер|гулбарг.*свод)/iu.test(cl.text)
+                        ? "hoist_gulbarga_vault_qandil_sanctuary"
+                        : /(бахчисарай.*мусхаф|бахчисарай.*плоч|бахчисарай.*аналой)/iu.test(cl.text)
+                          ? "illuminate_bakhchisarai_khan_scriptorium"
+                          : /(заварех.*астролаб|заварех.*гипс|заварех.*слънч)/iu.test(cl.text)
                       ? "calibrate_zavareh_stucco_observatory"
                       : /(манду.*кандил|малва.*кандил|манду.*фенер)/iu.test(cl.text)
                         ? "hoist_mandu_sandstone_qandil_sanctuary"
@@ -2395,7 +2401,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(тетов.*софр|тетов.*ибрик|тетов.*баклав|tetovo.*sofra)/iu.test(cl.text)
+                      ? /(самоков.*софр|самоков.*ибрик|самоков.*халв|байракли.*халв|samokov.*sofra)/iu.test(cl.text)
+                        ? "share_samokov_walnut_halva_hospitality"
+                        : /(тетов.*софр|тетов.*ибрик|тетов.*баклав|tetovo.*sofra)/iu.test(cl.text)
                         ? "share_tetovo_walnut_baklava_hospitality"
                         : /(силистр.*софр|силистр.*халв|силистр.*орех|silistra.*sofra)/iu.test(cl.text)
                           ? "share_silistra_walnut_halva_hospitality"

@@ -470,8 +470,8 @@ async function run() {
     titleText: "Светлината на Джеда, Есауира, Сафранболу и Шахрисабз",
   });
   assert.ok(
-    dense228Plan.beats.length >= 225 && dense228Plan.beats.length <= 268,
-    `Expected Pass 81 denser 456s beat count in [225..268], got ${dense228Plan.beats.length}`,
+    dense228Plan.beats.length >= 225 && dense228Plan.beats.length <= 272,
+    `Expected Pass 81 denser 456s beat count in [225..272], got ${dense228Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

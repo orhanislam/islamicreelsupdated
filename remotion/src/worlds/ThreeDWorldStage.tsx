@@ -702,7 +702,7 @@ const SceneContents: React.FC<{
 
         {(() => {
           const outerLanternKey = `${world}:${cameraMove}:${palette.accent || ""}`;
-          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 34;
+          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 35;
           return (
             <>
         {/* Pass 58: Symmetrical low-poly Al-Quds pierced-brass & olive-glass sanctuary qandil lanterns with C∞ pendulum sway */}
@@ -1340,6 +1340,29 @@ const SceneContents: React.FC<{
                 <octahedronGeometry args={[0.134, 0]} />
                 <meshStandardMaterial
                   color="#B91C1C"
+                  emissive="#F5C76B"
+                  emissiveIntensity={0.98 * qGlow}
+                  metalness={0.48}
+                  roughness={0.16}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+        {/* Pass 92: Symmetrical low-poly Gulbarga Deccan basalt & pierced-emerald sanctuary qandil chandeliers with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 34 && [-2.94, 2.94].map((gx92, gi92) => {
+          const qSway = Math.sin(tSec * 0.85 + gi92 * 2.42) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.16 + gi92 * 1.72);
+          return (
+            <group key={`pass92-gulbarga-qandil-${gi92}`} position={[gx92, 2.44, -6.84]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.042, 0.092, 0.11, 6]} />
+                <meshStandardMaterial color="#605448" metalness={0.44} roughness={0.30} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.135, 0]} />
+                <meshStandardMaterial
+                  color="#0F766E"
                   emissive="#F5C76B"
                   emissiveIntensity={0.98 * qGlow}
                   metalness={0.48}

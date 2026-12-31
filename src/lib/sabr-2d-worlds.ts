@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "bulgar_limestone_octagram_iris" ||
+    transition === "gulbarga_dome_arcade_veil" ||
+    transition === "bakhchisarai_marble_lattice_unfurl"
+  ) {
+    base = 2.400; // 144 intermediate frames @ 60fps for Pass 92 Bulgar limestone octagram iris, Gulbarga dome arcade veil & Bakhchisarai marble lattice unfurl
+  } else if (
     transition === "zavareh_stucco_octagram_iris" ||
     transition === "mandu_sandstone_arch_veil" ||
     transition === "tokat_turquoise_lattice_unfurl"

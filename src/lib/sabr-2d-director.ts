@@ -856,7 +856,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 268;
+    const needTrim = slices.length > 272;
     const isTooShort = shortestDur < 0.68;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
@@ -1977,6 +1977,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "illuminate_tokat_gold_mushaf", prop: "tokat_carved_walnut_mushaf_lectern" },
     { action: "hoist_mandu_sandstone_sanctuary_qandil", prop: "mandu_sandstone_arch_qandil_winch" },
     { action: "offer_tetovo_walnut_baklava_sofra", prop: "tetovo_copper_baklava_sofra" },
+    { action: "calibrate_bulgar_limestone_astrolabe", prop: "bulgar_limestone_astrolabe_plinth" },
+    { action: "pour_samokov_bayrakli_copper_ibrik", prop: "samokov_bayrakli_walnut_ibrik_stand" },
+    { action: "inlay_bakhchisarai_jade_star_tile", prop: "bakhchisarai_jade_tile_bench" },
+    { action: "illuminate_bakhchisarai_gold_mushaf", prop: "bakhchisarai_walnut_mushaf_lectern" },
+    { action: "hoist_gulbarga_vault_sanctuary_qandil", prop: "gulbarga_sandstone_qandil_winch" },
+    { action: "offer_samokov_walnut_halva_sofra", prop: "samokov_hammered_copper_halva_sofra" },
     { action: "carve_qayrawan_teak_minbar_panel", prop: "carved_teak_qayrawan_minbar_bench" },
     { action: "pour_damascus_cardamom_rose_samovar", prop: "engraved_silver_damascus_samovar_stand" },
     { action: "calibrate_samarkand_mural_sextant", prop: "marble_samarkand_sextant_plinth" },
@@ -4169,6 +4175,8 @@ function pickActionAndProp(
     semanticCandidate = { action: "calibrate_silistra_danube_sundial", prop: "silistra_danube_limestone_sundial_plinth" };
   } else if (/(токат.*ибрик|токат.*кахв|токат.*медн|tokat.*ibrik)/iu.test(low)) {
     semanticCandidate = { action: "pour_tokat_copper_kahwa_ibrik", prop: "tokat_hammered_copper_ibrik_stand" };
+  } else if (/(токат.*звезд|гьок.*мозаик|tokat.*turquoise.*tile)/iu.test(low)) {
+    semanticCandidate = { action: "inlay_tokat_gok_turquoise_tile", prop: "tokat_turquoise_tile_bench" };
   } else if (/(токат.*плоч|гьок.*медрес|токат.*тюркоаз|tokat.*tile)/iu.test(low)) {
     semanticCandidate = { action: "inlay_tokat_gok_medrese_tile", prop: "tokat_gok_turquoise_tile_bench" };
   } else if (/(семнан.*мусхаф|семнан.*ръкопис|семнан.*аналой|semnan.*mushaf)/iu.test(low)) {
@@ -4181,14 +4189,24 @@ function pickActionAndProp(
     semanticCandidate = { action: "calibrate_zavareh_stucco_astrolabe", prop: "zavareh_stucco_astrolabe_plinth" };
   } else if (/(тетов.*ибрик|шарен.*ибрик|тетов.*кахв|tetovo.*ibrik)/iu.test(low)) {
     semanticCandidate = { action: "pour_tetovo_painted_copper_ibrik", prop: "tetovo_painted_walnut_ibrik_stand" };
-  } else if (/(токат.*плоч|токат.*тюркоаз|гьок.*мозаик|tokat.*tile)/iu.test(low)) {
-    semanticCandidate = { action: "inlay_tokat_gok_turquoise_tile", prop: "tokat_turquoise_tile_bench" };
   } else if (/(токат.*мусхаф|токат.*аналой|токат.*ръкопис|tokat.*mushaf)/iu.test(low)) {
     semanticCandidate = { action: "illuminate_tokat_gold_mushaf", prop: "tokat_carved_walnut_mushaf_lectern" };
   } else if (/(манду.*кандил|малва.*кандил|манду.*фенер|mandu.*qandil)/iu.test(low)) {
     semanticCandidate = { action: "hoist_mandu_sandstone_sanctuary_qandil", prop: "mandu_sandstone_arch_qandil_winch" };
   } else if (/(тетов.*софр|тетов.*баклав|тетов.*орех|tetovo.*sofra)/iu.test(low)) {
     semanticCandidate = { action: "offer_tetovo_walnut_baklava_sofra", prop: "tetovo_copper_baklava_sofra" };
+  } else if (/(булгар.*астролаб|волжск.*астролаб|булгар.*варов|bulgar.*astrolabe)/iu.test(low)) {
+    semanticCandidate = { action: "calibrate_bulgar_limestone_astrolabe", prop: "bulgar_limestone_astrolabe_plinth" };
+  } else if (/(самоков.*ибрик|байракли.*ибрик|самоков.*кахв|samokov.*ibrik)/iu.test(low)) {
+    semanticCandidate = { action: "pour_samokov_bayrakli_copper_ibrik", prop: "samokov_bayrakli_walnut_ibrik_stand" };
+  } else if (/(бахчисарай.*плоч|бахчисарай.*нефрит|бахчисарай.*мозаик|bakhchisarai.*tile)/iu.test(low)) {
+    semanticCandidate = { action: "inlay_bakhchisarai_jade_star_tile", prop: "bakhchisarai_jade_tile_bench" };
+  } else if (/(бахчисарай.*мусхаф|бахчисарай.*аналой|бахчисарай.*ръкопис|bakhchisarai.*mushaf)/iu.test(low)) {
+    semanticCandidate = { action: "illuminate_bakhchisarai_gold_mushaf", prop: "bakhchisarai_walnut_mushaf_lectern" };
+  } else if (/(гулбарг.*кандил|гулбарг.*свод|гулбарг.*фенер|gulbarga.*qandil)/iu.test(low)) {
+    semanticCandidate = { action: "hoist_gulbarga_vault_sanctuary_qandil", prop: "gulbarga_sandstone_qandil_winch" };
+  } else if (/(самоков.*софр|самоков.*халв|байракли.*халв|samokov.*sofra)/iu.test(low)) {
+    semanticCandidate = { action: "offer_samokov_walnut_halva_sofra", prop: "samokov_hammered_copper_halva_sofra" };
   } else if (/(кайруан.*минбар|тиков.*минбар|резб.*минбар|qayrawan.*minbar)/iu.test(low)) {
     semanticCandidate = { action: "carve_qayrawan_teak_minbar_panel", prop: "carved_teak_qayrawan_minbar_bench" };
   } else if (/(дамаск.*самовар|кардамон.*роз.*чай|сребър.*самовар|damascus.*cardamom.*samovar)/iu.test(low)) {
@@ -5764,6 +5782,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "illuminate_tokat_gold_mushaf",
   "hoist_mandu_sandstone_sanctuary_qandil",
   "offer_tetovo_walnut_baklava_sofra",
+  "calibrate_bulgar_limestone_astrolabe",
+  "pour_samokov_bayrakli_copper_ibrik",
+  "inlay_bakhchisarai_jade_star_tile",
+  "illuminate_bakhchisarai_gold_mushaf",
+  "hoist_gulbarga_vault_sanctuary_qandil",
+  "offer_samokov_walnut_halva_sofra",
   "carve_qayrawan_teak_minbar_panel",
   "pour_damascus_cardamom_rose_samovar",
   "calibrate_samarkand_mural_sextant",
@@ -6626,6 +6650,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "zavareh_stucco_octagram_iris",
     "mandu_sandstone_arch_veil",
     "tokat_turquoise_lattice_unfurl",
+    "bulgar_limestone_octagram_iris",
+    "gulbarga_dome_arcade_veil",
+    "bakhchisarai_marble_lattice_unfurl",
 
     "dissolve",
     "whip_slide",
