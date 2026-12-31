@@ -859,6 +859,30 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 65: Symmetrical low-poly Multan pierced-brass & Kashigari cobalt-glass sanctuary qandil lanterns with C∞ pendulum sway */}
+        {[-2.70, 2.70].map((mx65, mi65) => {
+          const qSway = Math.sin(tSec * 0.84 + mi65 * 2.2) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.04 + mi65 * 1.6);
+          return (
+            <group key={`pass65-multan-qandil-${mi65}`} position={[mx65, 2.26, -6.60]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.040, 0.090, 0.11, 6]} />
+                <meshStandardMaterial color="#D9A441" metalness={0.74} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.126, 0]} />
+                <meshStandardMaterial
+                  color="#60A5FA"
+                  emissive="#1D4ED8"
+                  emissiveIntensity={0.98 * qGlow}
+                  metalness={0.26}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>

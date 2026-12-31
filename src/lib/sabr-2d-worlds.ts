@@ -201,6 +201,12 @@ export function resolveTransitionDurationSec(
   ) {
     base = 1.400; // 84 intermediate frames @ 60fps for Pass 62 Merv observatory armillary iris, Marrakech Koutoubia zellij veil & Sarajevo sebilj copper unfurl
   } else if (
+    transition === "mardin_artuqid_clock_gear_iris" ||
+    transition === "multan_kashigari_cobalt_arch_veil" ||
+    transition === "khiva_itchan_kala_majolica_unfurl"
+  ) {
+    base = 1.500; // 90 intermediate frames @ 60fps for Pass 65 Mardin Artuqid clock gear iris, Multan Kashigari cobalt arch veil & Khiva Itchan Kala majolica unfurl
+  } else if (
     transition === "merv_wisdom_balance_zenith_iris" ||
     transition === "yazd_badgir_turquoise_arch_veil" ||
     transition === "chinguetti_sahara_folio_unfurl"

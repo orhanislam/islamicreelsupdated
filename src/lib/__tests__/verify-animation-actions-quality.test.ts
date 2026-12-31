@@ -256,6 +256,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "illuminate_tabriz_cobalt_gold_mushaf", "hoist_tabriz_cobalt_bronze_qandil", "offer_muscat_kahwa_khalas_sofra",
   "calibrate_merv_hydrostatic_wisdom_scale", "pour_yazd_saffron_pomegranate_samovar", "inlay_bursa_emerald_hexagonal_tile",
   "illuminate_chinguetti_sahara_mushaf", "hoist_yazd_badgir_turquoise_qandil", "offer_chinguetti_mint_tea_dates_sofra",
+  "calibrate_mardin_artuqid_water_clock", "pour_mardin_saffron_cardamom_dallah", "inlay_khiva_majolica_turquoise_tile",
+  "illuminate_harar_acacia_manuscript", "hoist_multan_kashigari_cobalt_qandil", "offer_harar_spiced_qishr_dates_sofra",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [
