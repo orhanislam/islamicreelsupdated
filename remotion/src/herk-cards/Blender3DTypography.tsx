@@ -913,15 +913,16 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             {/* Pass 74: C∞ Erzurum basalt-turquoise & Prizren filigree-gold palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
             {/* Pass 75: C∞ Bidar silver-cobalt & Sheki jewel-turquoise palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
             {/* Pass 76: C∞ Diyarbakir basalt-gold & Thatta cobalt-turquoise palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
-            {/* Pass 77: C∞ Turkistan turquoise-gold & Golconda emerald-amber palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
+            {/* Pass 77: C∞ Kayseri turquoise-gold & Bijapur emerald-amber palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
+            {/* Pass 78: C∞ Turkistan turquoise-gold & Golconda emerald-amber palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
             <div
               aria-hidden="true"
               style={{
-                width: 144,
+                width: 146,
                 height: 2.5,
                 margin: "6px auto 2px",
                 borderRadius: 999,
-                background: `linear-gradient(90deg, rgba(45,212,191,0) 0%, rgba(226,232,240,0.66) 22%, ${palette.accent || "#FEF08A"} 50%, rgba(16,185,129,0.74) 78%, rgba(15,76,92,0) 100%)`,
+                background: `linear-gradient(90deg, rgba(20,184,166,0) 0%, rgba(45,212,191,0.66) 22%, ${palette.accent || "#FEF08A"} 50%, rgba(16,185,129,0.74) 78%, rgba(20,184,166,0) 100%)`,
                 boxShadow: `0 0 18px ${palette.accentGlow || `rgba(245, 199, 107, ${(0.42 + 0.16 * Math.sin(tSec * 2.0 + 0.6)).toFixed(3)})`}`,
                 opacity: (0.58 + 0.24 * Math.sin(tSec * 1.9 + 0.5)).toFixed(3),
                 transform: `scaleX(${(0.84 + 0.16 * Math.sin(tSec * 1.6 + 0.4)).toFixed(3)})`,

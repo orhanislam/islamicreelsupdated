@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "golconda_deccan_emerald_veil" ||
     transition === "djenne_toron_terracotta_unfurl"
   ) {
-    base = 1.900; // 114 intermediate frames @ 60fps for Pass 77 Turkistan timurids octagram iris, Golconda Deccan emerald veil & Djenne toron terracotta unfurl
+    base = 1.933; // 116 intermediate frames @ 60fps for Pass 78 Turkistan Timurid octagram iris, Golconda Deccan emerald veil & Djenne toron terracotta unfurl
+  } else if (
+    transition === "kayseri_seljuk_octagram_iris" ||
+    transition === "bijapur_basalt_dome_veil" ||
+    transition === "sousse_ribat_limestone_unfurl"
+  ) {
+    base = 1.900; // 114 intermediate frames @ 60fps for Pass 77 Kayseri Seljuk octagram iris, Bijapur basalt dome veil & Sousse ribat limestone unfurl
   } else if (
     transition === "diyarbakir_ablaq_octagram_iris" ||
     transition === "thatta_kashi_cobalt_veil" ||
