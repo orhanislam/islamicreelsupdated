@@ -1274,7 +1274,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
             })()}
             {(() => {
               const pedKey = `${beat.world3d || ""}:${beat.realAction || ""}`;
-              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 13;
+              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 14;
               return (
                 <>
             {/* Pass 58: Symmetrical PBR Maragheh basalt & gilded brass mural quadrant pedestals framing sanctuary aisle */}
@@ -1505,19 +1505,38 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
-            {/* Pass 70: Symmetrical PBR Balkh Timurid lapis-limestone & gilded brass meridian astrolabe pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
-            {outerPedestalSlot === 12 && [-2.76, 2.76].map((sx70, si70) => (
-              <group key={`pass70-balkh-astrolabe-${si70}`} position={[sx70, 0, isStudy ? -4.66 : -5.98]}>
+            {/* Pass 70: Symmetrical PBR Qazvin lapis-marble & gilded brass celestial meridian ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 12 && [-2.70, 2.70].map((qx70, qi70) => (
+              <group key={`pass70-qazvin-meridian-${qi70}`} position={[qx70, 0, isStudy ? -4.60 : -5.92]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
+                  <meshStandardMaterial color="#1E3A8A" roughness={0.34} metalness={0.22} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.36, Math.sin(tSec * 0.64 + qi70) * 0.48, 0]}>
+                  <torusGeometry args={[0.140, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F7CE68"
+                    emissive="#14B8A6"
+                    emissiveIntensity={(0.38 + 0.12 * Math.sin(tSec * 2.04 + qi70)) * warmFlicker}
+                    metalness={0.88}
+                    roughness={0.18}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 71: Symmetrical PBR Balkh Timurid lapis-limestone & gilded brass meridian astrolabe pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 13 && [-2.76, 2.76].map((sx71, si71) => (
+              <group key={`pass71-balkh-astrolabe-${si71}`} position={[sx71, 0, isStudy ? -4.66 : -5.98]}>
                 <mesh position={[0, 0.28, 0]}>
                   <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
                   <meshStandardMaterial color="#E2D2B2" roughness={0.36} metalness={0.14} />
                 </mesh>
-                <mesh position={[0, 0.72, 0]} rotation={[0.07 * Math.sin(tSec * 1.34 + si70), Math.sin(tSec * 0.60 + si70) * 0.46, 0]}>
+                <mesh position={[0, 0.72, 0]} rotation={[0.07 * Math.sin(tSec * 1.34 + si71), Math.sin(tSec * 0.60 + si71) * 0.46, 0]}>
                   <torusGeometry args={[0.140, 0.018, 6, 12]} />
                   <meshStandardMaterial
                     color="#F7CE68"
                     emissive="#3B82F6"
-                    emissiveIntensity={(0.38 + 0.12 * Math.sin(tSec * 1.96 + si70)) * warmFlicker}
+                    emissiveIntensity={(0.38 + 0.12 * Math.sin(tSec * 1.96 + si71)) * warmFlicker}
                     metalness={0.88}
                     roughness={0.18}
                   />

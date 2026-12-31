@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "meknes_zellij_arch_veil" ||
     transition === "amasya_timber_lattice_unfurl"
   ) {
-    base = 1.667; // 100 intermediate frames @ 60fps for Pass 70 Balkh lapis astrolabe iris, Meknes zellij arch veil & Amasya timber lattice unfurl
+    base = 1.700; // 102 intermediate frames @ 60fps for Pass 71 Balkh lapis astrolabe iris, Meknes zellij arch veil & Amasya timber lattice unfurl
+  } else if (
+    transition === "qazvin_celestial_meridian_iris" ||
+    transition === "tunis_zaytuna_arch_amber_veil" ||
+    transition === "ghadames_oasis_lattice_unfurl"
+  ) {
+    base = 1.667; // 100 intermediate frames @ 60fps for Pass 70 Qazvin celestial meridian iris, Tunis Zaytuna arch amber veil & Ghadames oasis lattice unfurl
   } else if (
     transition === "samarra_malwiya_spiral_iris" ||
     transition === "kilwa_coral_dome_emerald_veil" ||

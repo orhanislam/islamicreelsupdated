@@ -220,6 +220,9 @@ export type ActorBeatKind =
   | "calibrate_samarra_azimuth_act"
   | "hoist_kilwa_qandil_act"
   | "offer_kilwa_sofra_act"
+  | "calibrate_qazvin_meridian_act"
+  | "hoist_tunis_qandil_act"
+  | "offer_mostar_sofra_act"
   | "calibrate_balkh_astrolabe_act"
   | "hoist_meknes_qandil_act"
   | "offer_kano_sofra_act";
@@ -432,6 +435,9 @@ export type StageEventKind =
   | "samarra_malwiya_azimuth_rings"
   | "kilwa_coral_emerald_qandil_rays"
   | "kilwa_clove_amber_lantern_motes"
+  | "qazvin_celestial_meridian_arcs"
+  | "tunis_zaytuna_amber_qandil_rays"
+  | "mostar_copper_linden_warmth_motes"
   | "balkh_lapis_astrolabe_rings"
   | "meknes_emerald_qandil_rays"
   | "kano_indigo_gold_lantern_motes";
@@ -1707,6 +1713,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(казвин.*меридиан|казвин.*пръстен|тунис.*плоч|qazvin.*meridian)/iu,
+    actorKind: "calibrate_qazvin_meridian_act",
+    stageKind: "qazvin_celestial_meridian_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(тунис.*кандил|зайтуна.*кандил|двор.*кандил|tunis.*qandil)/iu,
+    actorKind: "hoist_tunis_qandil_act",
+    stageKind: "tunis_zaytuna_amber_qandil_rays",
+    priority: 11,
+  },
+  {
+    re: /^(мостар.*софр|мостар.*ибрик|гадамес.*мусхаф|mostar.*sofra)/iu,
+    actorKind: "offer_mostar_sofra_act",
+    stageKind: "mostar_copper_linden_warmth_motes",
+    priority: 10,
+  },
+  {
     re: /^(балх.*астролаб|балх.*лапис|балх.*меридиан|balkh.*astrolabe)/iu,
     actorKind: "calibrate_balkh_astrolabe_act",
     stageKind: "balkh_lapis_astrolabe_rings",
@@ -2022,6 +2046,7 @@ function computeTargetsForBeat(
     case "offer_zabid_sofra_act":
     case "offer_lamu_sofra_act":
     case "offer_kilwa_sofra_act":
+    case "offer_mostar_sofra_act":
     case "offer_kano_sofra_act":
       return {
         gazeTarget: { x: actorX + facing * 124, y: shoulderY + 12 },
@@ -2063,6 +2088,7 @@ function computeTargetsForBeat(
     case "calibrate_rayy_sextant_act":
     case "calibrate_sivas_sundial_act":
     case "calibrate_samarra_azimuth_act":
+    case "calibrate_qazvin_meridian_act":
     case "calibrate_balkh_astrolabe_act":
     case "hoist_edirne_qandil_act":
     case "offer_edirne_sofra_act":
@@ -2141,6 +2167,7 @@ function computeTargetsForBeat(
     case "hoist_zanzibar_qandil_act":
     case "hoist_sivas_qandil_act":
     case "hoist_kilwa_qandil_act":
+    case "hoist_tunis_qandil_act":
     case "hoist_meknes_qandil_act":
     case "pass_lantern_brother":
     case "kindle_mabkhara_act":
