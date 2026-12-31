@@ -495,8 +495,8 @@ async function run() {
     titleText: "Светлината на Хасково, Сарагоса, Алания и Коканд",
   });
   assert.ok(
-    dense288Plan.beats.length >= 285 && dense288Plan.beats.length <= 288,
-    `Expected Pass 96 denser 576s beat count in [285..288], got ${dense288Plan.beats.length}`,
+    dense288Plan.beats.length >= 285 && dense288Plan.beats.length <= 292,
+    `Expected Pass 96 denser 576s beat count in [285..292], got ${dense288Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

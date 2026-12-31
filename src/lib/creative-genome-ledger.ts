@@ -238,7 +238,9 @@ export type DawahLightingMoodId =
   | "kardzhali_rhodope_copper_dawn"
   | "hebron_cobalt_sanctuary_dusk"
   | "zaragoza_alabaster_golden_dawn"
-  | "alanya_terracotta_lantern_dusk";
+  | "alanya_terracotta_lantern_dusk"
+  | "basra_limestone_gold_twilight"
+  | "hyderabad_charminar_jade_nocturne";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -501,6 +503,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "hebron_cobalt_sanctuary_dusk",
   "zaragoza_alabaster_golden_dawn",
   "alanya_terracotta_lantern_dusk",
+  "basra_limestone_gold_twilight",
+  "hyderabad_charminar_jade_nocturne",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -3786,6 +3790,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.22,
     warmthShift: 0.23,
   },
+  basra_limestone_gold_twilight: {
+    id: "basra_limestone_gold_twilight",
+    labelBg: "Басра Варовиков Златен Здрач",
+    skyTopTint: "#08161A",
+    skyBottomTint: "#0F766E",
+    accentGlow: "#F5C76B",
+    shadowTint: "#030B0D",
+    fogColor: "rgba(16, 185, 129, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.24,
+    warmthShift: 0.20,
+  },
+  hyderabad_charminar_jade_nocturne: {
+    id: "hyderabad_charminar_jade_nocturne",
+    labelBg: "Хайдарабад Чарминар Нефритен Ноктюрн",
+    skyTopTint: "#061418",
+    skyBottomTint: "#065F46",
+    accentGlow: "#FDE047",
+    shadowTint: "#03090C",
+    fogColor: "rgba(15, 118, 110, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.22,
+    warmthShift: 0.19,
+  },
   hama_ablaq_amber_dawn: {
     id: "hama_ablaq_amber_dawn",
     labelBg: "Хама Аблак Кехлибарена Зора",
@@ -4302,7 +4332,10 @@ export type CinemaTransitionId =
   | "tozeur_ochre_lattice_unfurl"
   | "zaragoza_alabaster_octagram_iris"
   | "alanya_terracotta_arch_veil"
-  | "kokand_turquoise_lattice_unfurl";
+  | "kokand_turquoise_lattice_unfurl"
+  | "basra_limestone_octagram_iris"
+  | "hyderabad_charminar_dome_veil"
+  | "taiz_ashrafiya_lattice_unfurl";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -4646,6 +4679,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "zaragoza_alabaster_octagram_iris",
   "alanya_terracotta_arch_veil",
   "kokand_turquoise_lattice_unfurl",
+  "basra_limestone_octagram_iris",
+  "hyderabad_charminar_dome_veil",
+  "taiz_ashrafiya_lattice_unfurl",
 ] as const;
 
 export interface ShotVisualDNA {

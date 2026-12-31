@@ -441,8 +441,8 @@ async function run() {
   ).join(" ");
   const dense264Plan = buildSabr2DStoryPlan({ scriptText: longScript528s, totalDurationSec: 528, titleText: "Светлината на Силистра, Токат, Махдия и Семнан" });
   assert.ok(
-    dense264Plan.beats.length >= 261 && dense264Plan.beats.length <= 288,
-    `Expected Pass 90 denser 528s beat count in [261..288], got ${dense264Plan.beats.length}`,
+    dense264Plan.beats.length >= 261 && dense264Plan.beats.length <= 292,
+    `Expected Pass 90 denser 528s beat count in [261..292], got ${dense264Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

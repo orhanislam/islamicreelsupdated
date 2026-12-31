@@ -1943,7 +1943,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(сарагос.*астролаб|алхафер.*астролаб|сарагос.*алабаст)/iu.test(cl.text)
+                    ? /(баср.*астролаб|баср.*варов|шатт.*астролаб)/iu.test(cl.text)
+                      ? "calibrate_basra_limestone_observatory"
+                      : /(хайдарабад.*кандил|чарминар.*кандил|хайдарабад.*фенер)/iu.test(cl.text)
+                        ? "hoist_hyderabad_charminar_qandil_sanctuary"
+                        : /(таиз.*плоч|таиз.*мусхаф|ашрафи.*плоч|баср.*мусхаф)/iu.test(cl.text)
+                          ? "illuminate_taiz_ashrafiya_scriptorium"
+                          : /(сарагос.*астролаб|алхафер.*астролаб|сарагос.*алабаст)/iu.test(cl.text)
                       ? "calibrate_zaragoza_alabaster_observatory"
                       : /(алани.*кандил|алани.*фенер|алани.*теракот|къзъл.*кандил)/iu.test(cl.text)
                         ? "hoist_alanya_terracotta_qandil_sanctuary"
@@ -2425,7 +2431,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(хасков.*софр|хасков.*ибрик|хасков.*халв|ески.*халв|haskovo.*sofra)/iu.test(cl.text)
+                      ? /(сливен.*софр|сливен.*ибрик|сливен.*халв|сливен.*баклав|сливен.*смокин|sliven.*sofra)/iu.test(cl.text)
+                        ? "share_sliven_walnut_fig_hospitality"
+                        : /(хасков.*софр|хасков.*ибрик|хасков.*халв|ески.*халв|haskovo.*sofra)/iu.test(cl.text)
                         ? "share_haskovo_sesame_halva_hospitality"
                         : /(кърджал.*софр|кърджал.*ибрик|кърджал.*баклав|кърджал.*орех|kardzhali.*sofra)/iu.test(cl.text)
                           ? "share_kardzhali_walnut_honey_hospitality"
