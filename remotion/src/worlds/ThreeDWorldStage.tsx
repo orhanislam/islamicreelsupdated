@@ -811,12 +811,36 @@ const SceneContents: React.FC<{
           );
         })}
 
-        {/* Pass 63: Symmetrical low-poly Yazd pierced-copper & turquoise-glass badgir qandil lanterns with C∞ pendulum sway */}
+        {/* Pass 60: Symmetrical low-poly Tabriz pierced-bronze & cobalt-sapphire sanctuary qandil lanterns with C∞ pendulum sway */}
+        {[-2.58, 2.58].map((tx60, ti60) => {
+          const qSway = Math.sin(tSec * 0.92 + ti60 * 2.3) * 0.040;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.18 + ti60 * 1.7);
+          return (
+            <group key={`pass60-tabriz-qandil-${ti60}`} position={[tx60, 2.40, -6.54]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.042, 0.095, 0.11, 6]} />
+                <meshStandardMaterial color="#C9963B" metalness={0.88} roughness={0.20} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.128, 0]} />
+                <meshStandardMaterial
+                  color="#60A5FA"
+                  emissive="#1D4ED8"
+                  emissiveIntensity={0.96 * qGlow}
+                  metalness={0.30}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
+        {/* Pass 64: Symmetrical low-poly Yazd pierced-copper & turquoise-glass badgir qandil lanterns with C∞ pendulum sway */}
         {[-2.64, 2.64].map((yx62, yi62) => {
           const qSway = Math.sin(tSec * 0.86 + yi62 * 2.1) * 0.036;
           const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.08 + yi62 * 1.5);
           return (
-            <group key={`pass63-yazd-qandil-${yi62}`} position={[yx62, 2.24, -6.54]} rotation={[0, 0, qSway]}>
+            <group key={`pass64-yazd-qandil-${yi62}`} position={[yx62, 2.24, -6.54]} rotation={[0, 0, qSway]}>
               <mesh position={[0, 0.15, 0]}>
                 <cylinderGeometry args={[0.040, 0.090, 0.11, 6]} />
                 <meshStandardMaterial color="#C48A56" metalness={0.68} roughness={0.26} />

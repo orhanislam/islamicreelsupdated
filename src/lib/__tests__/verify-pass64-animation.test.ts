@@ -51,10 +51,10 @@ function meanAbsDiff(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
 
 async function run() {
   console.log(
-    "=== Verifying Pass 63 Animation (Merv, Yazd, Bursa & Chinguetti), 100% Zero-Slide Grounding, 100% IK Coverage (188/188), 156-Beat Density, 86f/92f Transitions & Real 60fps MP4 Render ===",
+    "=== Verifying Pass 64 Animation (Merv, Yazd, Bursa & Chinguetti), 100% Zero-Slide Grounding, 100% IK Coverage (191/191), 160-Beat Density, 88f/94f Transitions & Real 60fps MP4 Render ===",
   );
 
-  const pass63SabrActions: readonly Sabr2DActionId[] = [
+  const pass64SabrActions: readonly Sabr2DActionId[] = [
     "calibrate_merv_hydrostatic_wisdom_scale",
     "pour_yazd_saffron_pomegranate_samovar",
     "inlay_bursa_emerald_hexagonal_tile",
@@ -63,7 +63,7 @@ async function run() {
     "offer_chinguetti_mint_tea_dates_sofra",
   ];
 
-  // 1. 60fps kinematic continuity + jerk bound + pixel smoothness for all 6 Pass 63 Sabr 2D actions
+  // 1. 60fps kinematic continuity + jerk bound + pixel smoothness for all 6 Pass 64 Sabr 2D actions
   const floorY = 1480;
   const scale = 1.15;
   const dur = 3.2;
@@ -73,7 +73,7 @@ async function run() {
   let worstDiff = 0;
   let worstId = "";
 
-  for (const act of pass63SabrActions) {
+  for (const act of pass64SabrActions) {
     for (const facing of [1, -1] as const) {
       let prevSk: ReturnType<typeof solveSabr2DStickmanSkeleton> | null = null;
       let prevVel: Array<{ x: number; y: number }> | null = null;
@@ -130,10 +130,10 @@ async function run() {
         }
         prevSk = sk;
       }
-      assert.ok(maxJump < 16, `Pass 63 Sabr action ${act} (facing=${facing}) max 60fps joint jump too large: ${maxJump.toFixed(2)}`);
-      assert.ok(maxJerk < 7.8, `Pass 63 Sabr action ${act} (facing=${facing}) max 60fps jerk too large: ${maxJerk.toFixed(2)}`);
-      assert.ok(totalHandTravel >= 65, `Pass 63 Sabr action ${act} expressive hand travel too low: ${totalHandTravel.toFixed(1)}`);
-      assert.ok(totalTorsoTravel >= 15, `Pass 63 Sabr action ${act} secondary torso motion too low: ${totalTorsoTravel.toFixed(1)}`);
+      assert.ok(maxJump < 16, `Pass 64 Sabr action ${act} (facing=${facing}) max 60fps joint jump too large: ${maxJump.toFixed(2)}`);
+      assert.ok(maxJerk < 7.8, `Pass 64 Sabr action ${act} (facing=${facing}) max 60fps jerk too large: ${maxJerk.toFixed(2)}`);
+      assert.ok(totalHandTravel >= 65, `Pass 64 Sabr action ${act} expressive hand travel too low: ${totalHandTravel.toFixed(1)}`);
+      assert.ok(totalTorsoTravel >= 15, `Pass 64 Sabr action ${act} secondary torso motion too low: ${totalTorsoTravel.toFixed(1)}`);
     }
 
     for (const style of ["cel_outlined", "void_glow"] as const) {
@@ -160,13 +160,13 @@ async function run() {
             worstDiff = d;
             worstId = `${act}:${style}`;
           }
-          assert.ok(d < 2.2, `Pass 63 Sabr action ${act} (${style}) frame jump too large: ${d.toFixed(3)}`);
+          assert.ok(d < 2.2, `Pass 64 Sabr action ${act} (${style}) frame jump too large: ${d.toFixed(3)}`);
         }
         prevPx = px;
       }
     }
   }
-  console.log(`  • All 6 Pass 63 Sabr 2D actions & zero-slide floor-grounded props verified (worst=${worstId}:${worstDiff.toFixed(3)}) ... OK`);
+  console.log(`  • All 6 Pass 64 Sabr 2D actions & zero-slide floor-grounded props verified (worst=${worstId}:${worstDiff.toFixed(3)}) ... OK`);
 
   // 1b. Static hygiene, zero-slide floor-grounding & Remotion TSX AST parse audit
   const rigSrc = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-2d-stickman-rig.ts"), "utf8");
@@ -189,7 +189,7 @@ async function run() {
   const actUnionEnd = rigSrc.indexOf(";", actUnionStart);
   const allSabrActions = [...rigSrc.slice(actUnionStart, actUnionEnd).matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(allSabrActions).size, allSabrActions.length, "Expected 0 duplicate Sabr2DActionId entries");
-  assert.ok(allSabrActions.length >= 431, `Expected >=431 Sabr 2D actions, got ${allSabrActions.length}`);
+  assert.ok(allSabrActions.length >= 437, `Expected >=437 Sabr 2D actions, got ${allSabrActions.length}`);
 
   for (const rel of [
     "remotion/src/SalafiReelComposition.tsx",
@@ -205,7 +205,7 @@ async function run() {
   }
   console.log(`  • Static hygiene, 100% zero-slide & 0-parse-error Remotion TSX audit verified (${allSabrActions.length} unique Sabr 2D actions) ... OK`);
 
-  // 2. Verify 3 Pass 63 86-frame cinema transitions (1.400s @ 60fps) + 0-pop u=0/u=1 boundaries
+  // 2. Verify 3 Pass 64 88-frame cinema transitions (1.400s @ 60fps) + 0-pop u=0/u=1 boundaries
   const prevImg = createCanvas(270, 480);
   const pctx = prevImg.getContext("2d");
   pctx.fillStyle = "#071426";
@@ -218,7 +218,7 @@ async function run() {
   const refNext = new Uint8ClampedArray(nctx.getImageData(0, 0, 270, 480).data);
 
   for (const tr of ["merv_wisdom_balance_zenith_iris", "yazd_badgir_turquoise_arch_veil", "chinguetti_sahara_folio_unfurl"] as const) {
-    assert.equal(resolveTransitionDurationSec(tr, 5.8), 1.433, `Expected 1.433s (86f) for ${tr}`);
+    assert.equal(resolveTransitionDurationSec(tr, 6.0), 1.467, `Expected 1.467s (88f) for ${tr}`);
     assert.ok(isExtendedCinemaTransition(tr), `Expected ${tr} registered in isExtendedCinemaTransition`);
     ctx270.setTransform(1, 0, 0, 1, 0, 0);
     compositeExtendedCinemaTransition({
@@ -243,7 +243,7 @@ async function run() {
     assert.ok(meanAbsDiff(new Uint8ClampedArray(ctx270.getImageData(0, 0, 270, 480).data), refNext) < 1.5, `${tr} u=1 pop`);
   }
 
-  // 3. Verify 2 Pass 63 92-frame Noor optical transitions (1.500s @ 60fps) + strict u=0/u=1 identity & u=0.35 corner isolation
+  // 3. Verify 2 Pass 64 94-frame Noor optical transitions (1.500s @ 60fps) + strict u=0/u=1 identity & u=0.35 corner isolation
   const noorPlan = buildTikTokCinemaPlanDeterministic({
     scenes: [
       { index: 0, startSec: 0, endSec: 4.5, spokenText: "Мервската везна на Ал-Хазини и тюркоазеният кандил на Йезд озаряват спокойната нощ." },
@@ -262,7 +262,7 @@ async function run() {
   const refFullPrev = new Uint8ClampedArray(fp.getImageData(0, 0, 1080, 1920).data);
   const refFullNext = new Uint8ClampedArray(fn.getImageData(0, 0, 1080, 1920).data);
   for (const kind of ["yazd_turquoise_qandil_bloom", "merv_seljuk_meridian_curtain"] as const) {
-    assert.equal(resolveNoorTransitionDurationSec(kind, 5.8), 1.533, `Expected 1.533s (92f) for ${kind}`);
+    assert.equal(resolveNoorTransitionDurationSec(kind, 6.0), 1.567, `Expected 1.567s (94f) for ${kind}`);
     const stage = createCanvas(1080, 1920);
     const sctx = stage.getContext("2d");
 
@@ -284,11 +284,11 @@ async function run() {
       kind,
     });
     const corner = sctx.getImageData(12, 12, 1, 1).data;
-    assert.ok(corner[0] < 40 && corner[2] > 28, `Pass 63 Noor transition ${kind} corner isolation failed at u=0.35`);
+    assert.ok(corner[0] < 40 && corner[2] > 28, `Pass 64 Noor transition ${kind} corner isolation failed at u=0.35`);
   }
-  console.log("  • All 5 Pass 63 optical transitions (86f cinema / 92f Noor) + boundary/corner isolation verified ... OK");
+  console.log("  • All 5 Pass 64 optical transitions (88f cinema / 94f Noor) + boundary/corner isolation verified ... OK");
 
-  // 4. Verify 3 Pass 63 Living Stage events + multi-word phrase sync & 100% IK coverage (188/188) + 0 duplicate switch cases
+  // 4. Verify 3 Pass 64 Living Stage events + multi-word phrase sync & 100% IK coverage (191/191) + 0 duplicate switch cases
   for (const evKind of ["merv_balance_equilibrium_rings", "yazd_turquoise_qandil_rays", "chinguetti_sahara_gold_motes"] as const) {
     const cueSheet = {
       sceneIndex: 0,
@@ -346,12 +346,12 @@ async function run() {
     totalDurationSec: 4.0,
   });
   const mwSheet = multiWordCueMap.get(0);
-  assert.ok(mwSheet, "Expected cue sheet for Pass 63 multi-word phrase test");
+  assert.ok(mwSheet, "Expected cue sheet for Pass 64 multi-word phrase test");
   const kinds = mwSheet!.actorBeats.map((b) => b.kind);
   assert.ok(kinds.includes("calibrate_merv_balance_act"), `Expected calibrate_merv_balance_act, got ${kinds.join(",")}`);
   assert.ok(kinds.includes("hoist_yazd_qandil_act"), `Expected hoist_yazd_qandil_act, got ${kinds.join(",")}`);
   assert.ok(kinds.includes("offer_chinguetti_sofra_act"), `Expected offer_chinguetti_sofra_act, got ${kinds.join(",")}`);
-  assert.ok(mwSheet!.actorBeats.every((b) => Boolean(b.ikHandTarget)), "Expected explicit IK hand targets on all Pass 63 multi-word actor beats");
+  assert.ok(mwSheet!.actorBeats.every((b) => Boolean(b.ikHandTarget)), "Expected explicit IK hand targets on all Pass 64 multi-word actor beats");
 
   const wadSrc = fs.readFileSync(path.join(process.cwd(), "src/lib/word-acting-director.ts"), "utf8");
   const abStart = wadSrc.indexOf("export type ActorBeatKind =");
@@ -364,16 +364,16 @@ async function run() {
   assert.equal(ctCaseArr.length, ctCases.size, "Expected 0 duplicate switch cases in computeTargetsForBeat");
   const missingIk = allBeatKinds.filter((k) => !ctCases.has(k));
   assert.equal(missingIk.length, 0, `Expected 100% IK coverage across all ${allBeatKinds.length} ActorBeatKinds, missing: ${missingIk.join(", ")}`);
-  console.log(`  • All 3 Pass 63 Living Stage events (189) + multi-word sync & 100% IK coverage (${allBeatKinds.length}/${allBeatKinds.length}, 0 duplicate cases) verified ... OK`);
+  console.log(`  • All 3 Pass 64 Living Stage events (192) + multi-word sync & 100% IK coverage (${allBeatKinds.length}/${allBeatKinds.length}, 0 duplicate cases) verified ... OK`);
 
-  // 5. Verify 4 Pass 63 Noor choreographies (incl. 2-actor hospitality) & 4 Real-Action scenes (100% parity)
-  const pass63Chs: readonly ActorChoreographyId[] = [
+  // 5. Verify 4 Pass 64 Noor choreographies (incl. 2-actor hospitality) & 4 Real-Action scenes (100% parity)
+  const pass64Chs: readonly ActorChoreographyId[] = [
     "share_chinguetti_mint_tea_hospitality",
     "calibrate_merv_wisdom_balance_observatory",
     "hoist_yazd_badgir_qandil_courtyard",
     "illuminate_chinguetti_library_scriptorium",
   ];
-  for (const ch of pass63Chs) {
+  for (const ch of pass64Chs) {
     const sks = computeChoreographySkeletons(ch, {
       cx: 540,
       groundY: 1380,
@@ -395,20 +395,20 @@ async function run() {
     ctx270.fillRect(0, 0, 1080, 1920);
     renderSabrSafiChoreography({ ctx: ctx270, choreography: ch, skin: "sabr_rim_lit", cx: 540, groundY: 1380, p: 0.85, tSec: 3.0, shotDurSec: 3.5 });
     const b = new Uint8ClampedArray(ctx270.getImageData(0, 0, 270, 480).data);
-    assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion in Pass 63 choreography ${ch}`);
+    assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion in Pass 64 choreography ${ch}`);
   }
 
-  const pass63Real: readonly RealActionId[] = [
+  const pass64Real: readonly RealActionId[] = [
     "share_chinguetti_tea_brother",
     "hoist_yazd_qandil_hoist",
     "symbolic_merv_wisdom_balance",
     "symbolic_yazd_turquoise_qandil",
   ];
-  assert.ok(ALL_REAL_ACTIONS.length >= 282, `Expected >=282 total real actions, got ${ALL_REAL_ACTIONS.length}`);
+  assert.ok(ALL_REAL_ACTIONS.length >= 286, `Expected >=286 total real actions, got ${ALL_REAL_ACTIONS.length}`);
   assert.equal(HUMAN_REAL_ACTIONS.length + SYMBOLIC_REAL_ACTIONS.length, ALL_REAL_ACTIONS.length, "Expected 100% Real-Action parity");
   assert.equal(mapToSymbolicEquivalent("share_chinguetti_tea_brother"), "symbolic_merv_wisdom_balance");
   assert.equal(mapToSymbolicEquivalent("hoist_yazd_qandil_hoist"), "symbolic_yazd_turquoise_qandil");
-  for (const ra of pass63Real) {
+  for (const ra of pass64Real) {
     ctx270.setTransform(0.25, 0, 0, 0.25, 0, 0);
     ctx270.fillStyle = "#081412";
     ctx270.fillRect(0, 0, 1080, 1920);
@@ -419,33 +419,33 @@ async function run() {
     ctx270.fillRect(0, 0, 1080, 1920);
     renderRealActionScene(ctx270, { action: ra, p: 0.85, localT: 3.0, voiceEnergy: 0.6, palette: MOTION_PALETTES.emerald_royal, groundY: 1134, sceneAlpha: 1 });
     const b = new Uint8ClampedArray(ctx270.getImageData(0, 0, 270, 480).data);
-    assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion in Pass 63 RealAction ${ra}`);
+    assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion in Pass 64 RealAction ${ra}`);
   }
-  console.log(`  • All 4 Pass 63 Noor choreographies (274) & 4 Real-Action scenes (${ALL_REAL_ACTIONS.length}) verified ... OK`);
+  console.log(`  • All 4 Pass 64 Noor choreographies (278) & 4 Real-Action scenes (${ALL_REAL_ACTIONS.length}) verified ... OK`);
 
-  // 6. Verify inventory, 152-beat density & Remotion Pass 63 guards
-  assert.ok(DAWAH_LIGHTING_MOODS.length >= 154, `Expected >=154 Dawah moods, got ${DAWAH_LIGHTING_MOODS.length}`);
-  assert.ok(ALL_CINEMA_TRANSITIONS.length >= 242, `Expected >=242 cinema transitions, got ${ALL_CINEMA_TRANSITIONS.length}`);
-  const longScript312s = Array.from(
-    { length: 160 },
+  // 6. Verify inventory, 152-beat density & Remotion Pass 64 guards
+  assert.ok(DAWAH_LIGHTING_MOODS.length >= 156, `Expected >=156 Dawah moods, got ${DAWAH_LIGHTING_MOODS.length}`);
+  assert.ok(ALL_CINEMA_TRANSITIONS.length >= 245, `Expected >=245 cinema transitions, got ${ALL_CINEMA_TRANSITIONS.length}`);
+  const longScript320s = Array.from(
+    { length: 164 },
     (_, idx) => `Мервската везна на Ал-Хазини, йездският самовар с шафранов нар, бурсенската изумрудена плочка, шингетският мусхаф, йездският тюркоазен кандил и сахарският ментов чай носят барака номер ${idx + 1}.`,
   ).join(" ");
-  const dense156Plan = buildSabr2DStoryPlan({ scriptText: longScript312s, totalDurationSec: 312, titleText: "Светлината на Мерв, Йезд, Бурса и Шингети" });
+  const dense160Plan = buildSabr2DStoryPlan({ scriptText: longScript320s, totalDurationSec: 320, titleText: "Светлината на Мерв, Йезд, Бурса и Шингети" });
   assert.ok(
-    dense156Plan.beats.length >= 153 && dense156Plan.beats.length <= 156,
-    `Expected Pass 63 denser 312s beat count in [153..156], got ${dense156Plan.beats.length}`,
+    dense160Plan.beats.length >= 157 && dense160Plan.beats.length <= 160,
+    `Expected Pass 64 denser 320s beat count in [157..160], got ${dense160Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
-  assert.ok(compSrc.includes("Pass 63: World-aware C∞ Merv Seljuk lapis-gold"));
+  assert.ok(compSrc.includes("Pass 64: World-aware C∞ Merv Seljuk lapis-gold"));
   const typoSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
-  assert.ok(typoSrc.includes("Pass 63: C∞ Merv lapis-gold & Yazd turquoise"));
+  assert.ok(typoSrc.includes("Pass 64: C∞ Merv lapis-gold & Yazd turquoise"));
   const herkSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
-  assert.ok(herkSrc.includes("Pass 63: C∞ Bursa emerald-turquoise & Chinguetti desert-gold shamsa filigree diamond accent"));
+  assert.ok(herkSrc.includes("Pass 64: C∞ Bursa emerald-turquoise & Chinguetti desert-gold shamsa filigree diamond accent"));
   const stage3dSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
-  assert.ok(stage3dSrc.includes("Pass 63: Symmetrical low-poly Yazd pierced-copper & turquoise-glass badgir qandil lanterns"));
+  assert.ok(stage3dSrc.includes("Pass 64: Symmetrical low-poly Yazd pierced-copper & turquoise-glass badgir qandil lanterns"));
   const pbrSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
-  assert.ok(pbrSrc.includes("Pass 63: Symmetrical PBR Merv alabaster-lapis & gilded brass hydrostatic wisdom balance pedestals"));
+  assert.ok(pbrSrc.includes("Pass 64: Symmetrical PBR Merv alabaster-lapis & gilded brass hydrostatic wisdom balance pedestals"));
   const actorSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/actors/Flat2DSilhouettePerson.tsx"), "utf8");
   assert.ok(
     actorSrc.includes("share_chinguetti_tea_brother") &&
@@ -454,17 +454,17 @@ async function run() {
       actorSrc.includes("symbolic_yazd_turquoise_qandil"),
   );
 
-  // 7. Visual contact-sheets & real 86-frame 60fps 1080x1920 MP4 render when PASS63_DUMP_DIR is set
-  const dumpDir = process.env.PASS63_DUMP_DIR;
+  // 7. Visual contact-sheets & real 88-frame 60fps 1080x1920 MP4 render when PASS64_DUMP_DIR is set
+  const dumpDir = process.env.PASS64_DUMP_DIR;
   if (dumpDir) {
     fs.mkdirSync(dumpDir, { recursive: true });
-    // Contact sheet 1: all 6 Pass 63 Sabr 2D actions & zero-slide floor-grounded props
+    // Contact sheet 1: all 6 Pass 64 Sabr 2D actions & zero-slide floor-grounded props
     const sheet = createCanvas(1620, 1920);
     const sctx = sheet.getContext("2d");
     sctx.fillStyle = "#071026";
     sctx.fillRect(0, 0, 1620, 1920);
-    for (let i = 0; i < pass63SabrActions.length; i++) {
-      const act = pass63SabrActions[i];
+    for (let i = 0; i < pass64SabrActions.length; i++) {
+      const act = pass64SabrActions[i];
       const cell = createCanvas(540, 960);
       const cctx = cell.getContext("2d");
       cctx.scale(0.5, 0.5);
@@ -498,15 +498,15 @@ async function run() {
       cctx.fillText(act, 36, 96);
       sctx.drawImage(cell, (i % 3) * 540, Math.floor(i / 3) * 960);
     }
-    fs.writeFileSync(path.join(dumpDir, "pass63_sabr_actions_sheet.png"), sheet.toBuffer("image/png"));
+    fs.writeFileSync(path.join(dumpDir, "pass64_sabr_actions_sheet.png"), sheet.toBuffer("image/png"));
 
     // Contact sheet 2: 4 Noor choreographies + 4 Real-Action scenes
     const sheet2 = createCanvas(1620, 1280);
     const s2 = sheet2.getContext("2d");
     s2.fillStyle = "#060D1A";
     s2.fillRect(0, 0, 1620, 1280);
-    for (let i = 0; i < pass63Chs.length; i++) {
-      const ch = pass63Chs[i];
+    for (let i = 0; i < pass64Chs.length; i++) {
+      const ch = pass64Chs[i];
       const cell = createCanvas(405, 640);
       const c = cell.getContext("2d");
       c.scale(405 / 1080, 640 / 1920);
@@ -520,8 +520,8 @@ async function run() {
       c.fillText(ch, 24, 90);
       s2.drawImage(cell, i * 405, 0);
     }
-    for (let i = 0; i < pass63Real.length; i++) {
-      const ra = pass63Real[i];
+    for (let i = 0; i < pass64Real.length; i++) {
+      const ra = pass64Real[i];
       const cell = createCanvas(405, 640);
       const c = cell.getContext("2d");
       c.scale(405 / 1080, 640 / 1920);
@@ -535,10 +535,10 @@ async function run() {
       c.fillText(ra, 24, 90);
       s2.drawImage(cell, i * 405, 640);
     }
-    fs.writeFileSync(path.join(dumpDir, "pass63_noor_and_real_actions_sheet.png"), sheet2.toBuffer("image/png"));
+    fs.writeFileSync(path.join(dumpDir, "pass64_noor_and_real_actions_sheet.png"), sheet2.toBuffer("image/png"));
 
-    // Real 86-frame 60fps 1080x1920 MP4 render with Pass 63 84f optical transition
-    const seqDir = path.join(dumpDir, "seq86");
+    // Real 88-frame 60fps 1080x1920 MP4 render with Pass 64 84f optical transition
+    const seqDir = path.join(dumpDir, "seq88");
     fs.mkdirSync(seqDir, { recursive: true });
     const fCan = createCanvas(540, 960);
     const fCtx = fCan.getContext("2d");
@@ -552,14 +552,14 @@ async function run() {
       c.fillRect(0, 1480, 1080, 440);
       drawSabr2DStickman(c, { x: 470, floorY: 1480, scale: 1.25, facing: 1, tSec, beatProgress01: p, style: "cel_outlined", action: act, voiceEnergy: 0.5 });
     };
-    for (let fi = 0; fi < 86; fi++) {
+    for (let fi = 0; fi < 88; fi++) {
       const tSec = fi / 60;
       if (fi < 14) {
         paint(fCtx, "calibrate_merv_hydrostatic_wisdom_scale", tSec, fi / 42);
-      } else if (fi < 72) {
-        const u = (fi - 14) / 58;
-        paint(pCan.getContext("2d"), "calibrate_merv_hydrostatic_wisdom_scale", tSec, fi / 72);
-        paint(nCan.getContext("2d"), "hoist_yazd_badgir_turquoise_qandil", tSec, (fi - 14) / 72);
+      } else if (fi < 74) {
+        const u = (fi - 14) / 60;
+        paint(pCan.getContext("2d"), "calibrate_merv_hydrostatic_wisdom_scale", tSec, fi / 74);
+        paint(nCan.getContext("2d"), "hoist_yazd_badgir_turquoise_qandil", tSec, (fi - 14) / 74);
         fCtx.setTransform(1, 0, 0, 1, 0, 0);
         compositeExtendedCinemaTransition({
           ctx: fCtx,
@@ -571,16 +571,16 @@ async function run() {
           drawNextDirect: () => fCtx.drawImage(nCan, 0, 0),
         });
       } else {
-        paint(fCtx, "hoist_yazd_badgir_turquoise_qandil", tSec, (fi - 14) / 72);
+        paint(fCtx, "hoist_yazd_badgir_turquoise_qandil", tSec, (fi - 14) / 74);
       }
       const buf = fCan.toBuffer("image/png");
       fs.writeFileSync(path.join(seqDir, `frame_${String(fi).padStart(4, "0")}.png`), buf);
-      if (fi === 43) {
-        fs.writeFileSync(path.join(dumpDir, "pass63_transition_mid.png"), buf);
+      if (fi === 44) {
+        fs.writeFileSync(path.join(dumpDir, "pass64_transition_mid.png"), buf);
       }
     }
     const ffmpegBin = path.join(process.cwd(), "node_modules/@ffmpeg-installer/linux-x64/ffmpeg");
-    const outMp4 = path.join(dumpDir, "pass63_real_render_60fps.mp4");
+    const outMp4 = path.join(dumpDir, "pass64_real_render_60fps.mp4");
     execFileSync(
       ffmpegBin,
       [
@@ -594,15 +594,15 @@ async function run() {
     );
     const mp4Stat = fs.statSync(outMp4);
     assert.ok(mp4Stat.size > 15000, `Rendered MP4 unexpectedly small: ${mp4Stat.size} bytes`);
-    console.log(`  • Real 86-frame 60fps 1080x1920 MP4 & visual contact sheets rendered (${mp4Stat.size} bytes) ... OK`);
+    console.log(`  • Real 88-frame 60fps 1080x1920 MP4 & visual contact sheets rendered (${mp4Stat.size} bytes) ... OK`);
   }
 
   console.log(
-    `✅ PASS 63 VERIFIED 100% (dense156=${dense156Plan.beats.length} beats, ${allSabrActions.length} unique Sabr actions, 413 zero-slide props, 274 Noor choreographies, ${ALL_REAL_ACTIONS.length} Real-Actions, 189 Living Stage, 100% IK ${allBeatKinds.length}/${allBeatKinds.length}, ${ALL_CINEMA_TRANSITIONS.length}/123 transitions 86f/92f, ${DAWAH_LIGHTING_MOODS.length} Dawah moods)!`,
+    `✅ PASS 64 VERIFIED 100% (dense160=${dense160Plan.beats.length} beats, ${allSabrActions.length} unique Sabr actions, 419 zero-slide props, 278 Noor choreographies, ${ALL_REAL_ACTIONS.length} Real-Actions, 192 Living Stage, 100% IK ${allBeatKinds.length}/${allBeatKinds.length}, ${ALL_CINEMA_TRANSITIONS.length}/125 transitions 88f/94f, ${DAWAH_LIGHTING_MOODS.length} Dawah moods)!`,
   );
 }
 
 run().catch((err) => {
-  console.error("❌ Pass 63 verification failed:", err);
+  console.error("❌ Pass 64 verification failed:", err);
   process.exit(1);
 });

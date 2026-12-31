@@ -789,9 +789,9 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
 function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSlice[] {
   const slices = input.map((s) => ({ ...s }));
 
-  // 1. Split overly long beats (> 1.12s) if under max 156 beats for denser, tighter visual cadence (Pass 63)
+  // 1. Split overly long beats (> 1.12s) if under max 160 beats for denser, tighter visual cadence (Pass 64)
   let guard = 0;
-  while (slices.length < 156 && guard++ < 156) {
+  while (slices.length < 160 && guard++ < 160) {
     let longestIdx = -1;
     let longestDur = 0;
     for (let i = 0; i < slices.length; i++) {
@@ -801,7 +801,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         longestIdx = i;
       }
     }
-    if (longestIdx === -1 || (longestDur <= 1.12 && slices.length >= 4)) break;
+    if (longestIdx === -1 || (longestDur <= 1.10 && slices.length >= 4)) break;
     if (longestDur < 0.78) break;
 
     const target = slices[longestIdx];
@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 0.79s) or exceed max 156 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 0.79s) or exceed max 160 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -856,7 +856,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 156;
+    const needTrim = slices.length > 160;
     const isTooShort = shortestDur < 0.79;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
@@ -1803,6 +1803,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "illuminate_sarajevo_gazi_mushaf", prop: "sarajevo_walnut_mushaf_lectern" },
     { action: "hoist_marrakech_koutoubia_pierced_qandil", prop: "marrakech_koutoubia_qandil_winch" },
     { action: "offer_nizwa_saffron_halwa_sofra", prop: "nizwa_octagonal_halwa_sofra" },
+    { action: "align_merv_sanjar_armillary_sphere", prop: "merv_sanjar_armillary_plinth" },
+    { action: "pour_muscat_copper_luban_dallah", prop: "muscat_copper_luban_brazier" },
+    { action: "carve_aleppo_limestone_muqarnas_arch", prop: "aleppo_limestone_muqarnas_bench" },
+    { action: "illuminate_tabriz_cobalt_gold_mushaf", prop: "tabriz_cobalt_gilding_lectern" },
+    { action: "hoist_tabriz_cobalt_bronze_qandil", prop: "tabriz_cobalt_arch_qandil_winch" },
+    { action: "offer_muscat_kahwa_khalas_sofra", prop: "muscat_brass_kahwa_sofra" },
     { action: "calibrate_merv_hydrostatic_wisdom_scale", prop: "merv_marble_balance_plinth" },
     { action: "pour_yazd_saffron_pomegranate_samovar", prop: "yazd_terracotta_samovar_stand" },
     { action: "inlay_bursa_emerald_hexagonal_tile", prop: "bursa_walnut_tile_workbench" },
@@ -3673,6 +3679,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "hoist_marrakech_koutoubia_pierced_qandil", prop: "marrakech_koutoubia_qandil_winch" };
   } else if (/(низва.*халв|оманск.*халв|шафран.*халв.*софр|nizwa.*halwa.*sofra)/iu.test(low)) {
     semanticCandidate = { action: "offer_nizwa_saffron_halwa_sofra", prop: "nizwa_octagonal_halwa_sofra" };
+  } else if (/(мерв.*армилар|санджар.*армилар|армилар.*сфера|merv.*armillary)/iu.test(low)) {
+    semanticCandidate = { action: "align_merv_sanjar_armillary_sphere", prop: "merv_sanjar_armillary_plinth" };
+  } else if (/(маскат.*лубан|оман.*тамян|маскат.*далла|muscat.*luban.*dallah)/iu.test(low)) {
+    semanticCandidate = { action: "pour_muscat_copper_luban_dallah", prop: "muscat_copper_luban_brazier" };
+  } else if (/(халеб.*мукарнас|алепо.*варовик|халеб.*цитадел|aleppo.*muqarnas)/iu.test(low)) {
+    semanticCandidate = { action: "carve_aleppo_limestone_muqarnas_arch", prop: "aleppo_limestone_muqarnas_bench" };
+  } else if (/(тебриз.*мусхаф|тебриз.*кобалт.*аналой|тебриз.*шамс|tabriz.*mushaf)/iu.test(low)) {
+    semanticCandidate = { action: "illuminate_tabriz_cobalt_gold_mushaf", prop: "tabriz_cobalt_gilding_lectern" };
+  } else if (/(тебриз.*кандил|кобалтов.*кандил|синя.*джамия.*кандил|tabriz.*qandil)/iu.test(low)) {
+    semanticCandidate = { action: "hoist_tabriz_cobalt_bronze_qandil", prop: "tabriz_cobalt_arch_qandil_winch" };
+  } else if (/(маскат.*кахв|оман.*фурм|халас.*фурм|muscat.*kahwa.*sofra)/iu.test(low)) {
+    semanticCandidate = { action: "offer_muscat_kahwa_khalas_sofra", prop: "muscat_brass_kahwa_sofra" };
   } else if (/(мерв.*везна|ал-?хазини|хидростат.*везна|merv.*balance)/iu.test(low)) {
     semanticCandidate = { action: "calibrate_merv_hydrostatic_wisdom_scale", prop: "merv_marble_balance_plinth" };
   } else if (/(йезд.*самовар|шафран.*нар.*чай|йезд.*чай|yazd.*samovar)/iu.test(low)) {
@@ -5086,6 +5104,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "illuminate_sarajevo_gazi_mushaf",
   "hoist_marrakech_koutoubia_pierced_qandil",
   "offer_nizwa_saffron_halwa_sofra",
+  "align_merv_sanjar_armillary_sphere",
+  "pour_muscat_copper_luban_dallah",
+  "carve_aleppo_limestone_muqarnas_arch",
+  "illuminate_tabriz_cobalt_gold_mushaf",
+  "hoist_tabriz_cobalt_bronze_qandil",
+  "offer_muscat_kahwa_khalas_sofra",
   "calibrate_merv_hydrostatic_wisdom_scale",
   "pour_yazd_saffron_pomegranate_samovar",
   "inlay_bursa_emerald_hexagonal_tile",
@@ -5867,6 +5891,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "merv_observatory_armillary_iris",
     "marrakech_koutoubia_zellij_veil",
     "sarajevo_sebilj_copper_unfurl",
+    "merv_armillary_celestial_iris",
+    "tabriz_cobalt_muqarnas_arch_veil",
+    "aleppo_citadel_star_lattice_unfurl",
     "merv_wisdom_balance_zenith_iris",
     "yazd_badgir_turquoise_arch_veil",
     "chinguetti_sahara_folio_unfurl",

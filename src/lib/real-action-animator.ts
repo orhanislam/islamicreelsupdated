@@ -309,6 +309,10 @@ export type RealActionId =
   | "hoist_marrakech_qandil_hoist"
   | "symbolic_merv_brass_armillary"
   | "symbolic_marrakech_koutoubia_qandil"
+  | "share_muscat_kahwa_sofra_brother"
+  | "hoist_tabriz_cobalt_qandil_hoist"
+  | "symbolic_merv_sanjar_armillary"
+  | "symbolic_tabriz_cobalt_qandil"
   | "share_chinguetti_tea_brother"
   | "hoist_yazd_qandil_hoist"
   | "symbolic_merv_wisdom_balance"
@@ -445,6 +449,8 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_tlemcen_amber_qandil",
   "symbolic_merv_brass_armillary",
   "symbolic_marrakech_koutoubia_qandil",
+  "symbolic_merv_sanjar_armillary",
+  "symbolic_tabriz_cobalt_qandil",
   "symbolic_merv_wisdom_balance",
   "symbolic_yazd_turquoise_qandil",
 ];
@@ -598,6 +604,8 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "hoist_tlemcen_qandil_hoist",
   "share_nizwa_halwa_brother",
   "hoist_marrakech_qandil_hoist",
+  "share_muscat_kahwa_sofra_brother",
+  "hoist_tabriz_cobalt_qandil_hoist",
   "share_chinguetti_tea_brother",
   "hoist_yazd_qandil_hoist",
 ];
@@ -883,6 +891,10 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   hoist_marrakech_qandil_hoist: "Начало: вярващият поема коприненото въже при пясъчниковата арка на Кутубия в Маракеш -> Край: издига ажурния шафранено-кехлибарен кандил и топло сияние озарява двора",
   symbolic_merv_brass_armillary: "Начало: селджукски тюркоазен пиедестал от Мерв с гравирана месингова армиларна сфера -> Край: небесните кръгове се завъртат и тюркоазено-златни лъчи озаряват нощта",
   symbolic_marrakech_koutoubia_qandil: "Начало: охра-пясъчникова колона от Кутубия в Маракеш с ажурен месингов и шафранен кандил -> Край: топли шафранено-златни светлинни вълни обливат тихия нощен храм",
+  share_muscat_kahwa_sofra_brother: "Начало: вярващият носи кован омански месингов поднос от Маскат с извита дала с кахва и златни фурми халас -> Край: споделя братското гостоприемство с топлина и барака",
+  hoist_tabriz_cobalt_qandil_hoist: "Начало: вярващият поема плетеното въже до кобалтовата колона на Синята джамия в Тебриз -> Край: издига ажурния бронзов и сапфирено-кобалтов стъклен кандил и топло сияние озарява двора",
+  symbolic_merv_sanjar_armillary: "Начало: лазурно-мраморен пиедестал от обсерваторията на Мерв с месингова армиларна сфера -> Край: златните меридианни пръстени проследяват небесната хармония и лъчи на знанието озаряват нощта",
+  symbolic_tabriz_cobalt_qandil: "Начало: кобалтово-тюркоазена колона от Тебриз с ажурен бронзов и сапфирен кандил -> Край: златно-кобалтови светлинни вълни обливат тихия нощен храм",
   share_chinguetti_tea_brother: "Начало: вярващият носи кован сребърен поднос със сахарски ментов чай и фурми меджул от Шингети -> Край: споделя братското гостоприемство с топлина и барака",
   hoist_yazd_qandil_hoist: "Начало: вярващият поема плетеното въже до глинено-тюркоазената арка на Йезд -> Край: издига медно-тюркоазения кандил и меко сияние озарява двора",
   symbolic_merv_wisdom_balance: "Начало: селджукски алабастрово-лазурен пиедестал от Мерв с месинговата Везна на мъдростта на Ал-Хазини -> Край: двете блюда се уравновесяват в златно-сапфирено сияние на справедливостта",
@@ -1057,6 +1069,8 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
   if (/(тлемсен.*кандил|бронзов.*тлемсен|тюркоаз.*кандил)/i.test(low)) return "symbolic_tlemcen_bronze_qandil";
   if (/(палерм.*астролаб|одрин.*халв|бадем.*халв)/i.test(low)) return "symbolic_palermo_brass_astrolabe";
   if (/(одрин.*кандил|селимие.*кандил|лале.*кандил)/i.test(low)) return "symbolic_edirne_tulip_qandil";
+  if (/(санджар.*армилар|маскат.*кахв|маскат.*лубан|халас.*фурм)/i.test(low)) return "symbolic_merv_sanjar_armillary";
+  if (/(тебриз.*кандил|кобалтов.*кандил|синя.*джамия.*кандил)/i.test(low)) return "symbolic_tabriz_cobalt_qandil";
 
   if (/(фустат.*астролаб|тлемсен.*софр|бадем.*мед.*софр)/i.test(low)) return "symbolic_fustat_brass_astrolabe";
   if (/(тлемсен.*кехлибар.*кандил|подковообраз.*кедров.*кандил|кедров.*кандил)/i.test(low)) return "symbolic_tlemcen_amber_qandil";
@@ -1083,6 +1097,10 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
       return "symbolic_palermo_brass_astrolabe";
     case "hoist_edirne_tulip_qandil_hoist":
       return "symbolic_edirne_tulip_qandil";
+    case "share_muscat_kahwa_sofra_brother":
+      return "symbolic_merv_sanjar_armillary";
+    case "hoist_tabriz_cobalt_qandil_hoist":
+      return "symbolic_tabriz_cobalt_qandil";
     case "share_sanaa_sidr_sofra_brother":
       return "symbolic_toledo_brass_astrolabe";
     case "hoist_tlemcen_bronze_qandil_hoist":
@@ -21791,6 +21809,248 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       ctx.fill();
       ctx.restore();
       drawFloorRipples(ctx, cx, groundY, 280 * (0.28 + 0.72 * bloom), 4, localT, pal, 0.48 * sceneAlpha);
+      break;
+    }
+
+    case "share_muscat_kahwa_sofra_brother": {
+      const approach = smoothstep(clamp01(p / 0.40));
+      const offer = smoothstep(clamp01((p - 0.36) / 0.32));
+      const barakah = smoothstep(clamp01((p - 0.56) / 0.36));
+      const hostX = lerp(cx - 196, cx - 86, approach);
+      const guestX = cx + 106;
+      const hostRig: PoseRig = {
+        ...POSE_GIVE_HANDOFF,
+        pelvisDrop: lerp(2, 6, offer),
+        torsoLean: lerp(0.06, 0.16, offer),
+        headTilt: lerp(0.04, 0.10, offer),
+        lShoulder: lerp(0.36, 0.74, offer),
+        lElbow: lerp(0.64, 0.48, offer),
+        rShoulder: lerp(0.52, 0.94, offer),
+        rElbow: lerp(0.60, 0.42, offer),
+        breath: Math.sin(localT * 2.4) * (1 + voiceEnergy * 0.4),
+      };
+      const guestRig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: lerp(2, 5, offer),
+        torsoLean: lerp(0.04, 0.14, offer),
+        headTilt: lerp(0.04, 0.09, offer),
+        lShoulder: lerp(0.20, 0.68, offer),
+        lElbow: lerp(0.52, 0.48, offer),
+        rShoulder: lerp(0.26, 0.84, offer),
+        rElbow: lerp(0.54, 0.44, offer),
+        breath: Math.sin(localT * 2.3 + 0.7) * 0.9,
+      };
+      const handoffU = smoothstep(clamp01((p - 0.42) / 0.30));
+      const gx = lerp(hostX + 74, guestX - 68, handoffU);
+      const gy = groundY - 148 - Math.sin(handoffU * Math.PI) * 18;
+      drawSoftGlow(ctx, (hostX + guestX) * 0.5, gy, 130 + barakah * 88, pal, (0.20 + 0.36 * barakah) * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: hostX,
+        groundY,
+        scale: 1.05,
+        facing: 1,
+        rig: hostRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      drawArticulatedKinematicsPerson(ctx, {
+        x: guestX,
+        groundY,
+        scale: 1.05,
+        facing: -1,
+        rig: guestRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Hammered Muscat brass tray with Omani kahwa dallah & golden Khalas dates
+      ctx.fillStyle = "#D9A441";
+      ctx.strokeStyle = "#FEF3C7";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(gx, gy + 10, 32, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#B87333";
+      ctx.beginPath();
+      ctx.ellipse(gx - 12, gy - 2, 7.5, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = "#B45309";
+        ctx.beginPath();
+        ctx.ellipse(gx + 5 + i * 7, gy + 3 - (i === 1 ? 3 : 0), 4.2, 2.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, (hostX + guestX) * 0.5, groundY, 240 * (0.25 + 0.75 * barakah), 3, localT, pal, 0.34 * sceneAlpha);
+      break;
+    }
+
+    case "hoist_tabriz_cobalt_qandil_hoist": {
+      const hoist = smoothstep(clamp01((p - 0.14) / 0.68));
+      const bloom = smoothstep(clamp01((p - 0.42) / 0.50));
+      const pulse = 0.84 + 0.16 * Math.sin(localT * 3.0);
+      const actorX = cx - 84;
+      const postX = cx + 92;
+      const hookY = groundY - 266;
+      const qx = postX - 36;
+      const qy = lerp(groundY - 142, hookY + 40, hoist);
+      const actorRig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: lerp(3, 8, Math.sin(hoist * Math.PI)),
+        torsoLean: lerp(0.04, -0.08, hoist),
+        headTilt: lerp(-0.06, -0.22, hoist),
+        lShoulder: lerp(0.95, 1.32, hoist),
+        lElbow: lerp(0.42, 0.28, hoist),
+        rShoulder: lerp(1.22, 0.88, hoist),
+        rElbow: lerp(0.36, 0.56, hoist),
+        breath: Math.sin(localT * 2.4) * (1 + voiceEnergy * 0.35),
+      };
+      drawSoftGlow(ctx, qx, qy, 130 + bloom * 135, pal, (0.20 + 0.42 * bloom * pulse) * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: actorX,
+        groundY,
+        scale: 1.05,
+        facing: 1,
+        rig: actorRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Grounded Tabriz Blue Mosque cobalt-tiled sanctuary pillar
+      ctx.fillStyle = "#D2C3A6";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.4;
+      ctx.fillRect(postX - 24, groundY - 20, 48, 20);
+      ctx.strokeRect(postX - 24, groundY - 20, 48, 20);
+      ctx.fillRect(postX - 13, hookY, 26, groundY - 20 - hookY);
+      ctx.strokeRect(postX - 13, hookY, 26, groundY - 20 - hookY);
+      ctx.fillStyle = "#1D4ED8";
+      ctx.fillRect(postX - 13, hookY + 52, 26, 30);
+      ctx.fillStyle = "#2DD4BF";
+      ctx.fillRect(postX - 13, hookY + 62, 26, 10);
+      // Curved brass hoist arm + braided pulley rope
+      ctx.strokeStyle = "#C9963B";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(postX, hookY + 8);
+      ctx.quadraticCurveTo(postX - 18, hookY - 14, qx, hookY + 6);
+      ctx.lineTo(qx, qy - 22);
+      ctx.stroke();
+      ctx.strokeStyle = "#E7D3A6";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(postX - 8, hookY + 14);
+      ctx.lineTo(actorX + 54, groundY - 184);
+      ctx.stroke();
+      // Pierced bronze & sapphire-cobalt glass qandil
+      ctx.fillStyle = "#1D4ED8";
+      ctx.strokeStyle = "#F5C76B";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(qx, qy, 20, 26, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#FEF9C3";
+      ctx.globalAlpha = sceneAlpha * (0.52 + 0.44 * bloom) * pulse;
+      ctx.beginPath();
+      ctx.ellipse(qx, qy, 8, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawFloorRipples(ctx, qx, groundY, 250 * (0.28 + 0.72 * bloom), 4, localT, pal, 0.42 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_merv_sanjar_armillary": {
+      const bloom = smoothstep(clamp01((p - 0.06) / 0.80));
+      const pulse = 0.84 + 0.16 * Math.sin(localT * 2.8);
+      const hubY = groundY - 196;
+      drawSoftGlow(ctx, cx, hubY, 158 + bloom * 144, pal, (0.24 + 0.42 * bloom * pulse) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Grounded Merv lapis-marble pedestal
+      ctx.fillStyle = "#D8CFC0";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(cx - 52, groundY - 26, 104, 26, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#1E3A8A";
+      ctx.fillRect(cx - 32, groundY - 122, 64, 96);
+      ctx.strokeRect(cx - 32, groundY - 122, 64, 96);
+      ctx.fillStyle = "#2DD4BF";
+      ctx.fillRect(cx - 32, groundY - 82, 64, 16);
+      // Grounded brass support stem
+      ctx.fillStyle = "#C9963B";
+      ctx.fillRect(cx - 10, hubY + 42, 20, groundY - 122 - (hubY + 42) + 2);
+      ctx.strokeRect(cx - 10, hubY + 42, 20, groundY - 122 - (hubY + 42) + 2);
+      // Rotating multi-ring Merv brass armillary sphere
+      const tilt = 0.30 + bloom * 0.55;
+      ctx.strokeStyle = "#F5C76B";
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.arc(cx, hubY, 44, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(cx, hubY, 42, 18, tilt, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "#38BDF8";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(cx, hubY, 42, 16, -tilt * 0.85, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#FEF9C3";
+      ctx.globalAlpha = sceneAlpha * (0.55 + 0.43 * bloom) * pulse;
+      ctx.beginPath();
+      ctx.arc(cx, hubY, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 278 * (0.28 + 0.72 * bloom), 4, localT, pal, 0.46 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_tabriz_cobalt_qandil": {
+      const bloom = smoothstep(clamp01((p - 0.06) / 0.80));
+      const pulse = 0.82 + 0.18 * Math.sin(localT * 3.0);
+      const qandilY = groundY - 186;
+      drawSoftGlow(ctx, cx, qandilY, 162 + bloom * 154, pal, (0.26 + 0.44 * bloom * pulse) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#D2C3A6";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(cx - 48, groundY - 92, 96, 92, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#1D4ED8";
+      ctx.fillRect(cx - 48, groundY - 60, 96, 24);
+      ctx.fillStyle = "#2DD4BF";
+      ctx.fillRect(cx - 48, groundY - 52, 96, 8);
+      ctx.fillStyle = "#D9A441";
+      ctx.beginPath();
+      ctx.roundRect(cx - 12, qandilY + 26, 24, groundY - 92 - (qandilY + 26) + 2, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#1D4ED8";
+      ctx.beginPath();
+      ctx.ellipse(cx, qandilY, 26, 32, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#FEF9C3";
+      ctx.globalAlpha = sceneAlpha * (0.50 + 0.48 * bloom) * pulse;
+      ctx.beginPath();
+      ctx.ellipse(cx, qandilY, 11, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 282 * (0.28 + 0.72 * bloom), 4, localT, pal, 0.48 * sceneAlpha);
       break;
     }
 

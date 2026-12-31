@@ -1340,19 +1340,19 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
-            {/* Pass 63: Symmetrical PBR Merv alabaster-lapis & gilded brass hydrostatic wisdom balance pedestals framing sanctuary aisle */}
-            {[-2.68, 2.68].map((mx62, mi62) => (
-              <group key={`pass63-merv-balance-${mi62}`} position={[mx62, 0, isStudy ? -4.60 : -5.92]}>
+            {/* Pass 64: Symmetrical PBR Merv alabaster-lapis & gilded brass hydrostatic wisdom balance pedestals framing sanctuary aisle */}
+            {[-2.68, 2.68].map((mx64, mi64) => (
+              <group key={`pass64-merv-balance-${mi64}`} position={[mx64, 0, isStudy ? -4.60 : -5.92]}>
                 <mesh position={[0, 0.28, 0]}>
                   <cylinderGeometry args={[0.082, 0.112, 0.56, 8]} />
                   <meshStandardMaterial color="#CBD5E1" roughness={0.38} metalness={0.16} />
                 </mesh>
-                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.4 + mi62), Math.sin(tSec * 0.66 + mi62) * 0.42, 0]}>
+                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.4 + mi64), Math.sin(tSec * 0.66 + mi64) * 0.42, 0]}>
                   <torusGeometry args={[0.136, 0.018, 6, 12]} />
                   <meshStandardMaterial
                     color="#F7CE68"
                     emissive="#3B82F6"
-                    emissiveIntensity={(0.36 + 0.12 * Math.sin(tSec * 2.04 + mi62)) * warmFlicker}
+                    emissiveIntensity={(0.36 + 0.12 * Math.sin(tSec * 2.04 + mi64)) * warmFlicker}
                     metalness={0.88}
                     roughness={0.18}
                   />
@@ -1372,6 +1372,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     color="#F5C76B"
                     emissive="#38BDF8"
                     emissiveIntensity={(0.38 + 0.12 * Math.sin(tSec * 2.06 + ti60)) * warmFlicker}
+                    metalness={0.88}
+                    roughness={0.18}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 60: Symmetrical PBR Merv lapis-marble & gilded brass armillary pedestals framing sanctuary aisle */}
+            {[-2.62, 2.62].map((tx60, ti60) => (
+              <group key={`pass60-merv-armillary-${ti60}`} position={[tx60, 0, isStudy ? -4.58 : -5.88]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
+                  <meshStandardMaterial color="#1D4ED8" roughness={0.32} metalness={0.26} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.44, Math.sin(tSec * 0.72 + ti60) * 0.48, 0]}>
+                  <torusGeometry args={[0.140, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F5C76B"
+                    emissive="#2563EB"
+                    emissiveIntensity={(0.38 + 0.12 * Math.sin(tSec * 2.08 + ti60)) * warmFlicker}
                     metalness={0.88}
                     roughness={0.18}
                   />

@@ -205,7 +205,7 @@ export function resolveTransitionDurationSec(
     transition === "yazd_badgir_turquoise_arch_veil" ||
     transition === "chinguetti_sahara_folio_unfurl"
   ) {
-    base = 1.433; // 86 intermediate frames @ 60fps for Pass 63 Merv wisdom balance zenith iris, Yazd badgir turquoise arch veil & Chinguetti Sahara folio unfurl
+    base = 1.467; // 88 intermediate frames @ 60fps for Pass 64 Merv wisdom balance zenith iris, Yazd badgir turquoise arch veil & Chinguetti Sahara folio unfurl
   } else if (
     transition === "fustat_astrolabe_azimuth_iris" ||
     transition === "tlemcen_horseshoe_lantern_veil" ||
@@ -213,6 +213,9 @@ export function resolveTransitionDurationSec(
   ) {
     base = 1.367; // 82 intermediate frames @ 60fps for Pass 61 Fustat astrolabe azimuth iris, Tlemcen horseshoe lantern veil & Kashan lusterware star unfurl
   } else if (
+    transition === "merv_armillary_celestial_iris" ||
+    transition === "tabriz_cobalt_muqarnas_arch_veil" ||
+    transition === "aleppo_citadel_star_lattice_unfurl" ||
     transition === "palermo_astrolabe_celestial_iris" ||
     transition === "sanaa_qamariya_stained_arch_veil" ||
     transition === "timbuktu_sankore_parchment_unfurl"

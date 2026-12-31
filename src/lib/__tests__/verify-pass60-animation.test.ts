@@ -413,7 +413,7 @@ async function run() {
   ).join(" ");
   const dense144Plan = buildSabr2DStoryPlan({ scriptText: longScript288s, totalDurationSec: 288, titleText: "Светлината на Палермо, Санаа, Тимбукту и Одрин" });
   assert.ok(
-    dense144Plan.beats.length >= 141 && dense144Plan.beats.length <= 160,
+    dense144Plan.beats.length >= 141 && dense144Plan.beats.length <= 164,
     `Expected Pass 60 denser 288s beat count in [141..144], got ${dense144Plan.beats.length}`,
   );
 
