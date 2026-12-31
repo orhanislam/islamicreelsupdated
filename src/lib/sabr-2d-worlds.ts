@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "bidar_silver_octagram_iris" ||
+    transition === "sheki_shebeke_prism_veil" ||
+    transition === "srinagar_walnut_khatamband_unfurl"
+  ) {
+    base = 1.800; // 108 intermediate frames @ 60fps for Pass 74 Bidar silver octagram iris, Sheki shebeke prism veil & Srinagar walnut khatamband unfurl
+  } else if (
     transition === "ghazni_marble_octagram_iris" ||
     transition === "tetouan_zellij_horseshoe_veil" ||
     transition === "diriyah_najdi_crenellation_unfurl"

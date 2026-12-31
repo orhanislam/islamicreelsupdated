@@ -274,6 +274,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "illuminate_djerba_whitewashed_mushaf_lectern", "hoist_nablus_olive_glass_sanctuary_qandil", "offer_shibam_date_honey_qishr_sofra",
   "calibrate_ghazni_marble_celestial_astrolabe", "pour_diriyah_brass_cardamom_dallah", "inlay_tetouan_turquoise_zellij_panel",
   "illuminate_sohar_frankincense_mushaf", "hoist_tetouan_andalusian_qandil", "offer_sohar_halwa_kahwa_sofra",
+  "calibrate_bidar_silver_bidri_astrolabe", "pour_srinagar_copper_kahwa_samovar", "inlay_sheki_stained_shebeke_lattice",
+  "illuminate_derbent_caspian_mushaf", "hoist_sheki_jewel_sanctuary_qandil", "offer_srinagar_walnut_kahwa_sofra",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [
