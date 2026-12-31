@@ -1943,7 +1943,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(туркестан.*астролаб|туркестан.*тимурид|туркестан.*тюркоаз)/iu.test(cl.text)
+                    ? /(баку.*астролаб|ширваншах.*астролаб|баку.*каспий)/iu.test(cl.text)
+                      ? "calibrate_baku_shirvanshah_observatory"
+                      : /(момбас.*кандил|момбас.*корал|суахили.*кандил)/iu.test(cl.text)
+                        ? "hoist_mombasa_coral_qandil_sanctuary"
+                        : /(ташкент.*мусхаф|хазрати.*мусхаф|ташкент.*аналой)/iu.test(cl.text)
+                          ? "illuminate_tashkent_hazrati_scriptorium"
+                          : /(туркестан.*астролаб|туркестан.*тимурид|туркестан.*тюркоаз)/iu.test(cl.text)
                       ? "calibrate_turkistan_timurid_observatory"
                       : /(голконда.*кандил|голконда.*декан|голконда.*фенер)/iu.test(cl.text)
                         ? "hoist_golconda_deccan_qandil_sanctuary"
@@ -2317,7 +2323,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(казан.*софр|казан.*самовар|казан.*мед|kazan.*sofra)/iu.test(cl.text)
+                      ? /(баку.*софр|баку.*самовар|баку.*пахлав|baku.*sofra)/iu.test(cl.text)
+                        ? "share_baku_saffron_pakhlava_hospitality"
+                        : /(казан.*софр|казан.*самовар|казан.*мед|kazan.*sofra)/iu.test(cl.text)
                         ? "share_kazan_samovar_honey_hospitality"
                         : /(травник.*софр|травник.*джезв|травник.*баклав|travnik.*sofra)/iu.test(cl.text)
                         ? "share_travnik_walnut_djezva_hospitality"

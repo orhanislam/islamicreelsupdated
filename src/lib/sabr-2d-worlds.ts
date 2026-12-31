@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "baku_shirvanshah_octagram_iris" ||
+    transition === "mombasa_swahili_coral_veil" ||
+    transition === "tashkent_hazrati_majolica_unfurl"
+  ) {
+    base = 1.967; // 118 intermediate frames @ 60fps for Pass 79 Baku Shirvanshah octagram iris, Mombasa Swahili coral veil & Tashkent Hazrati majolica unfurl
+  } else if (
     transition === "turkistan_timurid_octagram_iris" ||
     transition === "golconda_deccan_emerald_veil" ||
     transition === "djenne_toron_terracotta_unfurl"
