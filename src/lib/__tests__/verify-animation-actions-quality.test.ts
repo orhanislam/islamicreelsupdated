@@ -217,7 +217,7 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "calibrate_cordoba_brass_sundial", "pour_damascus_orange_blossom_ewer", "inlay_cedar_muqarnas_star",
   "unfurl_kufic_scroll_lectern", "hoist_cordoba_crescent_qandil", "serve_warm_pistachio_halwa_sofra",
   "pour_cardamom_rose_dallah", "polish_bukhara_turquoise_dome_finial", "inscribe_cordoba_gold_thuluth_panel",
-  "hoist_damascus_amber_qandil", "water_courtyard_citrus_sapling", "offer_warm_honey_sesame_halwa_tray",
+  "hoist_damascus_amber_qandil", "offer_warm_honey_sesame_halwa_tray",
   "tune_fez_brass_water_astrolabe", "pour_aleppo_pomegranate_sherbet_urn", "carve_fez_zellige_star_plaque",
   "illuminate_maghribi_mushaf_desk", "hoist_qarawiyyin_bronze_fanous", "offer_warm_almond_briouat_sofra",
   "carve_cordoba_alabaster_arch", "pour_clove_orange_tea_samovar", "adjust_baghdad_water_astrolabe",
@@ -270,6 +270,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "illuminate_ghadames_oasis_parchment_mushaf", "hoist_tunis_zaytuna_courtyard_qandil", "offer_mostar_walnut_baklava_tea_sofra",
   "calibrate_balkh_lapis_meridian_astrolabe", "pour_amasya_copper_mint_samovar", "inlay_meknes_emerald_zellij_arch",
   "illuminate_kano_indigo_manuscript", "hoist_meknes_bab_mansour_qandil", "offer_kano_ginger_dates_sofra",
+  "calibrate_divrigi_carved_sandstone_sundial", "pour_shibam_earthen_spiced_qishr_dallah", "inlay_djerba_turquoise_courtyard_arch_tile",
+  "illuminate_djerba_whitewashed_mushaf_lectern", "hoist_nablus_olive_glass_sanctuary_qandil", "offer_shibam_date_honey_qishr_sofra",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [

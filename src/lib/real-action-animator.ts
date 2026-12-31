@@ -344,7 +344,11 @@ export type RealActionId =
   | "share_kano_ginger_brother"
   | "hoist_meknes_qandil_hoist"
   | "symbolic_balkh_lapis_astrolabe"
-  | "symbolic_meknes_emerald_qandil";
+  | "symbolic_meknes_emerald_qandil"
+  | "share_shibam_qishr_brother"
+  | "hoist_nablus_qandil_hoist"
+  | "symbolic_divrigi_sandstone_sundial"
+  | "symbolic_nablus_olive_qandil";
 
 export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_storm_to_sunlight",
@@ -495,6 +499,8 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_tunis_zaytuna_qandil",
   "symbolic_balkh_lapis_astrolabe",
   "symbolic_meknes_emerald_qandil",
+  "symbolic_divrigi_sandstone_sundial",
+  "symbolic_nablus_olive_qandil",
 ];
 
 export const HUMAN_REAL_ACTIONS: RealActionId[] = [
@@ -664,6 +670,8 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "hoist_tunis_zaytuna_qandil",
   "share_kano_ginger_brother",
   "hoist_meknes_qandil_hoist",
+  "share_shibam_qishr_brother",
+  "hoist_nablus_qandil_hoist",
 ];
 
 export const ALL_REAL_ACTIONS: RealActionId[] = [...HUMAN_REAL_ACTIONS, ...SYMBOLIC_REAL_ACTIONS];
@@ -983,6 +991,10 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   hoist_meknes_qandil_hoist: "Начало: вярващият поема златното плетено въже при изумрудената арка Баб Мансур в Мекнес -> Край: издига ажурния изумруден кандил и меко сияние озарява двора",
   symbolic_balkh_lapis_astrolabe: "Начало: тимуридски варовиков пиедестал от Балх с лапис фриз и златен меридианен астролаб -> Край: златни и лазурни лъчи на знанието озаряват тихия двор",
   symbolic_meknes_emerald_qandil: "Начало: изумрудено-зелиджен пиедестал от Мекнес с месингов ствол и ажурен кандил -> Край: изумрудено-златни светлинни вълни обливат спокойната нощ",
+  share_shibam_qishr_brother: "Начало: вярващият носи кован месингов поднос от Шибам с топъл подправен кишр, сидров мед и фурми -> Край: споделя братското гостоприемство с топлина и барака",
+  hoist_nablus_qandil_hoist: "Начало: вярващият поема плетеното златно въже при варовиковата колонада в Наблус -> Край: издига маслинено-изумрудения стъклен кандил и меко сияние озарява двора",
+  symbolic_divrigi_sandstone_sundial: "Начало: селджукски резбован пясъчников пиедестал от Дивриги със златен слънчев гномон -> Край: кехлибарено-тюркоазени слънчеви лъчи отмерват вечната хармония",
+  symbolic_nablus_olive_qandil: "Начало: светловаровиков пиедестал от Наблус с маслинов фриз и месингов ажурен кандил -> Край: маслинено-златни светлинни вълни обливат спокойната нощ",
 };
 
 // Strict Salafi Aqeedah regexes: NEVER depict Prophets, Angels, or noble Sahabah (Companions) as human silhouettes!
@@ -1030,6 +1042,11 @@ export function isSymbolicAction(id: RealActionId): boolean {
 export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealActionId {
   if (isSymbolicAction(action)) return action;
   const low = text.toLowerCase();
+  // Specific heritage city symbolic overrides (evaluated before generic keyword fallbacks)
+  if (/(дивриги.*часов|дивриги.*пясъч|шибам.*софр|шибам.*кишр|джерб.*плоч|джерб.*мусхаф)/i.test(low)) return "symbolic_divrigi_sandstone_sundial";
+  if (/(наблус.*кандил|маслинов.*кандил.*наблус|наблус.*арк)/i.test(low)) return "symbolic_nablus_olive_qandil";
+  if (/(балх.*астролаб|балх.*лапис|балх.*меридиан|кано.*софр|кано.*джинджиф)/i.test(low)) return "symbolic_balkh_lapis_astrolabe";
+  if (/(мекнес.*кандил|баб.*мансур.*кандил|мекнес.*зелидж)/i.test(low)) return "symbolic_meknes_emerald_qandil";
   if (/(рахл|поставк.*коран|отвар.*мусхаф)/i.test(low)) return "symbolic_rahle_mushaf_bloom";
   if (/(ведро|кладенец.*вода|издиг.*вода)/i.test(low)) return "symbolic_well_bucket_rising";
   if (/(астролаб|звездн.*пръстен|михраб.*звезд)/i.test(low)) return "symbolic_mihrab_celestial_astrolabe";
@@ -1177,8 +1194,16 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
   if (/(килуа.*кандил|хусуни.*кандил|корал.*купол.*килуа)/i.test(low)) return "symbolic_kilwa_coral_qandil";
   if (/(казвин.*меридиан|казвин.*пръстен|мостар.*ибрик|мостар.*софр|тунис.*плоч|гадамес.*мусхаф)/i.test(low)) return "symbolic_qazvin_meridian_ring";
   if (/(тунис.*кандил|зайтуна.*кандил|двор.*кандил.*тунис)/i.test(low)) return "symbolic_tunis_zaytuna_qandil";
+  if (/(балх.*астролаб|балх.*лапис|балх.*меридиан|кано.*софр|кано.*джинджиф)/i.test(low)) return "symbolic_balkh_lapis_astrolabe";
+  if (/(мекнес.*кандил|баб.*мансур.*кандил|мекнес.*зелидж)/i.test(low)) return "symbolic_meknes_emerald_qandil";
+  if (/(дивриги.*часов|дивриги.*пясъч|шибам.*софр|шибам.*кишр|джерб.*плоч|джерб.*мусхаф)/i.test(low)) return "symbolic_divrigi_sandstone_sundial";
+  if (/(наблус.*кандил|маслинов.*кандил.*наблус|наблус.*арк)/i.test(low)) return "symbolic_nablus_olive_qandil";
 
   switch (action) {
+    case "share_shibam_qishr_brother":
+      return "symbolic_divrigi_sandstone_sundial";
+    case "hoist_nablus_qandil_hoist":
+      return "symbolic_nablus_olive_qandil";
     case "share_mostar_sofra_brother":
       return "symbolic_qazvin_meridian_ring";
     case "hoist_tunis_zaytuna_qandil":
@@ -1187,8 +1212,6 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
       return "symbolic_samarra_malwiya_dial";
     case "hoist_kilwa_qandil_hoist":
       return "symbolic_kilwa_coral_qandil";
-  if (/(балх.*астролаб|балх.*лапис|балх.*меридиан|кано.*софр|кано.*джинджиф)/i.test(low)) return "symbolic_balkh_lapis_astrolabe";
-  if (/(мекнес.*кандил|баб.*мансур.*кандил|мекнес.*зелидж)/i.test(low)) return "symbolic_meknes_emerald_qandil";
     case "share_kano_ginger_brother":
       return "symbolic_balkh_lapis_astrolabe";
     case "hoist_meknes_qandil_hoist":
@@ -24025,6 +24048,230 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       ctx.fillRect(cx - 10, lampY + 26, 20, groundY - 108 - (lampY + 26));
       ctx.strokeRect(cx - 10, lampY + 26, 20, groundY - 108 - (lampY + 26));
       ctx.fillStyle = "#047857";
+      ctx.beginPath();
+      ctx.ellipse(cx, lampY, 28, 34, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = `rgba(254, 249, 195, ${((0.54 + 0.44 * bloom) * pulse).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(cx, lampY, 12, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 280 * (0.28 + 0.72 * bloom), 4, localT, pal, 0.48 * sceneAlpha);
+      break;
+    }
+
+    case "share_shibam_qishr_brother": {
+      const walkU = smoothstep(clamp01(p / 0.36));
+      const offer = smoothstep(clamp01((p - 0.34) / 0.38));
+      const barakah = smoothstep(clamp01((p - 0.56) / 0.36));
+      const hostX = lerp(cx - 148, cx - 70, walkU);
+      const guestX = cx + 76;
+      const hostRig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: lerp(3, 6, offer),
+        torsoLean: lerp(0.06, 0.16, offer),
+        headTilt: lerp(0.05, 0.10, offer),
+        lShoulder: lerp(0.46, 0.78, offer),
+        lElbow: lerp(0.72, 0.44, offer),
+        rShoulder: lerp(0.72, 0.96, offer),
+        rElbow: lerp(0.58, 0.40, offer),
+        breath: Math.sin(localT * 2.4) * (1 + voiceEnergy * 0.4),
+      };
+      const guestRig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: lerp(2, 5, offer),
+        torsoLean: lerp(0.04, 0.14, offer),
+        headTilt: lerp(0.04, 0.09, offer),
+        lShoulder: lerp(0.20, 0.68, offer),
+        lElbow: lerp(0.52, 0.48, offer),
+        rShoulder: lerp(0.26, 0.84, offer),
+        rElbow: lerp(0.54, 0.44, offer),
+        breath: Math.sin(localT * 2.3 + 0.7) * 0.9,
+      };
+      const handoffU = smoothstep(clamp01((p - 0.42) / 0.30));
+      const gx = lerp(hostX + 74, guestX - 68, handoffU);
+      const gy = groundY - 148 - Math.sin(handoffU * Math.PI) * 18;
+      drawSoftGlow(ctx, (hostX + guestX) * 0.5, gy, 130 + barakah * 88, pal, (0.20 + 0.36 * barakah) * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: hostX,
+        groundY,
+        scale: 1.05,
+        facing: 1,
+        rig: hostRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      drawArticulatedKinematicsPerson(ctx, {
+        x: guestX,
+        groundY,
+        scale: 1.05,
+        facing: -1,
+        rig: guestRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#E5B454";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(gx, gy + 10, 28, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      for (let i = -1; i <= 1; i++) {
+        ctx.fillStyle = "#78350F";
+        ctx.beginPath();
+        ctx.ellipse(gx + i * 9.5, gy + 3, 5.2, 3.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#B45309";
+      ctx.beginPath();
+      ctx.roundRect(gx - 4, gy - 8, 8, 9, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      drawFloorRipples(ctx, (hostX + guestX) * 0.5, groundY, 210 * (0.35 + 0.65 * barakah), 3, localT, pal, 0.36 * sceneAlpha);
+      break;
+    }
+
+    case "hoist_nablus_qandil_hoist": {
+      const hoist = smoothstep(clamp01((p - 0.14) / 0.64));
+      const bloom = smoothstep(clamp01((p - 0.44) / 0.46));
+      const actorX = cx - 88;
+      const postX = cx + 92;
+      const topY = groundY - 320;
+      const lampX = postX - 38;
+      const lampY = lerp(groundY - 146, groundY - 252, hoist);
+      const rig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: lerp(4, 10, hoist),
+        torsoLean: lerp(-0.04, -0.09, hoist),
+        headTilt: lerp(-0.14, -0.24, hoist),
+        lShoulder: lerp(1.06, 0.66, hoist),
+        lElbow: lerp(0.46, 0.72, hoist),
+        rShoulder: lerp(1.34, 0.84, hoist),
+        rElbow: lerp(0.36, 0.66, hoist),
+        breath: Math.sin(localT * 2.5) * (1 + voiceEnergy * 0.35),
+      };
+      drawSoftGlow(ctx, lampX, lampY, 130 + bloom * 140, pal, (0.24 + 0.44 * bloom) * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: actorX,
+        groundY,
+        scale: 1.06,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#DDD0B8";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.4;
+      ctx.fillRect(postX - 10, topY, 20, groundY - topY);
+      ctx.strokeRect(postX - 10, topY, 20, groundY - topY);
+      ctx.fillStyle = "#4D7C0F";
+      ctx.fillRect(postX - 11, topY + 34, 22, 12);
+      ctx.fillRect(postX - 11, topY + 114, 22, 12);
+      ctx.strokeStyle = "#D9A441";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(postX, topY + 12);
+      ctx.bezierCurveTo(postX - 16, topY - 16, lampX + 10, topY - 14, lampX, topY + 10);
+      ctx.stroke();
+      // Braided golden pulley rope
+      ctx.strokeStyle = "#F7CE68";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(actorX + 54, groundY - 188 + hoist * 28);
+      ctx.lineTo(lampX, topY + 10);
+      ctx.lineTo(lampX, lampY - 14);
+      ctx.stroke();
+      ctx.fillStyle = "#3F6212";
+      ctx.beginPath();
+      ctx.ellipse(lampX, lampY, 18, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = `rgba(254, 249, 195, ${(0.58 + 0.40 * bloom).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(lampX, lampY, 8, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawFloorRipples(ctx, lampX, groundY, 220 * (0.28 + 0.72 * bloom), 4, localT, pal, 0.44 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_divrigi_sandstone_sundial": {
+      const bloom = smoothstep(clamp01(p / 0.80));
+      const rot = bloom * 1.44 + Math.sin(localT * 1.55) * 0.08;
+      const pulse = 0.82 + 0.18 * Math.sin(localT * 2.5);
+      const hubY = groundY - 210;
+      drawSoftGlow(ctx, cx, hubY, 128 + bloom * 136, pal, (0.22 + 0.40 * bloom) * pulse * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#D6AE7B";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.fillRect(cx - 46, groundY - 118, 92, 118);
+      ctx.strokeRect(cx - 46, groundY - 118, 92, 118);
+      ctx.fillStyle = "#0F766E";
+      ctx.fillRect(cx - 32, groundY - 82, 64, 22);
+      ctx.fillStyle = "#D9A441";
+      ctx.fillRect(cx - 8, hubY, 16, groundY - 118 - hubY);
+      ctx.strokeRect(cx - 8, hubY, 16, groundY - 118 - hubY);
+      ctx.translate(cx, hubY);
+      ctx.rotate(rot);
+      ctx.strokeStyle = "#F7CE68";
+      ctx.lineWidth = 3.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 56, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "#14B8A6";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, 38, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        ctx.strokeStyle = "#F7CE68";
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 38, Math.sin(a) * 38);
+        ctx.lineTo(Math.cos(a) * 56, Math.sin(a) * 56);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#FEF3C7";
+      ctx.beginPath();
+      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 270 * (0.30 + 0.70 * bloom), 4, localT, pal, 0.46 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_nablus_olive_qandil": {
+      const bloom = smoothstep(clamp01(p / 0.80));
+      const pulse = 0.82 + 0.18 * Math.sin(localT * 2.9);
+      const lampY = groundY - 216;
+      drawSoftGlow(ctx, cx, lampY, 134 + bloom * 144, pal, (0.24 + 0.42 * bloom) * pulse * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#DDD0B8";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.fillRect(cx - 44, groundY - 108, 88, 108);
+      ctx.strokeRect(cx - 44, groundY - 108, 88, 108);
+      ctx.fillStyle = "#4D7C0F";
+      ctx.fillRect(cx - 44, groundY - 68, 88, 16);
+      ctx.fillStyle = "#D9A441";
+      ctx.fillRect(cx - 10, lampY + 26, 20, groundY - 108 - (lampY + 26));
+      ctx.strokeRect(cx - 10, lampY + 26, 20, groundY - 108 - (lampY + 26));
+      ctx.fillStyle = "#3F6212";
       ctx.beginPath();
       ctx.ellipse(cx, lampY, 28, 34, 0, 0, Math.PI * 2);
       ctx.fill();
