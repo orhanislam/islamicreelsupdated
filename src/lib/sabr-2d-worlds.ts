@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "erzurum_basalt_octagram_iris" ||
+    transition === "sfax_limestone_arch_veil" ||
+    transition === "kerman_turquoise_qanat_unfurl"
+  ) {
+    base = 1.800; // 108 intermediate frames @ 60fps for Pass 74 Erzurum basalt octagram iris, Sfax limestone arch veil & Kerman turquoise qanat unfurl
+  } else if (
     transition === "ghazni_marble_octagram_iris" ||
     transition === "tetouan_zellij_horseshoe_veil" ||
     transition === "diriyah_najdi_crenellation_unfurl"
