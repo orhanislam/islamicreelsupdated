@@ -172,7 +172,7 @@ async function run() {
   const rigSrc = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-2d-stickman-rig.ts"), "utf8");
   for (const fnName of [
     "drawBalkhLapisLimestoneAstrolabePlinthProp",
-    "drawAmasyaCarvedWalnutSamovarStandProp",
+    "drawAmasyaHammeredCopperSamovarStandProp",
     "drawMeknesCedarZellijArtisanBenchProp",
     "drawKanoAcaciaSahelLecternProp",
     "drawMeknesEmeraldArchQandilWinchProp",

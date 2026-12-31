@@ -944,7 +944,7 @@ export type Sabr2DPropId =
   | "sivas_turquoise_arch_qandil_winch"
   | "lamu_woven_teak_hospitality_sofra"
   | "balkh_lapis_limestone_astrolabe_plinth"
-  | "amasya_carved_walnut_samovar_stand"
+  | "amasya_hammered_copper_samovar_stand"
   | "meknes_cedar_zellij_artisan_bench"
   | "kano_acacia_sahel_lectern"
   | "meknes_emerald_arch_qandil_winch"
@@ -2384,7 +2384,7 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
     case "calibrate_balkh_lapis_meridian_astrolabe":
       return "balkh_lapis_limestone_astrolabe_plinth";
     case "pour_amasya_copper_mint_samovar":
-      return "amasya_carved_walnut_samovar_stand";
+      return "amasya_hammered_copper_samovar_stand";
     case "inlay_meknes_emerald_zellij_arch":
       return "meknes_cedar_zellij_artisan_bench";
     case "illuminate_kano_indigo_manuscript":
@@ -58209,7 +58209,7 @@ function drawBalkhLapisLimestoneAstrolabePlinthProp(
 /**
  * Pass 69 Prop 2: Zero-slide floor-grounded Amasya carved walnut & hammered copper samovar stand (`pour_amasya_copper_mint_samovar`).
  */
-function drawAmasyaCarvedWalnutSamovarStandProp(
+function drawAmasyaHammeredCopperSamovarStandProp(
   ctx: any,
   sk: WorldSkeleton,
   tSec: number,
@@ -60949,8 +60949,8 @@ function drawVoidGlowActor(
   if (prop === "balkh_lapis_limestone_astrolabe_plinth") {
     drawBalkhLapisLimestoneAstrolabePlinthProp(ctx, sk, opts.tSec, "void_glow");
   }
-  if (prop === "amasya_carved_walnut_samovar_stand") {
-    drawAmasyaCarvedWalnutSamovarStandProp(ctx, sk, opts.tSec, "void_glow");
+  if (prop === "amasya_hammered_copper_samovar_stand") {
+    drawAmasyaHammeredCopperSamovarStandProp(ctx, sk, opts.tSec, "void_glow");
   }
   if (prop === "meknes_cedar_zellij_artisan_bench") {
     drawMeknesCedarZellijArtisanBenchProp(ctx, sk, opts.tSec, "void_glow");
@@ -62666,8 +62666,8 @@ function drawCelOutlinedActor(
   if (prop === "balkh_lapis_limestone_astrolabe_plinth") {
     drawBalkhLapisLimestoneAstrolabePlinthProp(ctx, sk, opts.tSec, "cel_outlined");
   }
-  if (prop === "amasya_carved_walnut_samovar_stand") {
-    drawAmasyaCarvedWalnutSamovarStandProp(ctx, sk, opts.tSec, "cel_outlined");
+  if (prop === "amasya_hammered_copper_samovar_stand") {
+    drawAmasyaHammeredCopperSamovarStandProp(ctx, sk, opts.tSec, "cel_outlined");
   }
   if (prop === "meknes_cedar_zellij_artisan_bench") {
     drawMeknesCedarZellijArtisanBenchProp(ctx, sk, opts.tSec, "cel_outlined");

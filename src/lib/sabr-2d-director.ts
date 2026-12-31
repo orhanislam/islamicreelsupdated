@@ -1840,7 +1840,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "hoist_sivas_gok_medrese_qandil", prop: "sivas_turquoise_arch_qandil_winch" },
     { action: "offer_lamu_clove_kahawa_dates_sofra", prop: "lamu_woven_teak_hospitality_sofra" },
     { action: "calibrate_balkh_lapis_meridian_astrolabe", prop: "balkh_lapis_limestone_astrolabe_plinth" },
-    { action: "pour_amasya_copper_mint_samovar", prop: "amasya_carved_walnut_samovar_stand" },
+    { action: "pour_amasya_copper_mint_samovar", prop: "amasya_hammered_copper_samovar_stand" },
     { action: "inlay_meknes_emerald_zellij_arch", prop: "meknes_cedar_zellij_artisan_bench" },
     { action: "illuminate_kano_indigo_manuscript", prop: "kano_acacia_sahel_lectern" },
     { action: "hoist_meknes_bab_mansour_qandil", prop: "meknes_emerald_arch_qandil_winch" },
@@ -3784,7 +3784,7 @@ function pickActionAndProp(
   } else if (/(балх.*астролаб|балх.*лапис|балх.*меридиан|balkh.*astrolabe)/iu.test(low)) {
     semanticCandidate = { action: "calibrate_balkh_lapis_meridian_astrolabe", prop: "balkh_lapis_limestone_astrolabe_plinth" };
   } else if (/(амасия.*самовар|амасия.*чай|амасия.*мента|amasya.*samovar)/iu.test(low)) {
-    semanticCandidate = { action: "pour_amasya_copper_mint_samovar", prop: "amasya_carved_walnut_samovar_stand" };
+    semanticCandidate = { action: "pour_amasya_copper_mint_samovar", prop: "amasya_hammered_copper_samovar_stand" };
   } else if (/(мекнес.*зелидж|мекнес.*мозаик|мекнес.*арк|meknes.*zellij)/iu.test(low)) {
     semanticCandidate = { action: "inlay_meknes_emerald_zellij_arch", prop: "meknes_cedar_zellij_artisan_bench" };
   } else if (/(кано.*мусхаф|кано.*ръкопис|кано.*индиг|kano.*manuscript)/iu.test(low)) {
