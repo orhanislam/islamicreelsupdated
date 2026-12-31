@@ -232,7 +232,9 @@ export type DawahLightingMoodId =
   | "ruse_danube_amber_twilight"
   | "taroudant_ochre_qandil_glow"
   | "bulgar_volga_limestone_dawn"
-  | "gulbarga_deccan_vault_amber";
+  | "gulbarga_deccan_vault_amber"
+  | "kardzhali_rhodope_copper_dawn"
+  | "hebron_cobalt_sanctuary_dusk";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -489,6 +491,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "taroudant_ochre_qandil_glow",
   "bulgar_volga_limestone_dawn",
   "gulbarga_deccan_vault_amber",
+  "kardzhali_rhodope_copper_dawn",
+  "hebron_cobalt_sanctuary_dusk",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -3722,6 +3726,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.20,
     warmthShift: 0.22,
   },
+  kardzhali_rhodope_copper_dawn: {
+    id: "kardzhali_rhodope_copper_dawn",
+    labelBg: "Кърджали Родопски Меден Изгрев",
+    skyTopTint: "#08141C",
+    skyBottomTint: "#115E59",
+    accentGlow: "#F5C76B",
+    shadowTint: "#040A10",
+    fogColor: "rgba(15, 118, 110, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.25,
+    warmthShift: 0.21,
+  },
+  hebron_cobalt_sanctuary_dusk: {
+    id: "hebron_cobalt_sanctuary_dusk",
+    labelBg: "Хеброн Кобалтов Светилник Здрач",
+    skyTopTint: "#081126",
+    skyBottomTint: "#1E3A8A",
+    accentGlow: "#FDE047",
+    shadowTint: "#040814",
+    fogColor: "rgba(29, 78, 216, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.21,
+    warmthShift: 0.19,
+  },
   hama_ablaq_amber_dawn: {
     id: "hama_ablaq_amber_dawn",
     labelBg: "Хама Аблак Кехлибарена Зора",
@@ -4203,7 +4233,10 @@ export type CinemaTransitionId =
   | "sinop_alaeddin_turquoise_unfurl"
   | "bulgar_limestone_octagram_iris"
   | "gulbarga_dome_arcade_veil"
-  | "bakhchisarai_marble_lattice_unfurl";
+  | "bakhchisarai_marble_lattice_unfurl"
+  | "constantine_limestone_octagram_iris"
+  | "hebron_cobalt_dome_veil"
+  | "tozeur_ochre_lattice_unfurl";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -4538,6 +4571,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "bulgar_limestone_octagram_iris",
   "gulbarga_dome_arcade_veil",
   "bakhchisarai_marble_lattice_unfurl",
+  "constantine_limestone_octagram_iris",
+  "hebron_cobalt_dome_veil",
+  "tozeur_ochre_lattice_unfurl",
 ] as const;
 
 export interface ShotVisualDNA {

@@ -447,8 +447,8 @@ async function run() {
   ).join(" ");
   const dense272Plan = buildSabr2DStoryPlan({ scriptText: longScript544s, totalDurationSec: 544, titleText: "Светлината на Русе, Синоп, Тарудант и Термез" });
   assert.ok(
-    dense272Plan.beats.length >= 269 && dense272Plan.beats.length <= 276,
-    `Expected Pass 92 denser 544s beat count in [269..276], got ${dense272Plan.beats.length}`,
+    dense272Plan.beats.length >= 269 && dense272Plan.beats.length <= 280,
+    `Expected Pass 92 denser 544s beat count in [269..280], got ${dense272Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

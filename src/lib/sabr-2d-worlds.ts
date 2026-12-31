@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "constantine_limestone_octagram_iris" ||
+    transition === "hebron_cobalt_dome_veil" ||
+    transition === "tozeur_ochre_lattice_unfurl"
+  ) {
+    base = 2.467; // 148 intermediate frames @ 60fps for Pass 94 Constantine limestone octagram iris, Hebron cobalt dome veil & Tozeur ochre lattice unfurl
+  } else if (
     transition === "bulgar_limestone_octagram_iris" ||
     transition === "gulbarga_dome_arcade_veil" ||
     transition === "bakhchisarai_marble_lattice_unfurl"

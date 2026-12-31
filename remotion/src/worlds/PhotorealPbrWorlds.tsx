@@ -1274,7 +1274,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
             })()}
             {(() => {
               const pedKey = `${beat.world3d || ""}:${beat.realAction || ""}`;
-              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 36;
+              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 37;
               return (
                 <>
             {/* Pass 58: Symmetrical PBR Maragheh basalt & gilded brass mural quadrant pedestals framing sanctuary aisle */}
@@ -1803,6 +1803,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     color="#F5C76B"
                     emissive="#10B981"
                     emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.10 + bi93)) * warmFlicker}
+                    metalness={0.88}
+                    roughness={0.16}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 94: Symmetrical PBR Constantine Cirta honey-limestone & gilded bronze astrolabe ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 36 && [-2.96, 2.96].map((cx94, ci94) => (
+              <group key={`pass94-constantine-astrolabe-${ci94}`} position={[cx94, 0, isStudy ? -4.86 : -6.18]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.085, 0.115, 0.56, 8]} />
+                  <meshStandardMaterial color="#E8D6B8" roughness={0.32} metalness={0.18} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.46 + ci94), Math.sin(tSec * 0.76 + ci94) * 0.46, 0]}>
+                  <torusGeometry args={[0.146, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F5C76B"
+                    emissive="#38BDF8"
+                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.12 + ci94)) * warmFlicker}
                     metalness={0.88}
                     roughness={0.16}
                   />
