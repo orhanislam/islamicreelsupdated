@@ -4341,6 +4341,43 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
+          {/* Pass 97 Symbolic 1: Málaga Alcazaba Carved Ivory-Stucco Plinth & Gilded Nasrid Brass Astrolabe */}
+          {realAction === "symbolic_malaga_alcazaba_astrolabe" && (() => {
+            const bloom = easeInOut(clamp01(p / 0.80));
+            const rot = (bloom * 96 + Math.sin(tSec * 1.78) * 5).toFixed(1);
+            const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.78);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-194} r={58 + bloom * 82} fill="#10B981" opacity={(0.14 + bloom * 0.24) * pulse} />
+                <rect x={-38} y={-96} width={76} height={96} rx={4} fill="#F8F2E6" stroke="#F5C76B" strokeWidth={2.4} />
+                <rect x={-38} y={-72} width={76} height={14} fill="#0F766E" />
+                <rect x={-38} y={-38} width={76} height={14} fill="#B45309" />
+                <g transform={`translate(0, -194) rotate(${rot})`}>
+                  <circle cx={0} cy={0} r={46} fill="none" stroke="#F5C76B" strokeWidth={3.6} />
+                  <circle cx={0} cy={0} r={32} fill="none" stroke="#10B981" strokeWidth={2.4} />
+                  <line x1={-44} y1={0} x2={44} y2={0} stroke="#FEF3C7" strokeWidth={2.2} />
+                  <line x1={0} y1={-44} x2={0} y2={44} stroke="#FEF3C7" strokeWidth={2.2} />
+                  <circle cx={0} cy={0} r={8} fill="#FDE047" />
+                </g>
+              </g>
+            );
+          })()}
+          {/* Pass 97 Symbolic 2: Elbasan Xhamia Mbret Carved Walnut-Limestone Pedestal & Pierced Brass Emerald Qandil */}
+          {realAction === "symbolic_elbasan_walnut_qandil" && (() => {
+            const bloom = easeInOut(clamp01(p / 0.80));
+            const pulse = 0.84 + 0.16 * Math.sin(tSec * 3.22);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-188} r={56 + bloom * 80} fill="#047857" opacity={(0.16 + bloom * 0.26) * pulse} />
+                <rect x={-36} y={-94} width={72} height={94} rx={4} fill="#683A1C" stroke="#F5C76B" strokeWidth={2.4} />
+                <rect x={-36} y={-62} width={36} height={14} fill="#F5EFE6" />
+                <rect x={0} y={-62} width={36} height={14} fill="#10B981" />
+                <rect x={-8} y={-158} width={16} height={64} fill="#D9A441" stroke="#FEF08A" strokeWidth={1.8} />
+                <ellipse cx={0} cy={-188} rx={24} ry={30} fill="#047857" stroke="#F5C76B" strokeWidth={2.6} />
+                <ellipse cx={0} cy={-188} rx={10} ry={14} fill="#FEF08A" opacity={(0.54 + bloom * 0.44) * pulse} />
+              </g>
+            );
+          })()}
           {realAction !== "symbolic_open_book_revelation" &&
             realAction !== "symbolic_cordoba_alabaster_archway" &&
             realAction !== "symbolic_baghdad_astrolabe_meridian" &&
@@ -4527,6 +4564,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction !== "symbolic_hebron_cobalt_qandil" &&
             realAction !== "symbolic_zaragoza_alabaster_astrolabe" &&
             realAction !== "symbolic_alanya_terracotta_qandil" &&
+            realAction !== "symbolic_malaga_alcazaba_astrolabe" &&
+            realAction !== "symbolic_elbasan_walnut_qandil" &&
             realAction !== "symbolic_mashrabiya_sunbeam_lattice" &&
             realAction !== "symbolic_kufic_scroll_illumination" &&
             realAction !== "symbolic_qibla_sundial_meridian" &&
@@ -4677,6 +4716,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_samokov_kahwa_brother" ||
           realAction === "share_kardzhali_kahwa_brother" ||
           realAction === "share_haskovo_kahwa_brother" ||
+          realAction === "share_stara_zagora_kahwa_brother" ||
     realAction === "share_baklava_sofra_brother" ||
     realAction === "share_damascus_maamoul_brother" ||
             realAction === "share_damascus_fig_maamoul_brother" ||
@@ -5387,6 +5427,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_samokov_kahwa_brother" ||
           realAction === "share_kardzhali_kahwa_brother" ||
           realAction === "share_haskovo_kahwa_brother" ||
+          realAction === "share_stara_zagora_kahwa_brother" ||
           realAction === "share_baklava_sofra_brother" ||
           realAction === "share_damascus_maamoul_brother" ||
             realAction === "share_damascus_fig_maamoul_brother" ||
@@ -5465,6 +5506,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_samokov_kahwa_brother" ||
           realAction === "share_kardzhali_kahwa_brother" ||
           realAction === "share_haskovo_kahwa_brother" ||
+          realAction === "share_stara_zagora_kahwa_brother" ||
             realAction === "share_baklava_sofra_brother" ||
             realAction === "share_damascus_maamoul_brother" ||
             realAction === "share_damascus_fig_maamoul_brother" ||
@@ -5539,6 +5581,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_samokov_kahwa_brother" ||
           realAction === "share_kardzhali_kahwa_brother" ||
           realAction === "share_haskovo_kahwa_brother" ||
+          realAction === "share_stara_zagora_kahwa_brother" ||
             realAction === "share_baklava_sofra_brother" ||
             realAction === "share_damascus_maamoul_brother" ||
             realAction === "share_damascus_fig_maamoul_brother" ||
@@ -7637,6 +7680,32 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
                 strokeWidth={3}
               />
               <ellipse cx={qx} cy={qy} rx={14} ry={18} fill="#C2410C" stroke={rim} strokeWidth={2.2} />
+              <ellipse cx={qx} cy={qy} rx={5.5} ry={8} fill="#FEF08A" opacity={(0.54 + 0.44 * hoistU) * glowBreath} />
+            </g>
+          );
+        })()}
+        {/* Pass 97: Hoist Elbasan Walnut Sanctuary Qandil — Xhamia Mbret walnut pier, limestone-emerald frieze, hand-anchored braided pulley rope & pierced brass qandil */}
+        {realAction === "hoist_elbasan_walnut_qandil" && (() => {
+          const hoistU = easeInOut(clamp01((p - 0.24) / 0.54));
+          const postX = cx + curFacing * 106;
+          const hookY = groundY - 218;
+          const qx = postX - curFacing * 26;
+          const qy = lerp(groundY - 138, hookY + 32, hoistU);
+          const glowBreath = 0.84 + 0.16 * Math.sin(tSec * 3.22);
+          return (
+            <g>
+              <ellipse cx={qx} cy={groundY + 3} rx={72 + hoistU * 56} ry={15 + hoistU * 7} fill="#047857" opacity={0.14 + hoistU * 0.22 * glowBreath} />
+              <rect x={postX - 18} y={groundY - 16} width={36} height={16} rx={3} fill="#4A2712" stroke={rim} strokeWidth={2.2} />
+              <rect x={postX - 9} y={hookY} width={18} height={groundY - 16 - hookY} rx={3} fill="#683A1C" stroke={rim} strokeWidth={2.2} />
+              <rect x={postX - 10} y={hookY + 26} width={20} height={10} fill="#F5EFE6" />
+              <rect x={postX - 10} y={hookY + 42} width={20} height={10} fill="#10B981" />
+              <path
+                d={`M ${skMain.rHand.x} ${skMain.rHand.y} L ${postX} ${hookY + 6} Q ${postX - curFacing * 14} ${hookY - 12} ${qx} ${hookY + 4} L ${qx} ${qy - 14}`}
+                fill="none"
+                stroke="#F7CE68"
+                strokeWidth={3}
+              />
+              <ellipse cx={qx} cy={qy} rx={14} ry={18} fill="#047857" stroke={rim} strokeWidth={2.2} />
               <ellipse cx={qx} cy={qy} rx={5.5} ry={8} fill="#FEF08A" opacity={(0.54 + 0.44 * hoistU) * glowBreath} />
             </g>
           );
