@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "taza_bronze_qandil_veil" ||
     transition === "monastir_ribat_limestone_unfurl"
   ) {
-    base = 1.967; // 118 intermediate frames @ 60fps for Pass 79 Nakhchivan Kufic octagram iris, Taza bronze qandil veil & Monastir ribat limestone unfurl
+    base = 2.000; // 120 intermediate frames @ 60fps for Pass 80 Nakhchivan Kufic octagram iris, Taza bronze qandil veil & Monastir ribat limestone unfurl
+  } else if (
+    transition === "baku_shirvanshah_octagram_iris" ||
+    transition === "mombasa_swahili_coral_veil" ||
+    transition === "tashkent_hazrati_majolica_unfurl"
+  ) {
+    base = 1.967; // 118 intermediate frames @ 60fps for Pass 79 Baku Shirvanshah octagram iris, Mombasa Swahili coral veil & Tashkent Hazrati majolica unfurl
   } else if (
     transition === "turkistan_timurid_octagram_iris" ||
     transition === "golconda_deccan_emerald_veil" ||

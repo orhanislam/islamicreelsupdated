@@ -247,6 +247,9 @@ export type ActorBeatKind =
   | "calibrate_turkistan_astrolabe_act"
   | "hoist_golconda_qandil_act"
   | "offer_kazan_sofra_act"
+  | "calibrate_baku_astrolabe_act"
+  | "hoist_mombasa_qandil_act"
+  | "offer_baku_sofra_act"
   | "calibrate_nakhchivan_astrolabe_act"
   | "hoist_taza_qandil_act"
   | "offer_gaziantep_sofra_act";
@@ -486,6 +489,9 @@ export type StageEventKind =
   | "turkistan_timurid_meridian_rings"
   | "golconda_deccan_emerald_qandil_rays"
   | "kazan_silver_honey_steam_motes"
+  | "baku_shirvanshah_meridian_rings"
+  | "mombasa_coral_turquoise_qandil_rays"
+  | "baku_saffron_honey_steam_motes"
   | "nakhchivan_turquoise_meridian_rings"
   | "taza_bronze_qandil_sanctuary_rays"
   | "gaziantep_copper_pistachio_steam_motes";
@@ -1923,6 +1929,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(баку.*астролаб|ширваншах.*астролаб|баку.*каспий|baku.*astrolabe)/iu,
+    actorKind: "calibrate_baku_astrolabe_act",
+    stageKind: "baku_shirvanshah_meridian_rings",
+    priority: 10,
+  },
+  {
+    re: /^(момбас.*кандил|момбас.*корал|суахили.*кандил|mombasa.*qandil)/iu,
+    actorKind: "hoist_mombasa_qandil_act",
+    stageKind: "mombasa_coral_turquoise_qandil_rays",
+    priority: 11,
+  },
+  {
+    re: /^(баку.*софр|баку.*самовар|баку.*пахлав|ташкент.*мусхаф|baku.*sofra)/iu,
+    actorKind: "offer_baku_sofra_act",
+    stageKind: "baku_saffron_honey_steam_motes",
+    priority: 10,
+  },
+  {
     re: /^(нахчиван.*астролаб|нахчиван.*тюркоаз|нахчиван.*тухл|nakhchivan.*astrolabe)/iu,
     actorKind: "calibrate_nakhchivan_astrolabe_act",
     stageKind: "nakhchivan_turquoise_meridian_rings",
@@ -2247,6 +2271,7 @@ function computeTargetsForBeat(
     case "offer_berat_sofra_act":
     case "offer_travnik_sofra_act":
     case "offer_kazan_sofra_act":
+    case "offer_baku_sofra_act":
     case "offer_gaziantep_sofra_act":
       return {
         gazeTarget: { x: actorX + facing * 124, y: shoulderY + 12 },
@@ -2297,6 +2322,7 @@ function computeTargetsForBeat(
     case "calibrate_diyarbakir_sundial_act":
     case "calibrate_kayseri_astrolabe_act":
     case "calibrate_turkistan_astrolabe_act":
+    case "calibrate_baku_astrolabe_act":
     case "calibrate_nakhchivan_astrolabe_act":
     case "hoist_edirne_qandil_act":
     case "offer_edirne_sofra_act":
@@ -2384,6 +2410,7 @@ function computeTargetsForBeat(
     case "hoist_thatta_qandil_act":
     case "hoist_bijapur_qandil_act":
     case "hoist_golconda_qandil_act":
+    case "hoist_mombasa_qandil_act":
     case "hoist_taza_qandil_act":
     case "pass_lantern_brother":
     case "kindle_mabkhara_act":

@@ -701,7 +701,7 @@ const SceneContents: React.FC<{
 
         {(() => {
           const outerLanternKey = `${world}:${cameraMove}:${palette.accent || ""}`;
-          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 22;
+          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 23;
           return (
             <>
         {/* Pass 58: Symmetrical low-poly Al-Quds pierced-brass & olive-glass sanctuary qandil lanterns with C∞ pendulum sway */}
@@ -1207,12 +1207,36 @@ const SceneContents: React.FC<{
           );
         })}
 
-        {/* Pass 79: Symmetrical low-poly Taza pierced-bronze & amber-turquoise sanctuary qandil chandeliers with C∞ pendulum sway (anti-Z-fighting slot) */}
-        {outerLanternSlot === 21 && [-2.80, 2.80].map((tx79, ti79) => {
-          const qSway = Math.sin(tSec * 0.80 + ti79 * 2.28) * 0.036;
-          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.06 + ti79 * 1.60);
+        {/* Pass 79: Symmetrical low-poly Mombasa Swahili coral-stone & ocean-turquoise glazed sanctuary qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 21 && [-2.82, 2.82].map((mx79, mi79) => {
+          const qSway = Math.sin(tSec * 0.82 + mi79 * 2.30) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.06 + mi79 * 1.62);
           return (
-            <group key={`pass79-taza-qandil-${ti79}`} position={[tx79, 2.34, -6.70]} rotation={[0, 0, qSway]}>
+            <group key={`pass79-mombasa-qandil-${mi79}`} position={[mx79, 2.36, -6.74]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.041, 0.091, 0.11, 6]} />
+                <meshStandardMaterial color="#D6C5A9" metalness={0.42} roughness={0.34} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.128, 0]} />
+                <meshStandardMaterial
+                  color="#2DD4BF"
+                  emissive="#0D9488"
+                  emissiveIntensity={0.98 * qGlow}
+                  metalness={0.28}
+                  roughness={0.16}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
+        {/* Pass 80: Symmetrical low-poly Taza pierced-bronze & amber-turquoise sanctuary qandil chandeliers with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 22 && [-2.80, 2.80].map((tx80, ti80) => {
+          const qSway = Math.sin(tSec * 0.80 + ti80 * 2.28) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.06 + ti80 * 1.60);
+          return (
+            <group key={`pass80-taza-qandil-${ti80}`} position={[tx80, 2.34, -6.70]} rotation={[0, 0, qSway]}>
               <mesh position={[0, 0.15, 0]}>
                 <cylinderGeometry args={[0.042, 0.094, 0.11, 6]} />
                 <meshStandardMaterial color="#B45309" metalness={0.86} roughness={0.18} />
