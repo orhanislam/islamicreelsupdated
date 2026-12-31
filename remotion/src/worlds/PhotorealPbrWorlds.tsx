@@ -1274,7 +1274,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
             })()}
             {(() => {
               const pedKey = `${beat.world3d || ""}:${beat.realAction || ""}`;
-              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 18;
+              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 19;
               return (
                 <>
             {/* Pass 58: Symmetrical PBR Maragheh basalt & gilded brass mural quadrant pedestals framing sanctuary aisle */}
@@ -1615,6 +1615,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 1.96 + bi75)) * warmFlicker}
                     metalness={0.92}
                     roughness={0.14}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 76: Symmetrical PBR Diyarbakir black-basalt ablaq & gilded brass solar dial ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 18 && [-2.84, 2.84].map((dx76, di76) => (
+              <group key={`pass76-diyarbakir-dial-${di76}`} position={[dx76, 0, isStudy ? -4.74 : -6.06]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
+                  <meshStandardMaterial color="#1E293B" roughness={0.34} metalness={0.28} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.30 + di76), Math.sin(tSec * 0.60 + di76) * 0.46, 0]}>
+                  <torusGeometry args={[0.142, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F5C76B"
+                    emissive="#D97706"
+                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 1.96 + di76)) * warmFlicker}
+                    metalness={0.90}
+                    roughness={0.16}
                   />
                 </mesh>
               </group>

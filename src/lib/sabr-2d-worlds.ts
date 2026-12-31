@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "diyarbakir_ablaq_octagram_iris" ||
+    transition === "thatta_kashi_cobalt_veil" ||
+    transition === "agadez_sahel_lattice_unfurl"
+  ) {
+    base = 1.867; // 112 intermediate frames @ 60fps for Pass 76 Diyarbakir ablaq octagram iris, Thatta kashi cobalt veil & Agadez sahel lattice unfurl
+  } else if (
     transition === "bidar_silver_octagram_iris" ||
     transition === "sheki_shebeke_prism_veil" ||
     transition === "srinagar_walnut_khatamband_unfurl"

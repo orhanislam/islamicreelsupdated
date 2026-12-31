@@ -523,7 +523,13 @@ export type Sabr2DActionId =
   | "inlay_sheki_stained_shebeke_lattice"
   | "illuminate_derbent_caspian_mushaf"
   | "hoist_sheki_jewel_sanctuary_qandil"
-  | "offer_srinagar_walnut_kahwa_sofra";
+  | "offer_srinagar_walnut_kahwa_sofra"
+  | "calibrate_diyarbakir_basalt_solar_dial"
+  | "pour_berat_copper_ibrik_kahwa"
+  | "inlay_thatta_cobalt_kashi_star"
+  | "illuminate_agadez_sahel_mushaf"
+  | "hoist_thatta_kashi_sanctuary_qandil"
+  | "offer_berat_walnut_fig_sofra";
 export type Sabr2DPropId =
   | "none"
   | "umbrella_briefcase"
@@ -1020,7 +1026,13 @@ export type Sabr2DPropId =
   | "sheki_carved_walnut_shebeke_bench"
   | "derbent_limestone_walnut_lectern"
   | "sheki_stained_arch_qandil_winch"
-  | "srinagar_engraved_copper_kahwa_sofra";
+  | "srinagar_engraved_copper_kahwa_sofra"
+  | "diyarbakir_basalt_solar_dial_plinth"
+  | "berat_carved_walnut_ibrik_stand"
+  | "thatta_sandstone_kashi_bench"
+  | "agadez_acacia_mushaf_lectern"
+  | "thatta_kashi_arch_qandil_winch"
+  | "berat_copper_fig_sofra";
 
 export interface Sabr2DActorDrawOptions {
   x: number;
@@ -2537,6 +2549,18 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
       return "sheki_stained_arch_qandil_winch";
     case "offer_srinagar_walnut_kahwa_sofra":
       return "srinagar_engraved_copper_kahwa_sofra";
+    case "calibrate_diyarbakir_basalt_solar_dial":
+      return "diyarbakir_basalt_solar_dial_plinth";
+    case "pour_berat_copper_ibrik_kahwa":
+      return "berat_carved_walnut_ibrik_stand";
+    case "inlay_thatta_cobalt_kashi_star":
+      return "thatta_sandstone_kashi_bench";
+    case "illuminate_agadez_sahel_mushaf":
+      return "agadez_acacia_mushaf_lectern";
+    case "hoist_thatta_kashi_sanctuary_qandil":
+      return "thatta_kashi_arch_qandil_winch";
+    case "offer_berat_walnut_fig_sofra":
+      return "berat_copper_fig_sofra";
     case "carve_qayrawan_teak_minbar_panel":
       return "carved_teak_qayrawan_minbar_bench";
     case "pour_damascus_cardamom_rose_samovar":
@@ -23513,6 +23537,255 @@ function buildActionPose(
       break;
     }
 
+    // ------------------------------------------------------------------------
+    // Pass 76 Action 1: CALIBRATE_DIYARBAKIR_BASALT_SOLAR_DIAL — Sight & align Diyarbakir black-basalt ablaq Artuqid gilded brass solar dial
+    // ------------------------------------------------------------------------
+    case "calibrate_diyarbakir_basalt_solar_dial": {
+      const approach = smootherstep(clamp01((beat - 0.04) / 0.28));
+      const rotate = smootherstep(clamp01((beat - 0.28) / 0.48));
+      const settle = smootherstep(clamp01((beat - 0.78) / 0.18));
+      const sweep = Math.sin(rotate * Math.PI);
+      const orbitX = Math.cos(rotate * Math.PI * 1.38) * 8.4 * rotate * (1 - settle);
+      const orbitY = Math.sin(rotate * Math.PI * 1.38) * 7.4 * rotate * (1 - settle);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + approach * 5.8 - settle * 1.6 + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-13, 14, approach) + sweep * 4.8 - settle * 3.6, y: pelvisY },
+        lowerSpineAngle: lerp(0.02, 0.16, approach) - rotate * 0.03 - settle * 0.03 + breath * 0.012,
+        upperSpineAngle: lerp(0.04, 0.21, approach) - rotate * 0.04 - settle * 0.04 + breath * 0.015,
+        headAngle: lerp(0.05, -0.08, rotate) + voice * 0.018,
+        backThighAngle: lerp(-0.08, 0.04, approach),
+        backShinAngle: lerp(-0.05, -0.12, approach),
+        frontThighAngle: lerp(0.08, 0.21, approach),
+        frontShinAngle: lerp(-0.06, -0.14, approach),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(25, 49, approach) - rotate * 2.2,
+          y: lerp(pelvisY - 34, pelvisY - 50, approach) + sweep * 7.5,
+        },
+        frontHandTarget: {
+          x: lerp(38, 64, approach) + sweep * 11.2 + orbitX * 0.65,
+          y: lerp(pelvisY - 40, pelvisY - 62, approach) - sweep * 11.2 + orbitY * 0.65,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: clamp01((beat - 0.08) / 0.84),
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // Pass 76 Action 2: POUR_BERAT_COPPER_IBRIK_KAHWA — Pour steaming aromatic Balkan kahwa from Berat engraved copper ibrik on walnut stand
+    // ------------------------------------------------------------------------
+    case "pour_berat_copper_ibrik_kahwa": {
+      const reach = smootherstep(clamp01((beat - 0.04) / 0.28));
+      const pour = smootherstep(clamp01((beat - 0.28) / 0.44));
+      const settle = smootherstep(clamp01((beat - 0.76) / 0.20));
+      const pourArc = Math.sin(pour * Math.PI);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + pourArc * 6.2 + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-12, 13, reach) - settle * 4.0, y: pelvisY },
+        lowerSpineAngle: lerp(0.03, 0.15, reach) + pourArc * 0.06 - settle * 0.05 + breath * 0.012,
+        upperSpineAngle: lerp(0.05, 0.20, reach) + pourArc * 0.07 - settle * 0.06 + breath * 0.015,
+        headAngle: lerp(0.04, 0.16, reach) + pourArc * 0.05 + voice * 0.018,
+        backThighAngle: lerp(-0.08, 0.04, reach),
+        backShinAngle: lerp(-0.06, -0.13, reach),
+        frontThighAngle: lerp(0.09, 0.21, reach),
+        frontShinAngle: lerp(-0.07, -0.15, reach),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(22, 48, reach) + pourArc * 7.5 - settle * 6,
+          y: lerp(pelvisY - 34, pelvisY - 48, reach) + pourArc * 5.5,
+        },
+        frontHandTarget: {
+          x: lerp(34, 62, reach) + pourArc * 12.5 - settle * 9,
+          y: lerp(pelvisY - 38, pelvisY - 64, reach) - pourArc * 10.5,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: clamp01((beat - 0.08) / 0.84),
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // Pass 76 Action 3: INLAY_THATTA_COBALT_KASHI_STAR — Seat Thatta Shah Jahan cobalt-turquoise glazed kashi octagram star into carved sandstone frame
+    // ------------------------------------------------------------------------
+    case "inlay_thatta_cobalt_kashi_star": {
+      const lift = smootherstep(clamp01((beat - 0.04) / 0.28));
+      const press = smootherstep(clamp01((beat - 0.30) / 0.44));
+      const admire = smootherstep(clamp01((beat - 0.76) / 0.20));
+      const seatArc = Math.sin(press * Math.PI);
+      const microFit = Math.sin(t * 2.24) * 3.8 * press * (1 - admire);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + lift * 6.2 + seatArc * 3.4 - admire * 2.2 + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-12, 13, lift) + seatArc * 4.4 - admire * 4.6, y: pelvisY },
+        lowerSpineAngle: lerp(0.03, 0.16, lift) + seatArc * 0.05 - admire * 0.06 + breath * 0.012,
+        upperSpineAngle: lerp(0.05, 0.22, lift) + seatArc * 0.06 - admire * 0.07 + breath * 0.015,
+        headAngle: lerp(0.04, 0.19, lift) - admire * 0.09 + voice * 0.018,
+        backThighAngle: lerp(-0.08, 0.04, lift),
+        backShinAngle: lerp(-0.05, -0.12, lift),
+        frontThighAngle: lerp(0.08, 0.21, lift),
+        frontShinAngle: lerp(-0.06, -0.15, lift),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(24, 48, lift) + seatArc * 6 - admire * 5,
+          y: lerp(pelvisY - 34, pelvisY - 46, lift) + seatArc * 7,
+        },
+        frontHandTarget: {
+          x: lerp(34, 62, lift) + seatArc * 11 + microFit - admire * 8,
+          y: lerp(pelvisY - 38, pelvisY - 58, lift) + seatArc * 11 - admire * 5,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: clamp01((beat - 0.08) / 0.84),
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // Pass 76 Action 4: ILLUMINATE_AGADEZ_SAHEL_MUSHAF — Illuminate desert-gold & indigo Sahelian parchment mushaf on carved Agadez acacia lectern
+    // ------------------------------------------------------------------------
+    case "illuminate_agadez_sahel_mushaf": {
+      const lean = smootherstep(clamp01((beat - 0.04) / 0.28));
+      const write = smootherstep(clamp01((beat - 0.28) / 0.48));
+      const finish = smootherstep(clamp01((beat - 0.78) / 0.18));
+      const stroke = Math.sin(write * Math.PI * 2.2) * 8.5 * write * (1 - finish);
+      const liftPen = Math.sin(write * Math.PI) * 5.2;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + lean * 6.0 - finish * 1.8 + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-12, 13, lean) - finish * 3.8, y: pelvisY },
+        lowerSpineAngle: lerp(0.03, 0.17, lean) - finish * 0.06 + breath * 0.012,
+        upperSpineAngle: lerp(0.05, 0.23, lean) - finish * 0.07 + breath * 0.015,
+        headAngle: lerp(0.05, 0.21, lean) - finish * 0.10 + voice * 0.018,
+        backThighAngle: lerp(-0.08, 0.04, lean),
+        backShinAngle: lerp(-0.05, -0.12, lean),
+        frontThighAngle: lerp(0.08, 0.21, lean),
+        frontShinAngle: lerp(-0.06, -0.14, lean),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(24, 48, lean) - finish * 5,
+          y: lerp(pelvisY - 34, pelvisY - 46, lean) + 4,
+        },
+        frontHandTarget: {
+          x: lerp(36, 62, lean) + stroke - finish * 7,
+          y: lerp(pelvisY - 38, pelvisY - 52, lean) - liftPen - finish * 6,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: clamp01((beat - 0.08) / 0.84),
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // Pass 76 Action 5: HOIST_THATTA_KASHI_SANCTUARY_QANDIL — Raise cobalt-turquoise glazed kashi pierced-brass sanctuary qandil by braided pulley cord
+    // ------------------------------------------------------------------------
+    case "hoist_thatta_kashi_sanctuary_qandil": {
+      const grasp = smootherstep(clamp01((beat - 0.04) / 0.24));
+      const hoist = smootherstep(clamp01((beat - 0.26) / 0.50));
+      const hold = smootherstep(clamp01((beat - 0.78) / 0.18));
+      const pullPulse = Math.sin(hoist * Math.PI * 2.0) * 7.8 * (1 - hold);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + hoist * 5.6 - hold * 2.4 + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-12, 12, grasp) - hoist * 5.4 + hold * 3.0, y: pelvisY },
+        lowerSpineAngle: lerp(0.03, 0.12, grasp) - hoist * 0.09 + breath * 0.012,
+        upperSpineAngle: lerp(0.05, 0.16, grasp) - hoist * 0.11 + breath * 0.015,
+        headAngle: lerp(0.04, -0.22, hoist) + voice * 0.018,
+        backThighAngle: lerp(-0.08, 0.05, grasp),
+        backShinAngle: lerp(-0.05, -0.11, grasp),
+        frontThighAngle: lerp(0.09, 0.20, grasp),
+        frontShinAngle: lerp(-0.06, -0.14, grasp),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(26, 48, grasp) + pullPulse * 0.5,
+          y: lerp(pelvisY - 40, pelvisY - 68, grasp) + hoist * 16 - pullPulse,
+        },
+        frontHandTarget: {
+          x: lerp(34, 58, grasp) - pullPulse * 0.4,
+          y: lerp(pelvisY - 48, pelvisY - 82, grasp) + hoist * 22 + pullPulse,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: clamp01((beat - 0.08) / 0.84),
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // Pass 76 Action 6: OFFER_BERAT_WALNUT_FIG_SOFRA — Present hammered Balkan copper tray with Berat roasted kahwa & honeyed walnut-fig hospitality
+    // ------------------------------------------------------------------------
+    case "offer_berat_walnut_fig_sofra": {
+      const stepIn = smootherstep(clamp01((beat - 0.04) / 0.30));
+      const offer = smootherstep(clamp01((beat - 0.32) / 0.42));
+      const warmth = smootherstep(clamp01((beat - 0.76) / 0.20));
+      const offerArc = Math.sin(offer * Math.PI);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4) + offerArc * 5.8 + breath * 1.1;
+      pose = {
+        pelvis: { x: lerp(-12, 14, stepIn) + offerArc * 5.2 - warmth * 4.2, y: pelvisY },
+        lowerSpineAngle: lerp(0.03, 0.14, stepIn) + offerArc * 0.062 - warmth * 0.05 + breath * 0.012,
+        upperSpineAngle: lerp(0.05, 0.19, stepIn) + offerArc * 0.072 - warmth * 0.06 + breath * 0.015,
+        headAngle: lerp(0.04, 0.13, stepIn) - warmth * 0.05 + voice * 0.018,
+        backThighAngle: lerp(-0.08, 0.03, stepIn),
+        backShinAngle: lerp(-0.05, -0.11, stepIn),
+        frontThighAngle: lerp(0.08, 0.19, stepIn),
+        frontShinAngle: lerp(-0.06, -0.14, stepIn),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(22, 46, stepIn) + offerArc * 12.5 - warmth * 8,
+          y: lerp(pelvisY - 38, pelvisY - 56, stepIn) - offerArc * 6.5,
+        },
+        frontHandTarget: {
+          x: lerp(34, 62, stepIn) + offerArc * 14.5 - warmth * 10,
+          y: lerp(pelvisY - 40, pelvisY - 60, stepIn) - offerArc * 8.5,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: clamp01((beat - 0.08) / 0.84),
+      };
+      break;
+    }
 
     default: {
       const pelvis: Vec2 = { x: 0, y: -(THIGH_LEN + SHIN_LEN - 4) + breath * 1.1 };
@@ -63177,6 +63450,485 @@ function drawSrinagarEngravedCopperKahwaSofraProp(
   ctx.restore();
 }
 
+/**
+ * Pass 76 Prop 1: Zero-slide floor-grounded Diyarbakir black-basalt & white-limestone ablaq Artuqid gilded solar dial plinth (`calibrate_diyarbakir_basalt_solar_dial`).
+ */
+function drawDiyarbakirBasaltSolarDialPlinthProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: "void_glow" | "cel_outlined",
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const floorY = sk.floorY;
+  const px = sk.anchorX + f * 74 * s;
+  const topY = floorY - 138 * s;
+  const prog = sk.mushafTurn01;
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(245, 199, 107, 0.14)" : "rgba(7, 12, 22, 0.34)";
+  ctx.beginPath();
+  ctx.ellipse(px, floorY, 34 * s, 6.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = isVoid ? "rgba(255, 244, 214, 0.88)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.78);
+
+  // Diyarbakir alternating black basalt & ivory limestone ablaq pedestal pinned strictly to sk.anchorX
+  ctx.fillStyle = isVoid ? "rgba(30, 41, 59, 0.92)" : "#1E293B";
+  ctx.fillRect(px - 22 * s, topY, 44 * s, floorY - topY);
+  ctx.strokeRect(px - 22 * s, topY, 44 * s, floorY - topY);
+
+  // Characteristic white limestone ablaq courses
+  ctx.fillStyle = isVoid ? "rgba(226, 232, 240, 0.86)" : "#E2E8F0";
+  ctx.fillRect(px - 22 * s, topY + 24 * s, 44 * s, 14 * s);
+  ctx.fillRect(px - 22 * s, topY + 66 * s, 44 * s, 14 * s);
+  ctx.strokeRect(px - 22 * s, topY + 24 * s, 44 * s, 14 * s);
+  ctx.strokeRect(px - 22 * s, topY + 66 * s, 44 * s, 14 * s);
+
+  // Carved basalt capital ledge
+  ctx.fillStyle = isVoid ? "rgba(51, 65, 85, 0.94)" : "#334155";
+  ctx.fillRect(px - 26 * s, topY - 8 * s, 52 * s, 10 * s);
+  ctx.strokeRect(px - 26 * s, topY - 8 * s, 52 * s, 10 * s);
+
+  // Artuqid gilded brass solar dial ring & rotating gnomon alidade aligned directly to actor's hand reach
+  const hubY = topY - 46 * s;
+  const ringR = 26 * s;
+  const alidadeAng = -0.78 + prog * 1.32 + Math.sin(tSec * 1.44) * 0.05;
+  ctx.strokeStyle = "#F5C76B";
+  ctx.lineWidth = Math.max(2.2, ow * 1.15);
+  ctx.beginPath();
+  ctx.arc(px, hubY, ringR, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#D97706";
+  ctx.lineWidth = Math.max(1.5, ow * 0.78);
+  ctx.beginPath();
+  ctx.arc(px, hubY, ringR * 0.68, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 8 solar degree ticks
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(px + Math.cos(a) * ringR * 0.68, hubY + Math.sin(a) * ringR * 0.68);
+    ctx.lineTo(px + Math.cos(a) * ringR, hubY + Math.sin(a) * ringR);
+    ctx.stroke();
+  }
+
+  // Rotating brass gnomon sight bar
+  ctx.strokeStyle = "#FEF3C7";
+  ctx.lineWidth = Math.max(2.0, ow * 0.95);
+  ctx.beginPath();
+  ctx.moveTo(px - Math.cos(alidadeAng) * ringR * 0.92, hubY - Math.sin(alidadeAng) * ringR * 0.92);
+  ctx.lineTo(px + Math.cos(alidadeAng) * ringR * 0.92, hubY + Math.sin(alidadeAng) * ringR * 0.92);
+  ctx.stroke();
+
+  ctx.fillStyle = "#F59E0B";
+  ctx.beginPath();
+  ctx.arc(px, hubY, 4.4 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // C∞ warm amber zenith glint
+  const glint = 0.56 + 0.44 * Math.sin(tSec * 2.5);
+  ctx.fillStyle = `rgba(254, 240, 138, ${(glint * 0.84).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.arc(px + Math.cos(alidadeAng) * ringR * 0.75, hubY + Math.sin(alidadeAng) * ringR * 0.75, 2.8 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Pass 76 Prop 2: Zero-slide floor-grounded Berat carved walnut pedestal with hammered copper ibrik & kahwa finjan (`pour_berat_copper_ibrik_kahwa`).
+ */
+function drawBeratCarvedWalnutIbrikStandProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: "void_glow" | "cel_outlined",
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const floorY = sk.floorY;
+  const sx = sk.anchorX + f * 78 * s;
+  const tableY = floorY - 134 * s;
+  const prog = sk.mushafTurn01;
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(245, 158, 11, 0.14)" : "rgba(7, 12, 22, 0.32)";
+  ctx.beginPath();
+  ctx.ellipse(sx, floorY, 34 * s, 6.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = isVoid ? "rgba(255, 244, 214, 0.88)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.78);
+
+  // Carved Berat Ottoman walnut pedestal pinned strictly to sk.anchorX
+  ctx.fillStyle = isVoid ? "rgba(92, 54, 30, 0.90)" : "#5C361E";
+  for (const dx of [-24, 16]) {
+    ctx.fillRect(sx + dx * s, tableY, 8 * s, floorY - tableY);
+    ctx.strokeRect(sx + dx * s, tableY, 8 * s, floorY - tableY);
+  }
+  ctx.fillStyle = isVoid ? "rgba(124, 74, 42, 0.92)" : "#7C4A2A";
+  ctx.fillRect(sx - 32 * s, tableY - 7 * s, 64 * s, 9 * s);
+  ctx.strokeRect(sx - 32 * s, tableY - 7 * s, 64 * s, 9 * s);
+
+  // White Berat porcelain kahwa finjan cup resting on brass saucer
+  const cupX = sx + f * 6 * s;
+  const cupY = tableY - 13 * s;
+  ctx.fillStyle = "#FEF3C7";
+  ctx.beginPath();
+  ctx.ellipse(cupX, cupY, 8.5 * s, 6.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Hammered Berat copper ibrik gripped directly in actor's front hand pouring smoothly into finjan
+  const pourPulse = Math.sin(clamp01((prog - 0.18) / 0.56) * Math.PI);
+  const ibX = sk.frontHand.x + f * 10 * s;
+  const ibY = sk.frontHand.y + 4 * s;
+  ctx.save();
+  ctx.translate(ibX, ibY);
+  ctx.rotate(f * (0.22 + pourPulse * 0.44));
+  const copGrad = ctx.createLinearGradient(-12 * s, -18 * s, 12 * s, 18 * s);
+  copGrad.addColorStop(0, "#FBBF24");
+  copGrad.addColorStop(0.5, "#B45309");
+  copGrad.addColorStop(1, "#D97706");
+  ctx.fillStyle = copGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 10.5 * s, 14 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // Tapered ibrik spout pointing forward toward cup
+  ctx.beginPath();
+  ctx.moveTo(f * 8 * s, -4 * s);
+  ctx.lineTo(f * 19 * s, -10 * s);
+  ctx.lineTo(f * 9 * s, 2 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Smooth C∞ pouring amber stream & aromatic steam wisps
+  if (pourPulse > 0.12) {
+    ctx.strokeStyle = `rgba(251, 191, 36, ${(pourPulse * 0.88).toFixed(3)})`;
+    ctx.lineWidth = 2.4 * s;
+    ctx.beginPath();
+    ctx.moveTo(ibX + f * 16 * s, ibY - 2 * s);
+    ctx.quadraticCurveTo(cupX - f * 2 * s, (ibY + cupY) * 0.5, cupX, cupY - 4 * s);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 3; i++) {
+    const u = (((tSec * 0.74 + i * 0.333) % 1) + 1) % 1;
+    const w = Math.sin(u * Math.PI);
+    const wx = cupX + Math.sin(tSec * 2.1 + i * 1.4) * 4 * s;
+    const wy = cupY - 9 * s - u * 26 * s;
+    ctx.fillStyle = `rgba(254, 243, 199, ${(w * w * 0.74).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(wx, wy, (1.4 + w * 1.4) * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * Pass 76 Prop 3: Zero-slide floor-grounded Thatta carved sandstone & cobalt-turquoise kashi octagram mosaic bench (`inlay_thatta_cobalt_kashi_star`).
+ */
+function drawThattaSandstoneKashiBenchProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: "void_glow" | "cel_outlined",
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const floorY = sk.floorY;
+  const bx = sk.anchorX + f * 76 * s;
+  const benchY = floorY - 134 * s;
+  const seat = smootherstep(clamp01((sk.mushafTurn01 - 0.16) / 0.58));
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(56, 189, 248, 0.15)" : "rgba(7, 12, 22, 0.32)";
+  ctx.beginPath();
+  ctx.ellipse(bx, floorY, 38 * s, 6.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = isVoid ? "rgba(255, 244, 214, 0.88)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.78);
+
+  // Carved Thatta ochre sandstone workbench pinned strictly to sk.anchorX
+  ctx.fillStyle = isVoid ? "rgba(180, 134, 86, 0.90)" : "#B48656";
+  for (const dx of [-28, 20]) {
+    ctx.fillRect(bx + dx * s, benchY, 8 * s, floorY - benchY);
+    ctx.strokeRect(bx + dx * s, benchY, 8 * s, floorY - benchY);
+  }
+  ctx.fillStyle = isVoid ? "rgba(210, 166, 114, 0.92)" : "#D2A672";
+  ctx.fillRect(bx - 35 * s, benchY - 9 * s, 70 * s, 11 * s);
+  ctx.strokeRect(bx - 35 * s, benchY - 9 * s, 70 * s, 11 * s);
+
+  // Glazed Thatta cobalt-turquoise kashi tile backing panel
+  ctx.fillStyle = "#1E3A8A";
+  ctx.fillRect(bx - 22 * s, benchY - 58 * s, 44 * s, 49 * s);
+  ctx.strokeRect(bx - 22 * s, benchY - 58 * s, 44 * s, 49 * s);
+
+  // Active 8-pointed glazed turquoise-cobalt kashi star seated from hand into panel center
+  const starX = lerp(sk.frontHand.x + f * 6 * s, bx, seat);
+  const starY = lerp(sk.frontHand.y, benchY - 33 * s, seat);
+  const starR = 15 * s;
+  ctx.fillStyle = "#06B6D4";
+  ctx.beginPath();
+  for (let i = 0; i <= 16; i++) {
+    const a = (i / 16) * Math.PI * 2 - Math.PI * 0.5;
+    const r = i % 2 === 0 ? starR : starR * 0.58;
+    const px = starX + Math.cos(a) * r;
+    const py = starY + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner gilded center boss + subtle specular sheen
+  const sheen = 0.58 + 0.42 * Math.sin(tSec * 2.4);
+  ctx.fillStyle = `rgba(254, 240, 138, ${(sheen * 0.88).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.arc(starX, starY, 4.2 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Pass 76 Prop 4: Zero-slide floor-grounded Agadez carved acacia-wood & Sahelian terracotta lectern with gilded indigo mushaf (`illuminate_agadez_sahel_mushaf`).
+ */
+function drawAgadezAcaciaMushafLecternProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: "void_glow" | "cel_outlined",
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const floorY = sk.floorY;
+  const lx = sk.anchorX + f * 74 * s;
+  const topY = floorY - 142 * s;
+  const prog = sk.mushafTurn01;
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(245, 199, 107, 0.14)" : "rgba(7, 12, 22, 0.32)";
+  ctx.beginPath();
+  ctx.ellipse(lx, floorY, 34 * s, 6.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = isVoid ? "rgba(255, 244, 214, 0.88)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.78);
+
+  // Agadez sculpted ochre-terracotta plinth & acacia rahle pinned strictly to sk.anchorX
+  ctx.fillStyle = isVoid ? "rgba(180, 108, 60, 0.90)" : "#B46C3C";
+  ctx.fillRect(lx - 20 * s, topY, 40 * s, floorY - topY);
+  ctx.strokeRect(lx - 20 * s, topY, 40 * s, floorY - topY);
+
+  // Carved Sahelian acacia cross-beams
+  ctx.fillStyle = "#5C361E";
+  ctx.fillRect(lx - 24 * s, topY + 28 * s, 48 * s, 7 * s);
+  ctx.strokeRect(lx - 24 * s, topY + 28 * s, 48 * s, 7 * s);
+
+  // Open parchment folio with indigo & desert-gold shamsa margin
+  ctx.fillStyle = "#FEF9E7";
+  ctx.fillRect(lx - 28 * s, topY - 14 * s, 56 * s, 14 * s);
+  ctx.strokeRect(lx - 28 * s, topY - 14 * s, 56 * s, 14 * s);
+
+  // Illuminated indigo & gold Sahelian rosette growing smoothly with progress
+  const illumR = (4.5 + prog * 7.5) * s;
+  ctx.strokeStyle = "#1D4ED8";
+  ctx.lineWidth = Math.max(1.6, ow * 0.85);
+  ctx.beginPath();
+  ctx.ellipse(lx, topY - 12 * s, illumR, illumR * 0.55, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Reed calligraphy qalam bridging actor's front hand directly onto the illuminated mushaf folio
+  const nibX = lx + Math.sin(prog * Math.PI * 3) * 8 * s;
+  const nibY = topY - 13 * s;
+  ctx.strokeStyle = "#D97706";
+  ctx.lineWidth = Math.max(2.0, ow * 0.95);
+  ctx.beginPath();
+  ctx.moveTo(sk.frontHand.x, sk.frontHand.y);
+  ctx.lineTo(nibX, nibY);
+  ctx.stroke();
+
+  const glow = 0.56 + 0.44 * Math.sin(tSec * 2.5);
+  ctx.fillStyle = `rgba(251, 191, 36, ${(glow * 0.88).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.arc(nibX, nibY, 3.0 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Pass 76 Prop 5: Zero-slide floor-grounded Thatta cobalt-turquoise kashi arch qandil hoist pier with braided golden pulley cord (`hoist_thatta_kashi_sanctuary_qandil`).
+ */
+function drawThattaKashiArchQandilWinchProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: "void_glow" | "cel_outlined",
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const floorY = sk.floorY;
+  const postX = sk.anchorX + f * 88 * s;
+  const hookY = floorY - 238 * s;
+  const hoist = smootherstep(clamp01((sk.mushafTurn01 - 0.14) / 0.62));
+  const qx = postX - f * 26 * s;
+  const qy = lerp(floorY - 128 * s, hookY + 42 * s, hoist);
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(56, 189, 248, 0.16)" : "rgba(7, 12, 22, 0.32)";
+  ctx.beginPath();
+  ctx.ellipse(postX, floorY, 34 * s, 6.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = isVoid ? "rgba(255, 244, 214, 0.88)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.78);
+
+  // Carved Thatta sandstone pier with glazed cobalt & turquoise kashi bands pinned strictly to sk.anchorX
+  ctx.fillStyle = isVoid ? "rgba(180, 134, 86, 0.90)" : "#B48656";
+  ctx.fillRect(postX - 10 * s, hookY, 20 * s, floorY - hookY);
+  ctx.strokeRect(postX - 10 * s, hookY, 20 * s, floorY - hookY);
+  ctx.fillStyle = "#1D4ED8";
+  ctx.fillRect(postX - 10 * s, hookY + 34 * s, 20 * s, 12 * s);
+  ctx.fillStyle = "#06B6D4";
+  ctx.fillRect(postX - 10 * s, hookY + 52 * s, 20 * s, 12 * s);
+
+  // Braided golden pulley rope from actor's front hand over crown bracket to qandil
+  ctx.strokeStyle = "#F7CE68";
+  ctx.lineWidth = Math.max(2.0, ow * 0.95);
+  ctx.beginPath();
+  ctx.moveTo(sk.frontHand.x, sk.frontHand.y);
+  ctx.lineTo(postX - f * 4 * s, hookY + 8 * s);
+  ctx.quadraticCurveTo(postX - f * 15 * s, hookY - 10 * s, qx, hookY + 8 * s);
+  ctx.lineTo(qx, qy - 16 * s);
+  ctx.stroke();
+
+  // Cobalt-turquoise kashi glass sanctuary qandil lantern
+  ctx.fillStyle = "#06B6D4";
+  ctx.beginPath();
+  ctx.ellipse(qx, qy, 13 * s, 17 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  const pulse = 0.78 + 0.22 * Math.sin(tSec * 3.1);
+  ctx.fillStyle = `rgba(254, 240, 138, ${((0.54 + 0.44 * hoist) * pulse).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.ellipse(qx, qy, 5.5 * s, 8 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Pass 76 Prop 6: Zero-slide floor-grounded Berat hammered copper tray & walnut-fig hospitality sofra (`offer_berat_walnut_fig_sofra`).
+ */
+function drawBeratCopperFigSofraProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: "void_glow" | "cel_outlined",
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const floorY = sk.floorY;
+  const sofraX = sk.anchorX + f * 76 * s;
+  const sofraY = floorY - 118 * s;
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "rgba(251, 191, 36, 0.15)" : "rgba(7, 12, 22, 0.32)";
+  ctx.beginPath();
+  ctx.ellipse(sofraX, floorY, 40 * s, 7 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = isVoid ? "rgba(255, 244, 214, 0.88)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.78);
+
+  // Grounded Berat carved walnut & hammered copper sofra pinned strictly to sk.anchorX
+  ctx.fillStyle = isVoid ? "rgba(92, 54, 30, 0.90)" : "#5C361E";
+  for (const dx of [-28, 20]) {
+    ctx.fillRect(sofraX + dx * s, sofraY, 8 * s, floorY - sofraY);
+    ctx.strokeRect(sofraX + dx * s, sofraY, 8 * s, floorY - sofraY);
+  }
+  const topGrad = ctx.createLinearGradient(sofraX - 36 * s, sofraY - 8 * s, sofraX + 36 * s, sofraY + 2 * s);
+  topGrad.addColorStop(0, "#FBBF24");
+  topGrad.addColorStop(0.5, "#B45309");
+  topGrad.addColorStop(1, "#D97706");
+  ctx.fillStyle = topGrad;
+  ctx.fillRect(sofraX - 36 * s, sofraY - 8 * s, 72 * s, 10 * s);
+  ctx.strokeRect(sofraX - 36 * s, sofraY - 8 * s, 72 * s, 10 * s);
+
+  // Hammered copper ibrik & honeyed fig bowl resting on sofra
+  ctx.fillStyle = isVoid ? "rgba(217, 119, 6, 0.92)" : "#D97706";
+  ctx.beginPath();
+  ctx.ellipse(sofraX - 14 * s, sofraY - 17 * s, 8.5 * s, 10 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#FEF3C7";
+  ctx.beginPath();
+  ctx.roundRect(sofraX + 12 * s, sofraY - 18 * s, 10 * s, 10 * s, 2.5 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Hammered copper hospitality tray held in both hands with honeyed figs, walnuts & kahwa finjans
+  const tx = (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 12 * s;
+  const ty = Math.min(sk.frontHand.y, sk.backHand.y) - 4 * s;
+  ctx.fillStyle = isVoid ? "rgba(245, 158, 11, 0.94)" : "#F59E0B";
+  ctx.beginPath();
+  ctx.ellipse(tx, ty, 24 * s, 6.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#78350F";
+  ctx.beginPath();
+  ctx.ellipse(tx, ty - 7 * s, 10 * s, 5.2 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#FDE68A";
+  ctx.beginPath();
+  ctx.arc(tx - 2.6 * s, ty - 8 * s, 1.6 * s, 0, Math.PI * 2);
+  ctx.arc(tx + 2.6 * s, ty - 7.5 * s, 1.6 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  for (const sgn of [-1, 1]) {
+    ctx.fillStyle = "#FEF3C7";
+    ctx.beginPath();
+    ctx.ellipse(tx + sgn * 13 * s, ty - 5.5 * s, 4.4 * s, 3.2 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // C∞ warm Balkan kahwa steam wisps
+  for (let i = 0; i < 3; i++) {
+    const u = (((tSec * 0.72 + i * 0.333) % 1) + 1) % 1;
+    const w = Math.sin(u * Math.PI);
+    const sx = tx + (i - 1) * 9 * s + Math.sin(tSec * 2.02 + i * 1.35) * 3.5 * s;
+    const sy = ty - 13 * s - u * 28 * s;
+    ctx.fillStyle = `rgba(254, 240, 138, ${(w * w * 0.76).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, (1.5 + w * 1.4) * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 
 // ============================================================================
 // FLOWING CEL-SHADED ISLAMIC THOBE & DRAPED SLEEVE GARMENT SYSTEM
@@ -65645,6 +66397,24 @@ function drawVoidGlowActor(
   if (prop === "srinagar_engraved_copper_kahwa_sofra") {
     drawSrinagarEngravedCopperKahwaSofraProp(ctx, sk, opts.tSec, "void_glow");
   }
+  if (prop === "diyarbakir_basalt_solar_dial_plinth") {
+    drawDiyarbakirBasaltSolarDialPlinthProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "berat_carved_walnut_ibrik_stand") {
+    drawBeratCarvedWalnutIbrikStandProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "thatta_sandstone_kashi_bench") {
+    drawThattaSandstoneKashiBenchProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "agadez_acacia_mushaf_lectern") {
+    drawAgadezAcaciaMushafLecternProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "thatta_kashi_arch_qandil_winch") {
+    drawThattaKashiArchQandilWinchProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "berat_copper_fig_sofra") {
+    drawBeratCopperFigSofraProp(ctx, sk, opts.tSec, "void_glow");
+  }
   if (prop === "fez_cedar_octagram_workbench") {
     drawFezCedarOctagramWorkbenchProp(ctx, sk, opts.tSec, "void_glow");
   }
@@ -67469,6 +68239,24 @@ function drawCelOutlinedActor(
   }
   if (prop === "srinagar_engraved_copper_kahwa_sofra") {
     drawSrinagarEngravedCopperKahwaSofraProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "diyarbakir_basalt_solar_dial_plinth") {
+    drawDiyarbakirBasaltSolarDialPlinthProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "berat_carved_walnut_ibrik_stand") {
+    drawBeratCarvedWalnutIbrikStandProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "thatta_sandstone_kashi_bench") {
+    drawThattaSandstoneKashiBenchProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "agadez_acacia_mushaf_lectern") {
+    drawAgadezAcaciaMushafLecternProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "thatta_kashi_arch_qandil_winch") {
+    drawThattaKashiArchQandilWinchProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "berat_copper_fig_sofra") {
+    drawBeratCopperFigSofraProp(ctx, sk, opts.tSec, "cel_outlined");
   }
   if (prop === "fez_cedar_octagram_workbench") {
     drawFezCedarOctagramWorkbenchProp(ctx, sk, opts.tSec, "cel_outlined");
