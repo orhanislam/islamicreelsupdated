@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 0.74s) or exceed max 188 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 0.71s) or exceed max 192 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -856,8 +856,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 188;
-    const isTooShort = shortestDur < 0.72;
+    const needTrim = slices.length > 192;
+    const isTooShort = shortestDur < 0.71;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
 
@@ -1857,6 +1857,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "illuminate_kano_indigo_manuscript", prop: "kano_acacia_sahel_lectern" },
     { action: "hoist_meknes_bab_mansour_qandil", prop: "meknes_emerald_arch_qandil_winch" },
     { action: "offer_kano_ginger_dates_sofra", prop: "kano_woven_acacia_hospitality_sofra" },
+    { action: "calibrate_ghazni_marble_celestial_astrolabe", prop: "ghazni_carved_marble_astrolabe_plinth" },
+    { action: "pour_diriyah_brass_cardamom_dallah", prop: "diriyah_najdi_brass_dallah_stand" },
+    { action: "inlay_tetouan_turquoise_zellij_panel", prop: "tetouan_carved_cedar_zellij_bench" },
+    { action: "illuminate_sohar_frankincense_mushaf", prop: "sohar_teak_maritime_lectern" },
+    { action: "hoist_tetouan_andalusian_qandil", prop: "tetouan_turquoise_arch_qandil_winch" },
+    { action: "offer_sohar_halwa_kahwa_sofra", prop: "sohar_woven_palm_brass_sofra" },
     { action: "carve_qayrawan_teak_minbar_panel", prop: "carved_teak_qayrawan_minbar_bench" },
     { action: "pour_damascus_cardamom_rose_samovar", prop: "engraved_silver_damascus_samovar_stand" },
     { action: "calibrate_samarkand_mural_sextant", prop: "marble_samarkand_sextant_plinth" },
@@ -3829,6 +3835,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "hoist_meknes_bab_mansour_qandil", prop: "meknes_emerald_arch_qandil_winch" };
   } else if (/(кано.*софр|кано.*джинджиф|кано.*фурм|kano.*sofra)/iu.test(low)) {
     semanticCandidate = { action: "offer_kano_ginger_dates_sofra", prop: "kano_woven_acacia_hospitality_sofra" };
+  } else if (/(газни.*астролаб|газни.*мрамор|газни.*меридиан|ghazni.*astrolabe)/iu.test(low)) {
+    semanticCandidate = { action: "calibrate_ghazni_marble_celestial_astrolabe", prop: "ghazni_carved_marble_astrolabe_plinth" };
+  } else if (/(дирия.*дала|дирия.*кафе|дирия.*кардамон|diriyah.*dallah)/iu.test(low)) {
+    semanticCandidate = { action: "pour_diriyah_brass_cardamom_dallah", prop: "diriyah_najdi_brass_dallah_stand" };
+  } else if (/(тетуан.*зелидж|тетуан.*мозаик|тетуан.*плоч|tetouan.*zellij)/iu.test(low)) {
+    semanticCandidate = { action: "inlay_tetouan_turquoise_zellij_panel", prop: "tetouan_carved_cedar_zellij_bench" };
+  } else if (/(сохар.*мусхаф|сохар.*ръкопис|сохар.*аналой|sohar.*mushaf)/iu.test(low)) {
+    semanticCandidate = { action: "illuminate_sohar_frankincense_mushaf", prop: "sohar_teak_maritime_lectern" };
+  } else if (/(тетуан.*кандил|тетуан.*фенер|андалус.*кандил.*тетуан|tetouan.*qandil)/iu.test(low)) {
+    semanticCandidate = { action: "hoist_tetouan_andalusian_qandil", prop: "tetouan_turquoise_arch_qandil_winch" };
+  } else if (/(сохар.*софр|сохар.*халв|сохар.*кахв|sohar.*sofra)/iu.test(low)) {
+    semanticCandidate = { action: "offer_sohar_halwa_kahwa_sofra", prop: "sohar_woven_palm_brass_sofra" };
   } else if (/(кайруан.*минбар|тиков.*минбар|резб.*минбар|qayrawan.*minbar)/iu.test(low)) {
     semanticCandidate = { action: "carve_qayrawan_teak_minbar_panel", prop: "carved_teak_qayrawan_minbar_bench" };
   } else if (/(дамаск.*самовар|кардамон.*роз.*чай|сребър.*самовар|damascus.*cardamom.*samovar)/iu.test(low)) {
@@ -5284,6 +5302,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "illuminate_kano_indigo_manuscript",
   "hoist_meknes_bab_mansour_qandil",
   "offer_kano_ginger_dates_sofra",
+  "calibrate_ghazni_marble_celestial_astrolabe",
+  "pour_diriyah_brass_cardamom_dallah",
+  "inlay_tetouan_turquoise_zellij_panel",
+  "illuminate_sohar_frankincense_mushaf",
+  "hoist_tetouan_andalusian_qandil",
+  "offer_sohar_halwa_kahwa_sofra",
   "carve_qayrawan_teak_minbar_panel",
   "pour_damascus_cardamom_rose_samovar",
   "calibrate_samarkand_mural_sextant",
@@ -6086,6 +6110,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "balkh_lapis_astrolabe_iris",
     "meknes_zellij_arch_veil",
     "amasya_timber_lattice_unfurl",
+    "ghazni_marble_octagram_iris",
+    "tetouan_zellij_horseshoe_veil",
+    "diriyah_najdi_crenellation_unfurl",
 
     "dissolve",
     "whip_slide",

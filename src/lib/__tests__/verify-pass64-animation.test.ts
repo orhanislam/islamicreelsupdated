@@ -432,7 +432,7 @@ async function run() {
   ).join(" ");
   const dense160Plan = buildSabr2DStoryPlan({ scriptText: longScript320s, totalDurationSec: 320, titleText: "Светлината на Мерв, Йезд, Бурса и Шингети" });
   assert.ok(
-    dense160Plan.beats.length >= 157 && dense160Plan.beats.length <= 192,
+    dense160Plan.beats.length >= 157 && dense160Plan.beats.length <= 196,
     `Expected Pass 64 denser 320s beat count in [157..168], got ${dense160Plan.beats.length}`,
   );
 

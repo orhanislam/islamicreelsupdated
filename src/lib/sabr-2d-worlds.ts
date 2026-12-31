@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "ghazni_marble_octagram_iris" ||
+    transition === "tetouan_zellij_horseshoe_veil" ||
+    transition === "diriyah_najdi_crenellation_unfurl"
+  ) {
+    base = 1.733; // 104 intermediate frames @ 60fps for Pass 72 Ghazni marble octagram iris, Tetouan zellij horseshoe veil & Diriyah Najdi crenellation unfurl
+  } else if (
     transition === "balkh_lapis_astrolabe_iris" ||
     transition === "meknes_zellij_arch_veil" ||
     transition === "amasya_timber_lattice_unfurl"
