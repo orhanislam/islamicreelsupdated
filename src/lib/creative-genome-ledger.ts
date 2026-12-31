@@ -169,6 +169,8 @@ export type DawahLightingMoodId =
   | "palermo_sapphire_astrolabe_night"
   | "fustat_nile_sapphire_brass_dusk"
   | "kashan_cobalt_luster_amber_dawn"
+  | "merv_seljuk_turquoise_dusk"
+  | "marrakech_koutoubia_saffron_twilight"
   | "yazd_badgir_amber_dusk"
   | "chinguetti_sahara_parchment_fajr";
 
@@ -363,6 +365,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "palermo_sapphire_astrolabe_night",
   "fustat_nile_sapphire_brass_dusk",
   "kashan_cobalt_luster_amber_dawn",
+  "merv_seljuk_turquoise_dusk",
+  "marrakech_koutoubia_saffron_twilight",
   "yazd_badgir_amber_dusk",
   "chinguetti_sahara_parchment_fajr",
 ] as const;
@@ -2844,6 +2848,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.26,
     warmthShift: 0.25,
   },
+  merv_seljuk_turquoise_dusk: {
+    id: "merv_seljuk_turquoise_dusk",
+    labelBg: "Мерв Селджукски Тюркоазен Здрач",
+    skyTopTint: "#061A24",
+    skyBottomTint: "#0F766E",
+    accentGlow: "#F5C76B",
+    shadowTint: "#030D14",
+    fogColor: "rgba(20, 184, 166, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.24,
+    warmthShift: 0.18,
+  },
+  marrakech_koutoubia_saffron_twilight: {
+    id: "marrakech_koutoubia_saffron_twilight",
+    labelBg: "Маракеш Кутубия Шафранен Здрач",
+    skyTopTint: "#1F0E0A",
+    skyBottomTint: "#B45309",
+    accentGlow: "#FDE68A",
+    shadowTint: "#100705",
+    fogColor: "rgba(234, 88, 12, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.24,
+    warmthShift: 0.27,
+  },
   yazd_badgir_amber_dusk: {
     id: "yazd_badgir_amber_dusk",
     labelBg: "Йезд Бадгир Тюркоазено-Кехлибарен Здрач",
@@ -3178,6 +3208,9 @@ export type CinemaTransitionId =
   | "fustat_astrolabe_azimuth_iris"
   | "tlemcen_horseshoe_lantern_veil"
   | "kashan_lusterware_star_unfurl"
+  | "merv_observatory_armillary_iris"
+  | "marrakech_koutoubia_zellij_veil"
+  | "sarajevo_sebilj_copper_unfurl"
   | "merv_wisdom_balance_zenith_iris"
   | "yazd_badgir_turquoise_arch_veil"
   | "chinguetti_sahara_folio_unfurl";
@@ -3419,6 +3452,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "fustat_astrolabe_azimuth_iris",
   "tlemcen_horseshoe_lantern_veil",
   "kashan_lusterware_star_unfurl",
+  "merv_observatory_armillary_iris",
+  "marrakech_koutoubia_zellij_veil",
+  "sarajevo_sebilj_copper_unfurl",
   "merv_wisdom_balance_zenith_iris",
   "yazd_badgir_turquoise_arch_veil",
   "chinguetti_sahara_folio_unfurl",

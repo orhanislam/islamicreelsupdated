@@ -180,7 +180,9 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
             `radial-gradient(ellipse 69% 20% at 50% 39%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "56, 189, 248" : "20, 184, 166"}, ${(0.028 + 0.009 * Math.sin(tSec * 1.03 + 0.5)).toFixed(3)}) 0%, rgba(253, 233, 138, ${(0.015 + 0.005 * Math.cos(tSec * 0.91 + 0.3)).toFixed(3)}) 48%, transparent 76%)`,
             /* Pass 61: World-aware C∞ Fustat Nile-sapphire & Kashan luster-gold sanctuary vault rim elevating 3D/2D contrast */
             `radial-gradient(ellipse 70% 20% at 50% 36%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "56, 189, 248" : "251, 191, 36"}, ${(0.029 + 0.009 * Math.sin(tSec * 1.03 + 0.5)).toFixed(3)}) 0%, rgba(247, 206, 104, ${(0.015 + 0.005 * Math.cos(tSec * 0.91 + 0.3)).toFixed(3)}) 48%, transparent 76%)`,
-            /* Pass 62: World-aware C∞ Merv Seljuk lapis-gold & Yazd turquoise-amber sanctuary vault rim elevating 3D/2D contrast */
+            /* Pass 62: World-aware C∞ Merv Seljuk-turquoise & Marrakech saffron-gold sanctuary vault rim elevating 3D/2D contrast */
+            `radial-gradient(ellipse 71% 20% at 50% 35%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "20, 184, 166" : "234, 88, 12"}, ${(0.028 + 0.009 * Math.sin(tSec * 1.02 + 0.6)).toFixed(3)}) 0%, rgba(245, 199, 107, ${(0.015 + 0.005 * Math.cos(tSec * 0.90 + 0.4)).toFixed(3)}) 48%, transparent 76%)`,
+            /* Pass 63: World-aware C∞ Merv Seljuk lapis-gold & Yazd turquoise-amber sanctuary vault rim elevating 3D/2D contrast */
             `radial-gradient(ellipse 70% 20% at 50% 37%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "59, 130, 246" : "20, 184, 166"}, ${(0.029 + 0.009 * Math.sin(tSec * 1.02 + 0.6)).toFixed(3)}) 0%, rgba(245, 199, 107, ${(0.015 + 0.005 * Math.cos(tSec * 0.90 + 0.4)).toFixed(3)}) 48%, transparent 76%)`,
           ].join(", "),
           pointerEvents: "none",

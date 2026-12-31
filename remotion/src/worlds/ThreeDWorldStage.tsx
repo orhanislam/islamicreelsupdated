@@ -787,12 +787,36 @@ const SceneContents: React.FC<{
           );
         })}
 
-        {/* Pass 62: Symmetrical low-poly Yazd pierced-copper & turquoise-glass badgir qandil lanterns with C∞ pendulum sway */}
+        {/* Pass 62: Symmetrical low-poly Marrakech Koutoubia pierced-brass & saffron-glass sanctuary qandil lanterns with C∞ pendulum sway */}
+        {[-2.74, 2.74].map((mx62, mi62) => {
+          const kSway = Math.sin(tSec * 0.86 + mi62 * 2.1 + 0.5) * 0.036;
+          const kGlow = 0.86 + 0.14 * Math.sin(tSec * 2.08 + mi62 * 1.5);
+          return (
+            <group key={`pass62-marrakech-koutoubia-qandil-${mi62}`} position={[mx62, 2.52, -6.68]} rotation={[0, 0, kSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.042, 0.094, 0.11, 6]} />
+                <meshStandardMaterial color="#D9A441" metalness={0.88} roughness={0.20} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.124, 0]} />
+                <meshStandardMaterial
+                  color="#FDBA74"
+                  emissive="#EA580C"
+                  emissiveIntensity={0.96 * kGlow}
+                  metalness={0.24}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
+        {/* Pass 63: Symmetrical low-poly Yazd pierced-copper & turquoise-glass badgir qandil lanterns with C∞ pendulum sway */}
         {[-2.64, 2.64].map((yx62, yi62) => {
           const qSway = Math.sin(tSec * 0.86 + yi62 * 2.1) * 0.036;
           const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.08 + yi62 * 1.5);
           return (
-            <group key={`pass62-yazd-qandil-${yi62}`} position={[yx62, 2.24, -6.54]} rotation={[0, 0, qSway]}>
+            <group key={`pass63-yazd-qandil-${yi62}`} position={[yx62, 2.24, -6.54]} rotation={[0, 0, qSway]}>
               <mesh position={[0, 0.15, 0]}>
                 <cylinderGeometry args={[0.040, 0.090, 0.11, 6]} />
                 <meshStandardMaterial color="#C48A56" metalness={0.68} roughness={0.26} />
