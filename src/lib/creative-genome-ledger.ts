@@ -239,6 +239,8 @@ export type DawahLightingMoodId =
   | "hebron_cobalt_sanctuary_dusk"
   | "zaragoza_alabaster_golden_dawn"
   | "alanya_terracotta_lantern_dusk"
+  | "basra_limestone_gold_twilight"
+  | "hyderabad_charminar_jade_nocturne"
   | "malaga_alcazaba_golden_dawn"
   | "elbasan_walnut_lantern_dusk";
 
@@ -503,6 +505,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "hebron_cobalt_sanctuary_dusk",
   "zaragoza_alabaster_golden_dawn",
   "alanya_terracotta_lantern_dusk",
+  "basra_limestone_gold_twilight",
+  "hyderabad_charminar_jade_nocturne",
   "malaga_alcazaba_golden_dawn",
   "elbasan_walnut_lantern_dusk",
 ] as const;
@@ -3790,6 +3794,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.22,
     warmthShift: 0.23,
   },
+  basra_limestone_gold_twilight: {
+    id: "basra_limestone_gold_twilight",
+    labelBg: "Басра Варовиков Златен Здрач",
+    skyTopTint: "#08161A",
+    skyBottomTint: "#0F766E",
+    accentGlow: "#F5C76B",
+    shadowTint: "#030B0D",
+    fogColor: "rgba(16, 185, 129, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.24,
+    warmthShift: 0.20,
+  },
+  hyderabad_charminar_jade_nocturne: {
+    id: "hyderabad_charminar_jade_nocturne",
+    labelBg: "Хайдарабад Чарминар Нефритен Ноктюрн",
+    skyTopTint: "#061418",
+    skyBottomTint: "#065F46",
+    accentGlow: "#FDE047",
+    shadowTint: "#03090C",
+    fogColor: "rgba(15, 118, 110, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.22,
+    warmthShift: 0.19,
+  },
   malaga_alcazaba_golden_dawn: {
     id: "malaga_alcazaba_golden_dawn",
     labelBg: "Малага Алкасаба Златна Зора",
@@ -4333,6 +4363,9 @@ export type CinemaTransitionId =
   | "zaragoza_alabaster_octagram_iris"
   | "alanya_terracotta_arch_veil"
   | "kokand_turquoise_lattice_unfurl"
+  | "basra_limestone_octagram_iris"
+  | "hyderabad_charminar_dome_veil"
+  | "taiz_ashrafiya_lattice_unfurl"
   | "malaga_alcazaba_octagram_iris"
   | "elbasan_walnut_arch_veil"
   | "manisa_muradiye_lattice_unfurl";
@@ -4679,6 +4712,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "zaragoza_alabaster_octagram_iris",
   "alanya_terracotta_arch_veil",
   "kokand_turquoise_lattice_unfurl",
+  "basra_limestone_octagram_iris",
+  "hyderabad_charminar_dome_veil",
+  "taiz_ashrafiya_lattice_unfurl",
   "malaga_alcazaba_octagram_iris",
   "elbasan_walnut_arch_veil",
   "manisa_muradiye_lattice_unfurl",

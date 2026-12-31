@@ -301,6 +301,9 @@ export type ActorBeatKind =
   | "calibrate_zaragoza_astrolabe_act"
   | "hoist_alanya_qandil_act"
   | "offer_haskovo_sofra_act"
+  | "calibrate_basra_astrolabe_act"
+  | "hoist_hyderabad_qandil_act"
+  | "offer_sliven_sofra_act"
   | "calibrate_malaga_astrolabe_act"
   | "hoist_elbasan_qandil_act"
   | "offer_stara_zagora_sofra_act";
@@ -594,6 +597,9 @@ export type StageEventKind =
   | "zaragoza_alabaster_meridian_rings"
   | "alanya_terracotta_qandil_rays"
   | "haskovo_thracian_steam_motes"
+  | "basra_limestone_meridian_rings"
+  | "hyderabad_charminar_qandil_rays"
+  | "sliven_balkan_steam_motes"
   | "malaga_alcazaba_meridian_rings"
   | "elbasan_walnut_qandil_rays"
   | "stara_zagora_rose_steam_motes";
@@ -2337,6 +2343,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(баср.*астролаб|баср.*варов|шатт.*астролаб|basra.*astrolabe)/iu,
+    actorKind: "calibrate_basra_astrolabe_act",
+    stageKind: "basra_limestone_meridian_rings",
+    priority: 10,
+  },
+  {
+    re: /^(хайдарабад.*кандил|чарминар.*кандил|хайдарабад.*фенер|hyderabad.*qandil)/iu,
+    actorKind: "hoist_hyderabad_qandil_act",
+    stageKind: "hyderabad_charminar_qandil_rays",
+    priority: 11,
+  },
+  {
+    re: /^(сливен.*софр|сливен.*ибрик|сливен.*халв|сливен.*баклав|баср.*мусхаф|таиз.*плоч|sliven.*sofra)/iu,
+    actorKind: "offer_sliven_sofra_act",
+    stageKind: "sliven_balkan_steam_motes",
+    priority: 10,
+  },
+  {
     re: /^(малаг.*астролаб|алкасаб.*астролаб|малаг.*щукатур|malaga.*astrolabe)/iu,
     actorKind: "calibrate_malaga_astrolabe_act",
     stageKind: "malaga_alcazaba_meridian_rings",
@@ -2697,6 +2721,7 @@ function computeTargetsForBeat(
     case "offer_kyustendil_sofra_act":
     case "offer_kardzhali_sofra_act":
     case "offer_haskovo_sofra_act":
+    case "offer_sliven_sofra_act":
     case "offer_stara_zagora_sofra_act":
       return {
         gazeTarget: { x: actorX + facing * 124, y: shoulderY + 12 },
@@ -2765,6 +2790,7 @@ function computeTargetsForBeat(
     case "calibrate_bulgar_astrolabe_act":
     case "calibrate_constantine_astrolabe_act":
     case "calibrate_zaragoza_astrolabe_act":
+    case "calibrate_basra_astrolabe_act":
     case "calibrate_malaga_astrolabe_act":
     case "hoist_edirne_qandil_act":
     case "offer_edirne_sofra_act":
@@ -2870,6 +2896,7 @@ function computeTargetsForBeat(
     case "hoist_gulbarga_qandil_act":
     case "hoist_hebron_qandil_act":
     case "hoist_alanya_qandil_act":
+    case "hoist_hyderabad_qandil_act":
     case "hoist_elbasan_qandil_act":
     case "pass_lantern_brother":
     case "kindle_mabkhara_act":

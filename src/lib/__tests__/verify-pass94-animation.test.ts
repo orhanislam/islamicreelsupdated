@@ -454,8 +454,8 @@ async function run() {
   ).join(" ");
   const dense280Plan = buildSabr2DStoryPlan({ scriptText: longScript560s, totalDurationSec: 560, titleText: "Светлината на Кюстендил, Урфа, Тозьор и Ош" });
   assert.ok(
-    dense280Plan.beats.length >= 277 && dense280Plan.beats.length <= 292,
-    `Expected Pass 94 denser 560s beat count in [277..292], got ${dense280Plan.beats.length}`,
+    dense280Plan.beats.length >= 277 && dense280Plan.beats.length <= 296,
+    `Expected Pass 94 denser 560s beat count in [277..296], got ${dense280Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

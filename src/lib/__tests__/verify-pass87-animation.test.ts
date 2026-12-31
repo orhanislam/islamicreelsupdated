@@ -470,8 +470,8 @@ async function run() {
     titleText: "Светлината на Наин, Кастамону, Битоля и Джаунпур",
   });
   assert.ok(
-    dense252Plan.beats.length >= 249 && dense252Plan.beats.length <= 292,
-    `Expected Pass 87 denser 504s beat count in [249..292], got ${dense252Plan.beats.length}`,
+    dense252Plan.beats.length >= 249 && dense252Plan.beats.length <= 296,
+    `Expected Pass 87 denser 504s beat count in [249..296], got ${dense252Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

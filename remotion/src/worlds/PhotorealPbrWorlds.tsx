@@ -1274,7 +1274,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
             })()}
             {(() => {
               const pedKey = `${beat.world3d || ""}:${beat.realAction || ""}`;
-              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 40;
+              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 41;
               return (
                 <>
             {/* Pass 58: Symmetrical PBR Maragheh basalt & gilded brass mural quadrant pedestals framing sanctuary aisle */}
@@ -1847,19 +1847,38 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
-            {/* Pass 97: Symmetrical PBR Málaga Alcazaba carved ivory-stucco & gilded brass astrolabe ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
-            {outerPedestalSlot === 39 && [-2.98, 2.98].map((mx97, mi97) => (
-              <group key={`pass97-malaga-astrolabe-${mi97}`} position={[mx97, 0, isStudy ? -4.90 : -6.22]}>
+            {/* Pass 97: Symmetrical PBR Basra Shatt al-Arab palm-limestone & gilded bronze astrolabe ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 39 && [-2.96, 2.96].map((bx97, bi97) => (
+              <group key={`pass97-basra-astrolabe-${bi97}`} position={[bx97, 0, isStudy ? -4.86 : -6.18]}>
                 <mesh position={[0, 0.28, 0]}>
                   <cylinderGeometry args={[0.085, 0.115, 0.56, 8]} />
-                  <meshStandardMaterial color="#F8F2E6" roughness={0.28} metalness={0.16} />
+                  <meshStandardMaterial color="#ECDCBC" roughness={0.32} metalness={0.18} />
                 </mesh>
-                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.50 + mi97), Math.sin(tSec * 0.80 + mi97) * 0.46, 0]}>
+                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.48 + bi97), Math.sin(tSec * 0.78 + bi97) * 0.46, 0]}>
                   <torusGeometry args={[0.146, 0.018, 6, 12]} />
                   <meshStandardMaterial
                     color="#F5C76B"
                     emissive="#10B981"
-                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.16 + mi97)) * warmFlicker}
+                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.14 + bi97)) * warmFlicker}
+                    metalness={0.88}
+                    roughness={0.16}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 98: Symmetrical PBR Málaga Alcazaba carved ivory-stucco & gilded brass astrolabe ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 40 && [-2.98, 2.98].map((mx98, mi98) => (
+              <group key={`pass98-malaga-astrolabe-${mi98}`} position={[mx98, 0, isStudy ? -4.90 : -6.22]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.085, 0.115, 0.56, 8]} />
+                  <meshStandardMaterial color="#F8F2E6" roughness={0.28} metalness={0.16} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.50 + mi98), Math.sin(tSec * 0.80 + mi98) * 0.46, 0]}>
+                  <torusGeometry args={[0.146, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F5C76B"
+                    emissive="#10B981"
+                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.16 + mi98)) * warmFlicker}
                     metalness={0.88}
                     roughness={0.16}
                   />

@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "elbasan_walnut_arch_veil" ||
     transition === "manisa_muradiye_lattice_unfurl"
   ) {
-    base = 2.567; // 154 intermediate frames @ 60fps for Pass 97 Málaga Alcazaba octagram iris, Elbasan walnut arch veil & Manisa Muradiye lattice unfurl
+    base = 2.600; // 156 intermediate frames @ 60fps for Pass 98 Málaga Alcazaba octagram iris, Elbasan walnut arch veil & Manisa Muradiye lattice unfurl
+  } else if (
+    transition === "basra_limestone_octagram_iris" ||
+    transition === "hyderabad_charminar_dome_veil" ||
+    transition === "taiz_ashrafiya_lattice_unfurl"
+  ) {
+    base = 2.567; // 154 intermediate frames @ 60fps for Pass 97 Basra limestone octagram iris, Hyderabad Charminar dome veil & Taiz Ashrafiya lattice unfurl
   } else if (
     transition === "zaragoza_alabaster_octagram_iris" ||
     transition === "alanya_terracotta_arch_veil" ||

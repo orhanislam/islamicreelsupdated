@@ -481,8 +481,8 @@ async function run() {
     titleText: "Светлината на Заварех, Тетово, Токат и Манду",
   });
   assert.ok(
-    dense268Plan.beats.length >= 265 && dense268Plan.beats.length <= 292,
-    `Expected Pass 91 denser 536s beat count in [265..292], got ${dense268Plan.beats.length}`,
+    dense268Plan.beats.length >= 265 && dense268Plan.beats.length <= 296,
+    `Expected Pass 91 denser 536s beat count in [265..296], got ${dense268Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
