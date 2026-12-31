@@ -187,11 +187,13 @@ export type NoorTransitionKind =
   | "shkodra_stone_arch_curtain"
   | "jaunpur_atala_qandil_bloom"
   | "bitola_ishak_arch_curtain"
+  | "tripoli_emerald_qandil_bloom"
+  | "oualata_sahara_arch_curtain"
   | "mandu_sandstone_qandil_bloom"
   | "tetovo_painted_arch_curtain";
 
 /**
- * Resolves silky 28-142 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-144 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -204,7 +206,12 @@ export function resolveNoorTransitionDurationSec(
     kind === "mandu_sandstone_qandil_bloom" ||
     kind === "tetovo_painted_arch_curtain"
   ) {
-    base = 2.367; // 142 intermediate frames @ 60fps for Pass 88 Mandu sandstone qandil bloom & Tetovo painted arch curtain
+    base = 2.400; // 144 intermediate frames @ 60fps for Pass 89 Mandu sandstone qandil bloom & Tetovo painted arch curtain
+  } else if (
+    kind === "tripoli_emerald_qandil_bloom" ||
+    kind === "oualata_sahara_arch_curtain"
+  ) {
+    base = 2.367; // 142 intermediate frames @ 60fps for Pass 88 Tripoli emerald qandil bloom & Oualata Sahara arch curtain
   } else if (
     kind === "jaunpur_atala_qandil_bloom" ||
     kind === "bitola_ishak_arch_curtain"
@@ -687,6 +694,8 @@ export function pickTransitionKind(
   "shkodra_stone_arch_curtain",
   "jaunpur_atala_qandil_bloom",
   "bitola_ishak_arch_curtain",
+  "tripoli_emerald_qandil_bloom",
+  "oualata_sahara_arch_curtain",
   "mandu_sandstone_qandil_bloom",
   "tetovo_painted_arch_curtain",
       "alhambra_cobalt_qandil_bloom",
@@ -9181,6 +9190,102 @@ export function renderShotTransition(params: {
       ctx.strokeStyle = hexAlpha("#FDE68A", pulse * 0.72);
       ctx.lineWidth = 6.0;
       traceBitolaArch(halfW * 0.88, halfH * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "tripoli_emerald_qandil_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.64;
+    const rad = maxR * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceTripoliStar = (r: number) => {
+      const pts = 24;
+      ctx.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2 - Math.PI * 0.5 + ease * 0.30;
+        const rr = i % 2 === 0 ? r : r * 0.78;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceTripoliStar(rad);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#059669", pulse * 0.54);
+      ctx.lineWidth = 18;
+      traceTripoliStar(rad);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#34D399", pulse * 0.44);
+      ctx.lineWidth = 10;
+      traceTripoliStar(rad * 0.94);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FDE047", pulse * 0.76);
+      ctx.lineWidth = 5.5;
+      traceTripoliStar(rad * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "oualata_sahara_arch_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.66 * ease;
+    const halfH = H * 0.66 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceOualataArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.07);
+      ctx.bezierCurveTo(cx + hw * 0.96, cy - hh * 0.50, cx + hw * 1.05, cy + hh * 0.35, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.05, cy + hh * 0.35, cx - hw * 0.96, cy - hh * 0.50, cx, cy - hh * 1.07);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceOualataArch(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#D97706", pulse * 0.52);
+      ctx.lineWidth = 18;
+      traceOualataArch(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.68);
+      ctx.lineWidth = 6.0;
+      traceOualataArch(halfW * 0.88, halfH * 0.88);
       ctx.stroke();
       ctx.restore();
     }

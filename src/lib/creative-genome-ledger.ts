@@ -221,6 +221,8 @@ export type DawahLightingMoodId =
   | "kutahya_cobalt_sanctuary_glow"
   | "nain_stucco_fajr_gold"
   | "jaunpur_atala_pylon_amber"
+  | "shumen_tombul_limestone_amber_dawn"
+  | "oualata_sahara_indigo_dusk"
   | "zavareh_seljuk_stucco_gold"
   | "mandu_malwa_sandstone_crimson";
 
@@ -467,6 +469,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "kutahya_cobalt_sanctuary_glow",
   "nain_stucco_fajr_gold",
   "jaunpur_atala_pylon_amber",
+  "shumen_tombul_limestone_amber_dawn",
+  "oualata_sahara_indigo_dusk",
   "zavareh_seljuk_stucco_gold",
   "mandu_malwa_sandstone_crimson",
 ] as const;
@@ -3624,6 +3628,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.20,
     warmthShift: 0.21,
   },
+  shumen_tombul_limestone_amber_dawn: {
+    id: "shumen_tombul_limestone_amber_dawn",
+    labelBg: "Шумен Томбул Варовикова Кехлибарена Зора",
+    skyTopTint: "#101B29",
+    skyBottomTint: "#354942",
+    accentGlow: "#F5C76B",
+    shadowTint: "#070D15",
+    fogColor: "rgba(245, 199, 107, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.20,
+    warmthShift: 0.22,
+  },
+  oualata_sahara_indigo_dusk: {
+    id: "oualata_sahara_indigo_dusk",
+    labelBg: "Уалата Сахарски Индигов Здрач",
+    skyTopTint: "#14112B",
+    skyBottomTint: "#4A2F1F",
+    accentGlow: "#F59E0B",
+    shadowTint: "#080614",
+    fogColor: "rgba(245, 158, 11, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.18,
+    warmthShift: 0.21,
+  },
   zavareh_seljuk_stucco_gold: {
     id: "zavareh_seljuk_stucco_gold",
     labelBg: "Заварех Селджукски Гипс Злато",
@@ -4036,6 +4066,9 @@ export type CinemaTransitionId =
   | "nain_stucco_octagram_iris"
   | "jaunpur_atala_sandstone_veil"
   | "kastamonu_walnut_lattice_unfurl"
+  | "shumen_tombul_solar_iris"
+  | "tripoli_mansouri_emerald_veil"
+  | "hamadan_alaviyan_stucco_unfurl"
   | "zavareh_stucco_octagram_iris"
   | "mandu_sandstone_arch_veil"
   | "tokat_turquoise_lattice_unfurl";
@@ -4355,6 +4388,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "nain_stucco_octagram_iris",
   "jaunpur_atala_sandstone_veil",
   "kastamonu_walnut_lattice_unfurl",
+  "shumen_tombul_solar_iris",
+  "tripoli_mansouri_emerald_veil",
+  "hamadan_alaviyan_stucco_unfurl",
   "zavareh_stucco_octagram_iris",
   "mandu_sandstone_arch_veil",
   "tokat_turquoise_lattice_unfurl",
