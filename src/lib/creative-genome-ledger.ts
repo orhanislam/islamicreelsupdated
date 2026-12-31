@@ -177,7 +177,11 @@ export type DawahLightingMoodId =
   | "chinguetti_sahara_parchment_fajr"
   | "khiva_majolica_turquoise_fajr"
   | "mardin_artuqid_honey_stone_dusk"
+  | "khiva_majolica_turquoise_twilight"
+  | "tarim_hadrami_amber_fajr"
   | "sivas_gok_medrese_turquoise_fajr"
+  | "zabid_lime_plaster_maghrib_gold"
+  | "kashgar_jade_bazaar_emerald_fajr"
   | "lamu_coral_clove_lantern_dusk";
 
 export type NurPazarLightingMoodId =
@@ -379,7 +383,11 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "chinguetti_sahara_parchment_fajr",
   "khiva_majolica_turquoise_fajr",
   "mardin_artuqid_honey_stone_dusk",
+  "khiva_majolica_turquoise_twilight",
+  "tarim_hadrami_amber_fajr",
   "sivas_gok_medrese_turquoise_fajr",
+  "zabid_lime_plaster_maghrib_gold",
+  "kashgar_jade_bazaar_emerald_fajr",
   "lamu_coral_clove_lantern_dusk",
 ] as const;
 
@@ -2964,14 +2972,66 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.25,
     warmthShift: 0.25,
   },
+  khiva_majolica_turquoise_twilight: {
+    id: "khiva_majolica_turquoise_twilight",
+    labelBg: "Хива Майолика Тюркоазен Здрач",
+    skyTopTint: "#081422",
+    skyBottomTint: "#0F766E",
+    accentGlow: "#F5C76B",
+    shadowTint: "#040912",
+    fogColor: "rgba(20, 184, 166, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.25,
+    warmthShift: 0.21,
+  },
+  tarim_hadrami_amber_fajr: {
+    id: "tarim_hadrami_amber_fajr",
+    labelBg: "Тарим Хадрамаутски Кехлибарен Фаджр",
+    skyTopTint: "#0F172A",
+    skyBottomTint: "#1E3A5F",
+    accentGlow: "#FDE68A",
+    shadowTint: "#060A14",
+    fogColor: "rgba(251, 191, 36, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: 0.27,
+    warmthShift: 0.25,
+  },
   sivas_gok_medrese_turquoise_fajr: {
     id: "sivas_gok_medrese_turquoise_fajr",
     labelBg: "Сивас Гьок Медресе Тюркоазен Фаджр",
+    skyTopTint: "#071324",
+    skyBottomTint: "#0F766E",
+    accentGlow: "#F7CE68",
+    shadowTint: "#040A12",
+    fogColor: "rgba(20, 184, 166, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.26,
+    warmthShift: 0.20,
+  },
+  zabid_lime_plaster_maghrib_gold: {
+    id: "zabid_lime_plaster_maghrib_gold",
+    labelBg: "Забид Бял Варовик Златен Магриб",
+    skyTopTint: "#0E1628",
+    skyBottomTint: "#9A3412",
+    accentGlow: "#FDE68A",
+    shadowTint: "#060A12",
+    fogColor: "rgba(251, 191, 36, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.26,
+    warmthShift: 0.25,
+  },
+  kashgar_jade_bazaar_emerald_fajr: {
+    id: "kashgar_jade_bazaar_emerald_fajr",
+    labelBg: "Кашгар Нефритен Изумруден Фаджр",
     skyTopTint: "#071428",
-    skyBottomTint: "#0D9488",
+    skyBottomTint: "#0F766E",
     accentGlow: "#FEF08A",
     shadowTint: "#040A14",
-    fogColor: "rgba(20, 184, 166, 0.17)",
+    fogColor: "rgba(16, 185, 129, 0.17)",
     overlayBlend: "soft-light",
     overlayAlpha: 0.22,
     sunAngleRad: 0.27,
@@ -3310,6 +3370,12 @@ export type CinemaTransitionId =
   | "mardin_artuqid_clock_gear_iris"
   | "multan_kashigari_cobalt_arch_veil"
   | "khiva_itchan_kala_majolica_unfurl"
+  | "khiva_majolica_octagram_iris"
+  | "seville_horseshoe_arch_amber_veil"
+  | "tarim_hadrami_folio_unfurl"
+  | "rayy_sextant_meridian_iris"
+  | "zanzibar_coral_arch_emerald_veil"
+  | "sivas_gok_medrese_star_unfurl"
   | "sivas_seljuk_sundial_star_iris"
   | "lamu_coral_arch_qandil_veil"
   | "kashgar_jade_lattice_unfurl";
@@ -3563,6 +3629,12 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "mardin_artuqid_clock_gear_iris",
   "multan_kashigari_cobalt_arch_veil",
   "khiva_itchan_kala_majolica_unfurl",
+  "khiva_majolica_octagram_iris",
+  "seville_horseshoe_arch_amber_veil",
+  "tarim_hadrami_folio_unfurl",
+  "rayy_sextant_meridian_iris",
+  "zanzibar_coral_arch_emerald_veil",
+  "sivas_gok_medrese_star_unfurl",
   "sivas_seljuk_sundial_star_iris",
   "lamu_coral_arch_qandil_veil",
   "kashgar_jade_lattice_unfurl",

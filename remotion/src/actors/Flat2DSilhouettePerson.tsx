@@ -2257,7 +2257,74 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
-          {/* Pass 66: Symbolic Sivas Seljuk Meridian Sundial — honey-limestone & turquoise tile plinth with rotating brass dial */}
+          {/* Pass 66: Symbolic Khiva Majolica Sundial — glazed turquoise-cobalt Itchan Kala pillar & gilded brass gnomon */}
+          {realAction === "symbolic_khiva_majolica_sundial" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.78));
+            const pulse = 0.82 + 0.18 * Math.sin(tSec * 2.8);
+            const angDeg = (-28 + bloomP * 26).toFixed(2);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-182} r={58 + bloomP * 76} fill="#14B8A6" opacity={(0.15 + bloomP * 0.22) * pulse} />
+                <rect x={-44} y={-22} width={88} height={22} rx={5} fill="#0F766E" stroke={rim} strokeWidth={2.6} />
+                <rect x={-22} y={-166} width={44} height={146} rx={4} fill="#14B8A6" stroke={rim} strokeWidth={2.4} />
+                <rect x={-22} y={-112} width={44} height={24} fill="#1D4ED8" />
+                <ellipse cx={0} cy={-168} rx={42} ry={13} fill="#D9A441" stroke={rim} strokeWidth={2.4} />
+                <g transform={`translate(0, -170) rotate(${angDeg})`}>
+                  <line x1={0} y1={0} x2={0} y2={-42} stroke="#FEF08A" strokeWidth={3.8} strokeLinecap="round" />
+                </g>
+              </g>
+            );
+          })()}
+          {/* Pass 66: Symbolic Seville Bronze Qandil — alternating voussoir Andalusi pier, brass stem & glowing amber qandil */}
+          {realAction === "symbolic_seville_bronze_qandil" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.78));
+            const pulse = 0.82 + 0.18 * Math.sin(tSec * 3.0);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-174} r={58 + bloomP * 76} fill="#F59E0B" opacity={(0.16 + bloomP * 0.22) * pulse} />
+                <rect x={-42} y={-90} width={84} height={90} rx={6} fill="#B45309" stroke={rim} strokeWidth={2.6} />
+                <rect x={-42} y={-54} width={84} height={16} fill="#FEF3C7" />
+                <rect x={-11} y={-148} width={22} height={60} rx={4} fill="#D9A441" stroke={rim} strokeWidth={2.2} />
+                <ellipse cx={0} cy={-172} rx={24} ry={30} fill="#D97706" stroke={rim} strokeWidth={2.6} />
+                <ellipse cx={0} cy={-172} rx={10} ry={14} fill="#FEF9C3" opacity={(0.52 + 0.46 * bloomP) * pulse} />
+              </g>
+            );
+          })()}
+          {/* Pass 67: Symbolic Rayy Mural Sextant — white marble plinth & Al-Khujandi 60-degree gilded brass arc */}
+          {realAction === "symbolic_rayy_mural_sextant" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.78));
+            const pulse = 0.82 + 0.18 * Math.sin(tSec * 2.8);
+            const angDeg = (-28 + bloomP * 32).toFixed(2);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-182} r={58 + bloomP * 76} fill="#38BDF8" opacity={(0.15 + bloomP * 0.22) * pulse} />
+                <rect x={-44} y={-22} width={88} height={22} rx={5} fill="#CBD5E1" stroke={rim} strokeWidth={2.6} />
+                <rect x={-22} y={-166} width={44} height={146} rx={4} fill="#94A3B8" stroke={rim} strokeWidth={2.4} />
+                <polygon points="0,-132 14,-108 0,-84 -14,-108" fill="#1D4ED8" stroke={rim} strokeWidth={2} />
+                <rect x={-36} y={-176} width={72} height={12} rx={3} fill="#D9A441" stroke={rim} strokeWidth={2.2} />
+                <path d="M -38 -198 A 42 42 0 0 0 38 -198" fill="none" stroke="#F7CE68" strokeWidth={4.2} />
+                <g transform={`translate(0, -198) rotate(${angDeg})`}>
+                  <line x1={0} y1={0} x2={0} y2={-40} stroke="#FEF08A" strokeWidth={3.6} strokeLinecap="round" />
+                </g>
+              </g>
+            );
+          })()}
+          {/* Pass 67: Symbolic Zanzibar Coral Qandil — coral-stone plinth, turquoise inlay, brass stem & emerald-amber qandil */}
+          {realAction === "symbolic_zanzibar_coral_qandil" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.78));
+            const pulse = 0.82 + 0.18 * Math.sin(tSec * 3.0);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-174} r={58 + bloomP * 76} fill="#14B8A6" opacity={(0.16 + bloomP * 0.22) * pulse} />
+                <rect x={-42} y={-90} width={84} height={90} rx={6} fill="#D6D3D1" stroke={rim} strokeWidth={2.6} />
+                <rect x={-42} y={-54} width={84} height={16} fill="#0F766E" />
+                <rect x={-11} y={-148} width={22} height={60} rx={4} fill="#D9A441" stroke={rim} strokeWidth={2.2} />
+                <ellipse cx={0} cy={-172} rx={24} ry={30} fill="#0D9488" stroke={rim} strokeWidth={2.6} />
+                <ellipse cx={0} cy={-172} rx={10} ry={14} fill="#FEF9C3" opacity={(0.52 + 0.46 * bloomP) * pulse} />
+              </g>
+            );
+          })()}
+          {/* Pass 68: Symbolic Sivas Seljuk Meridian Sundial — honey-limestone & turquoise tile plinth with rotating brass dial */}
           {realAction === "symbolic_sivas_seljuk_sundial" && (() => {
             const bloomP = easeInOut(clamp01(p / 0.78));
             const pulse = 0.82 + 0.18 * Math.sin(tSec * 2.8);
@@ -2278,7 +2345,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
-          {/* Pass 66: Symbolic Sivas Turquoise Qandil — Gök Medrese limestone-turquoise plinth, brass stem & glowing turquoise qandil */}
+          {/* Pass 68: Symbolic Sivas Turquoise Qandil — Gök Medrese limestone-turquoise plinth, brass stem & glowing turquoise qandil */}
           {realAction === "symbolic_sivas_turquoise_qandil" && (() => {
             const bloomP = easeInOut(clamp01(p / 0.78));
             const pulse = 0.82 + 0.18 * Math.sin(tSec * 3.0);
@@ -2439,6 +2506,10 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction !== "symbolic_yazd_turquoise_qandil" &&
             realAction !== "symbolic_mardin_water_clock" &&
             realAction !== "symbolic_multan_cobalt_qandil" &&
+            realAction !== "symbolic_khiva_majolica_sundial" &&
+            realAction !== "symbolic_seville_bronze_qandil" &&
+            realAction !== "symbolic_rayy_mural_sextant" &&
+            realAction !== "symbolic_zanzibar_coral_qandil" &&
             realAction !== "symbolic_sivas_seljuk_sundial" &&
             realAction !== "symbolic_sivas_turquoise_qandil" && (
 
@@ -2548,6 +2619,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_muscat_kahwa_sofra_brother" ||
           realAction === "share_chinguetti_tea_brother" ||
           realAction === "share_harar_qishr_brother" ||
+          realAction === "share_tarim_sidr_brother" ||
+          realAction === "share_zabid_qahwa_brother" ||
           realAction === "share_lamu_kahawa_brother" ||
     realAction === "share_baklava_sofra_brother" ||
     realAction === "share_damascus_maamoul_brother" ||
@@ -3229,6 +3302,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_muscat_kahwa_sofra_brother" ||
           realAction === "share_chinguetti_tea_brother" ||
           realAction === "share_harar_qishr_brother" ||
+          realAction === "share_tarim_sidr_brother" ||
+          realAction === "share_zabid_qahwa_brother" ||
           realAction === "share_lamu_kahawa_brother" ||
           realAction === "share_baklava_sofra_brother" ||
           realAction === "share_damascus_maamoul_brother" ||
@@ -3277,6 +3352,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_muscat_kahwa_sofra_brother" ||
           realAction === "share_chinguetti_tea_brother" ||
           realAction === "share_harar_qishr_brother" ||
+          realAction === "share_tarim_sidr_brother" ||
+          realAction === "share_zabid_qahwa_brother" ||
           realAction === "share_lamu_kahawa_brother" ||
             realAction === "share_baklava_sofra_brother" ||
             realAction === "share_damascus_maamoul_brother" ||
@@ -3320,6 +3397,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction === "share_muscat_kahwa_sofra_brother" ||
           realAction === "share_chinguetti_tea_brother" ||
           realAction === "share_harar_qishr_brother" ||
+          realAction === "share_tarim_sidr_brother" ||
+          realAction === "share_zabid_qahwa_brother" ||
           realAction === "share_lamu_kahawa_brother" ||
             realAction === "share_baklava_sofra_brother" ||
             realAction === "share_damascus_maamoul_brother" ||
@@ -4731,7 +4810,61 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           );
         })()}
 
-        {/* Pass 66: Hoist Sivas Gok Medrese Turquoise Qandil — limestone & turquoise tiled sanctuary pillar, brass arm & glowing qandil */}
+        {/* Pass 66: Hoist Seville Giralda Bronze Qandil — alternating voussoir Andalusi pier, brass arm & glowing amber qandil */}
+        {realAction === "hoist_seville_qandil_hoist" && (() => {
+          const hoistU = easeInOut(clamp01((p - 0.24) / 0.54));
+          const postX = cx + curFacing * 106;
+          const hookY = groundY - 220;
+          const qx = postX - curFacing * 26;
+          const qy = lerp(groundY - 138, hookY + 32, hoistU);
+          const glowBreath = 0.84 + 0.16 * Math.sin(tSec * 3.0);
+          return (
+            <g>
+              <ellipse cx={qx} cy={groundY + 3} rx={72 + hoistU * 56} ry={15 + hoistU * 7} fill="#F59E0B" opacity={0.14 + hoistU * 0.22 * glowBreath} />
+              <rect x={postX - 18} y={groundY - 16} width={36} height={16} rx={3} fill="#B45309" stroke={rim} strokeWidth={2.2} />
+              <rect x={postX - 9} y={hookY} width={18} height={groundY - 16 - hookY} rx={3} fill="#92400E" stroke={rim} strokeWidth={2.2} />
+              <rect x={postX - 10} y={hookY + 28} width={20} height={10} fill="#FEF3C7" />
+              <rect x={postX - 10} y={hookY + 76} width={20} height={10} fill="#FEF3C7" />
+              <path
+                d={`M ${postX} ${hookY + 6} Q ${postX - curFacing * 14} ${hookY - 12} ${qx} ${hookY + 4} L ${qx} ${qy - 14}`}
+                fill="none"
+                stroke="#F5C76B"
+                strokeWidth={3}
+              />
+              <ellipse cx={qx} cy={qy} rx={14} ry={18} fill="#D97706" stroke={rim} strokeWidth={2.2} />
+              <ellipse cx={qx} cy={qy} rx={5.5} ry={8} fill="#FEF9C3" opacity={(0.54 + 0.44 * hoistU) * glowBreath} />
+            </g>
+          );
+        })()}
+
+        {/* Pass 67: Hoist Zanzibar Coral Arch Qandil — coastal coral-stone pier with turquoise inlays, braided rope & glowing emerald-amber qandil */}
+        {realAction === "hoist_zanzibar_qandil_hoist" && (() => {
+          const hoistU = easeInOut(clamp01((p - 0.24) / 0.54));
+          const postX = cx + curFacing * 106;
+          const hookY = groundY - 220;
+          const qx = postX - curFacing * 26;
+          const qy = lerp(groundY - 138, hookY + 32, hoistU);
+          const glowBreath = 0.84 + 0.16 * Math.sin(tSec * 3.0);
+          return (
+            <g>
+              <ellipse cx={qx} cy={groundY + 3} rx={72 + hoistU * 56} ry={15 + hoistU * 7} fill="#14B8A6" opacity={0.14 + hoistU * 0.22 * glowBreath} />
+              <rect x={postX - 18} y={groundY - 16} width={36} height={16} rx={3} fill="#D6D3D1" stroke={rim} strokeWidth={2.2} />
+              <rect x={postX - 9} y={hookY} width={18} height={groundY - 16 - hookY} rx={3} fill="#A8A29E" stroke={rim} strokeWidth={2.2} />
+              <rect x={postX - 10} y={hookY + 28} width={20} height={10} fill="#0F766E" />
+              <rect x={postX - 10} y={hookY + 76} width={20} height={10} fill="#0F766E" />
+              <path
+                d={`M ${postX} ${hookY + 6} Q ${postX - curFacing * 14} ${hookY - 12} ${qx} ${hookY + 4} L ${qx} ${qy - 14}`}
+                fill="none"
+                stroke="#F5C76B"
+                strokeWidth={3}
+              />
+              <ellipse cx={qx} cy={qy} rx={14} ry={18} fill="#0D9488" stroke={rim} strokeWidth={2.2} />
+              <ellipse cx={qx} cy={qy} rx={5.5} ry={8} fill="#FEF9C3" opacity={(0.54 + 0.44 * hoistU) * glowBreath} />
+            </g>
+          );
+        })()}
+
+        {/* Pass 68: Hoist Sivas Gok Medrese Turquoise Qandil — limestone & turquoise tiled sanctuary pillar, brass arm & glowing qandil */}
         {realAction === "hoist_sivas_qandil_hoist" && (() => {
           const hoistU = easeInOut(clamp01((p - 0.24) / 0.54));
           const postX = cx + curFacing * 106;

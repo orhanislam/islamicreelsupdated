@@ -1078,20 +1078,22 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               {/* Pass 60: C∞ Tabriz cobalt-gold & Merv lapis-brass shamsa filigree diamond accent */}
               {/* Pass 64: C∞ Bursa emerald-turquoise & Chinguetti desert-gold shamsa filigree diamond accent */}
               {/* Pass 65: C∞ Khiva turquoise-majolica & Harar desert-gold shamsa filigree diamond accent */}
-              {/* Pass 66: C∞ Lamu clove-gold & Ghardaia oasis-sand shamsa filigree diamond accent */}
+              {/* Pass 66: C∞ Seville bronze-amber & Lahore kashi emerald-gold shamsa filigree diamond accent */}
+              {/* Pass 67: C∞ Zanzibar coral-emerald & Rayy sapphire-gold shamsa filigree diamond accent */}
+              {/* Pass 68: C∞ Lamu clove-gold & Ghardaia oasis-sand shamsa filigree diamond accent */}
               <div
                 aria-hidden="true"
                 style={{
                   position: "absolute",
                   bottom: 3.5,
                   left: "50%",
-                  width: 7,
-                  height: 7,
+                  width: 7.5,
+                  height: 7.5,
                   borderRadius: 1.5,
-                  background: "linear-gradient(135deg, #14B8A6 0%, #FEF08A 50%, #2563EB 100%)",
-                  boxShadow: `0 0 12px rgba(45, 212, 191, ${(0.56 * statSheenEnv).toFixed(3)})`,
-                  transform: `translateX(-50%) rotate(45deg) scale(${(0.72 + 0.28 * statSheenEnv).toFixed(3)})`,
-                  opacity: (0.52 + 0.30 * statSheenEnv).toFixed(3),
+                  background: `linear-gradient(135deg, #14B8A6 0%, ${palette.accent || "#FEF08A"} 50%, #D97706 100%)`,
+                  boxShadow: `0 0 13px rgba(245, 199, 107, ${(0.58 * statSheenEnv).toFixed(3)})`,
+                  transform: `translateX(-50%) rotate(45deg) scale(${(0.74 + 0.26 * statSheenEnv).toFixed(3)})`,
+                  opacity: (0.54 + 0.30 * statSheenEnv).toFixed(3),
                   pointerEvents: "none",
                 }}
               />

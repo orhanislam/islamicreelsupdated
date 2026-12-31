@@ -208,6 +208,12 @@ export type ActorBeatKind =
   | "calibrate_mardin_clock_act"
   | "hoist_multan_qandil_act"
   | "offer_harar_sofra_act"
+  | "calibrate_khiva_sundial_act"
+  | "hoist_seville_qandil_act"
+  | "offer_tarim_sofra_act"
+  | "calibrate_rayy_sextant_act"
+  | "hoist_zanzibar_qandil_act"
+  | "offer_zabid_sofra_act"
   | "calibrate_sivas_sundial_act"
   | "hoist_sivas_qandil_act"
   | "offer_lamu_sofra_act";
@@ -408,6 +414,12 @@ export type StageEventKind =
   | "mardin_water_clock_meridian_rings"
   | "multan_kashigari_cobalt_rays"
   | "harar_spiced_gold_lantern_motes"
+  | "khiva_majolica_azimuth_rings"
+  | "seville_giralda_amber_rays"
+  | "tarim_sidr_gold_motes"
+  | "rayy_sextant_meridian_arcs"
+  | "zanzibar_coral_qandil_rays"
+  | "zabid_spiced_gold_lantern_motes"
   | "sivas_seljuk_meridian_rings"
   | "sivas_turquoise_qandil_rays"
   | "lamu_clove_gold_lantern_motes";
@@ -1611,13 +1623,49 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(хива.*слънч|хива.*майолик|ичан.*кала|khiva.*sundial)/iu,
+    actorKind: "calibrate_khiva_sundial_act",
+    stageKind: "khiva_majolica_azimuth_rings",
+    priority: 10,
+  },
+  {
+    re: /^(севил.*кандил|хиралд.*кандил|севил.*арк|seville.*qandil)/iu,
+    actorKind: "hoist_seville_qandil_act",
+    stageKind: "seville_giralda_amber_rays",
+    priority: 11,
+  },
+  {
+    re: /^(тарим.*софр|хадрам.*мед|лахор.*самовар|тарим.*мусхаф|tarim.*sofra)/iu,
+    actorKind: "offer_tarim_sofra_act",
+    stageKind: "tarim_sidr_gold_motes",
+    priority: 10,
+  },
+  {
+    re: /^(рей.*секстант|худжанд|сивас.*плоч|rayy.*sextant)/iu,
+    actorKind: "calibrate_rayy_sextant_act",
+    stageKind: "rayy_sextant_meridian_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(занзибар.*кандил|корал.*кандил|занзибар.*арк|zanzibar.*qandil)/iu,
+    actorKind: "hoist_zanzibar_qandil_act",
+    stageKind: "zanzibar_coral_qandil_rays",
+    priority: 11,
+  },
+  {
+    re: /^(забид.*софр|забид.*кахв|сивас.*самовар|забид.*мусхаф|zabid.*sofra)/iu,
+    actorKind: "offer_zabid_sofra_act",
+    stageKind: "zabid_spiced_gold_lantern_motes",
+    priority: 10,
+  },
+  {
     re: /^(сивас.*слънч|сивас.*часовник|селджук.*меридиан|sivas.*sundial)/iu,
     actorKind: "calibrate_sivas_sundial_act",
     stageKind: "sivas_seljuk_meridian_rings",
     priority: 10,
   },
   {
-    re: /^(сивас.*кандил|гьок.*медресе|сивас.*тюркоаз|sivas.*qandil)/iu,
+    re: /^(сивас.*кандил|сивас.*тюркоаз|sivas.*qandil)/iu,
     actorKind: "hoist_sivas_qandil_act",
     stageKind: "sivas_turquoise_qandil_rays",
     priority: 11,
@@ -1922,6 +1970,8 @@ function computeTargetsForBeat(
     case "offer_muscat_kahwa_sofra_act":
     case "offer_chinguetti_sofra_act":
     case "offer_harar_sofra_act":
+    case "offer_tarim_sofra_act":
+    case "offer_zabid_sofra_act":
     case "offer_lamu_sofra_act":
       return {
         gazeTarget: { x: actorX + facing * 124, y: shoulderY + 12 },
@@ -1959,6 +2009,8 @@ function computeTargetsForBeat(
     case "calibrate_merv_armillary_act":
     case "calibrate_merv_balance_act":
     case "calibrate_mardin_clock_act":
+    case "calibrate_khiva_sundial_act":
+    case "calibrate_rayy_sextant_act":
     case "calibrate_sivas_sundial_act":
     case "hoist_edirne_qandil_act":
     case "offer_edirne_sofra_act":
@@ -2033,6 +2085,8 @@ function computeTargetsForBeat(
     case "hoist_marrakech_qandil_act":
     case "hoist_yazd_qandil_act":
     case "hoist_multan_qandil_act":
+    case "hoist_seville_qandil_act":
+    case "hoist_zanzibar_qandil_act":
     case "hoist_sivas_qandil_act":
     case "pass_lantern_brother":
     case "kindle_mabkhara_act":

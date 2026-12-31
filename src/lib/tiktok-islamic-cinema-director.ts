@@ -1945,12 +1945,24 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                   : matched.sceneId === "scene_night_masjid_tahajjud"
                     ? /(сивас.*слънч|сивас.*часовник|селджук.*меридиан)/iu.test(cl.text)
                       ? "calibrate_sivas_sundial_observatory"
-                      : /(сивас.*кандил|гьок.*медресе|сивас.*тюркоаз)/iu.test(cl.text)
+                      : /(сивас.*кандил|сивас.*тюркоаз)/iu.test(cl.text)
                         ? "hoist_sivas_turquoise_qandil_sanctuary"
                         : /(гардая.*мусхаф|гардая.*ръкопис|мзаб.*ръкопис)/iu.test(cl.text)
                           ? "illuminate_ghardaia_manuscript_scriptorium"
+                          : /(рей.*секстант|худжанд.*секстант|рей.*обсерват)/iu.test(cl.text)
+                      ? "calibrate_rayy_mural_sextant_observatory"
+                      : /(занзибар.*кандил|корал.*кандил|занзибар.*арк)/iu.test(cl.text)
+                        ? "hoist_zanzibar_coral_qandil_arch"
+                        : /(забид.*мусхаф|ашаир.*ръкопис|забид.*аналой)/iu.test(cl.text)
+                          ? "illuminate_zabid_ashair_scriptorium"
+                          : /(хива.*слънч.*часов|хива.*майолик|ичан.*кала)/iu.test(cl.text)
+                      ? "calibrate_khiva_majolica_sundial_courtyard"
+                      : /(севил.*кандил|хиралд.*кандил|севил.*арк)/iu.test(cl.text)
+                        ? "hoist_seville_giralda_qandil_arch"
+                        : /(тарим.*мусхаф|хадрам.*ръкопис|тарим.*аналой)/iu.test(cl.text)
+                          ? "illuminate_tarim_library_scriptorium"
                           : /(мардин.*часовник|воден.*часовник|артукид.*часовник)/iu.test(cl.text)
-                            ? "calibrate_mardin_water_clock_observatory"
+                      ? "calibrate_mardin_water_clock_observatory"
                       : /(мултан.*кандил|кашигар.*кандил|мултан.*кобалт)/iu.test(cl.text)
                         ? "hoist_multan_kashigari_qandil_sanctuary"
                         : /(харар.*мусхаф|харар.*ръкопис|акаци.*харар)/iu.test(cl.text)
@@ -2247,8 +2259,12 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(ламу.*софр|ламу.*кахав|ламу.*гост|lamu.*sofra)/iu.test(cl.text)
                         ? "share_lamu_clove_kahawa_hospitality"
+                        : /(забид.*софр|забид.*кахв|забид.*гост|zabid.*sofra)/iu.test(cl.text)
+                        ? "share_zabid_qahwa_dates_hospitality"
+                        : /(тарим.*софр|хадрам.*мед|тарим.*сидр|тарим.*гост)/iu.test(cl.text)
+                          ? "share_tarim_sidr_honey_hospitality"
                         : /(харар.*софр|харар.*кишр|харар.*гост|harar.*sofra)/iu.test(cl.text)
-                          ? "share_harar_qishr_dates_hospitality"
+                        ? "share_harar_qishr_dates_hospitality"
                         : /(шингет.*софр|сахар.*чай|ментов.*чай.*шингет|шингет.*гост)/iu.test(cl.text)
                           ? "share_chinguetti_mint_tea_hospitality"
                         : /(маскат.*кахв|маскат.*лубан|оман.*фурм|халас.*фурм|кахв.*софр)/iu.test(cl.text)
