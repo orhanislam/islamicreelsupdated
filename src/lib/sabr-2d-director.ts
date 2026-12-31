@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 0.68s) or exceed max 220 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 0.68s) or exceed max 224 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -856,7 +856,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 220;
+    const needTrim = slices.length > 224;
     const isTooShort = shortestDur < 0.68;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
@@ -1905,6 +1905,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "illuminate_tashkent_hazrati_mushaf", prop: "tashkent_carved_walnut_mushaf_lectern" },
     { action: "hoist_mombasa_coral_sanctuary_qandil", prop: "mombasa_coral_arch_qandil_winch" },
     { action: "offer_baku_saffron_pakhlava_sofra", prop: "baku_copper_pakhlava_sofra" },
+    { action: "calibrate_shakhrisabz_majolica_astrolabe", prop: "shakhrisabz_majolica_astrolabe_plinth" },
+    { action: "pour_safranbolu_copper_cezve_kahwa", prop: "safranbolu_carved_walnut_cezve_stand" },
+    { action: "inlay_essaouira_thuya_star_panel", prop: "essaouira_thuya_marquetry_bench" },
+    { action: "illuminate_jeddah_roshan_mushaf", prop: "jeddah_coral_teak_mushaf_lectern" },
+    { action: "hoist_essaouira_atlantic_sanctuary_qandil", prop: "essaouira_sandstone_arch_qandil_winch" },
+    { action: "offer_safranbolu_saffron_lokum_sofra", prop: "safranbolu_copper_lokum_sofra" },
     { action: "carve_qayrawan_teak_minbar_panel", prop: "carved_teak_qayrawan_minbar_bench" },
     { action: "pour_damascus_cardamom_rose_samovar", prop: "engraved_silver_damascus_samovar_stand" },
     { action: "calibrate_samarkand_mural_sextant", prop: "marble_samarkand_sextant_plinth" },
@@ -3973,6 +3979,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "hoist_mombasa_coral_sanctuary_qandil", prop: "mombasa_coral_arch_qandil_winch" };
   } else if (/(баку.*софр|баку.*пахлав|баку.*армуд|baku.*sofra)/iu.test(low)) {
     semanticCandidate = { action: "offer_baku_saffron_pakhlava_sofra", prop: "baku_copper_pakhlava_sofra" };
+  } else if (/(шахрисабз.*астролаб|ак.*сарай.*астролаб|шахрисабз.*майолик|shakhrisabz.*astrolabe)/iu.test(low)) {
+    semanticCandidate = { action: "calibrate_shakhrisabz_majolica_astrolabe", prop: "shakhrisabz_majolica_astrolabe_plinth" };
+  } else if (/(сафранболу.*джезв|сафранболу.*кахв|сафранболу.*меден|safranbolu.*cezve)/iu.test(low)) {
+    semanticCandidate = { action: "pour_safranbolu_copper_cezve_kahwa", prop: "safranbolu_carved_walnut_cezve_stand" };
+  } else if (/(есауир.*звезд|есауир.*туя|есауир.*маркет|essaouira.*star)/iu.test(low)) {
+    semanticCandidate = { action: "inlay_essaouira_thuya_star_panel", prop: "essaouira_thuya_marquetry_bench" };
+  } else if (/(джед.*мусхаф|джед.*рошан|джед.*аналой|jeddah.*mushaf)/iu.test(low)) {
+    semanticCandidate = { action: "illuminate_jeddah_roshan_mushaf", prop: "jeddah_coral_teak_mushaf_lectern" };
+  } else if (/(есауир.*кандил|есауир.*фенер|атлант.*кандил|essaouira.*qandil)/iu.test(low)) {
+    semanticCandidate = { action: "hoist_essaouira_atlantic_sanctuary_qandil", prop: "essaouira_sandstone_arch_qandil_winch" };
+  } else if (/(сафранболу.*софр|сафранболу.*локум|сафранболу.*шафран|safranbolu.*sofra)/iu.test(low)) {
+    semanticCandidate = { action: "offer_safranbolu_saffron_lokum_sofra", prop: "safranbolu_copper_lokum_sofra" };
   } else if (/(кайруан.*минбар|тиков.*минбар|резб.*минбар|qayrawan.*minbar)/iu.test(low)) {
     semanticCandidate = { action: "carve_qayrawan_teak_minbar_panel", prop: "carved_teak_qayrawan_minbar_bench" };
   } else if (/(дамаск.*самовар|кардамон.*роз.*чай|сребър.*самовар|damascus.*cardamom.*samovar)/iu.test(low)) {
@@ -5476,6 +5494,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "illuminate_tashkent_hazrati_mushaf",
   "hoist_mombasa_coral_sanctuary_qandil",
   "offer_baku_saffron_pakhlava_sofra",
+  "calibrate_shakhrisabz_majolica_astrolabe",
+  "pour_safranbolu_copper_cezve_kahwa",
+  "inlay_essaouira_thuya_star_panel",
+  "illuminate_jeddah_roshan_mushaf",
+  "hoist_essaouira_atlantic_sanctuary_qandil",
+  "offer_safranbolu_saffron_lokum_sofra",
   "carve_qayrawan_teak_minbar_panel",
   "pour_damascus_cardamom_rose_samovar",
   "calibrate_samarkand_mural_sextant",
@@ -6302,6 +6326,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "baku_shirvanshah_octagram_iris",
     "mombasa_swahili_coral_veil",
     "tashkent_hazrati_majolica_unfurl",
+    "shakhrisabz_majolica_octagram_iris",
+    "essaouira_atlantic_sapphire_veil",
+    "jeddah_roshan_teak_lattice_unfurl",
 
     "dissolve",
     "whip_slide",

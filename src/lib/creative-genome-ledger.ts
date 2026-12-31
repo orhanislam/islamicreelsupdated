@@ -204,7 +204,9 @@ export type DawahLightingMoodId =
   | "turkistan_timurid_turquoise_twilight"
   | "golconda_emerald_deccan_sanctuary"
   | "baku_shirvanshah_caspian_amber_dusk"
-  | "mombasa_coral_sea_emerald_fajr";
+  | "mombasa_coral_sea_emerald_fajr"
+  | "shakhrisabz_majolica_gold_twilight"
+  | "jeddah_coral_roshan_sanctuary";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -433,6 +435,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "golconda_emerald_deccan_sanctuary",
   "baku_shirvanshah_caspian_amber_dusk",
   "mombasa_coral_sea_emerald_fajr",
+  "shakhrisabz_majolica_gold_twilight",
+  "jeddah_coral_roshan_sanctuary",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -3380,6 +3384,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.19,
     warmthShift: 0.18,
   },
+  shakhrisabz_majolica_gold_twilight: {
+    id: "shakhrisabz_majolica_gold_twilight",
+    labelBg: "Шахрисабз Майоликов Златен Здрач",
+    skyTopTint: "#07142B",
+    skyBottomTint: "#163F6B",
+    accentGlow: "#06B6D4",
+    shadowTint: "#040A16",
+    fogColor: "rgba(6, 182, 212, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.22,
+    warmthShift: 0.19,
+  },
+  jeddah_coral_roshan_sanctuary: {
+    id: "jeddah_coral_roshan_sanctuary",
+    labelBg: "Джеда Коралов Рошан Храм",
+    skyTopTint: "#061A1E",
+    skyBottomTint: "#134E4A",
+    accentGlow: "#F5C76B",
+    shadowTint: "#030D10",
+    fogColor: "rgba(13, 148, 136, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.20,
+    warmthShift: 0.20,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -3741,7 +3771,10 @@ export type CinemaTransitionId =
   | "djenne_toron_terracotta_unfurl"
   | "baku_shirvanshah_octagram_iris"
   | "mombasa_swahili_coral_veil"
-  | "tashkent_hazrati_majolica_unfurl";
+  | "tashkent_hazrati_majolica_unfurl"
+  | "shakhrisabz_majolica_octagram_iris"
+  | "essaouira_atlantic_sapphire_veil"
+  | "jeddah_roshan_teak_lattice_unfurl";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -4034,6 +4067,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "baku_shirvanshah_octagram_iris",
   "mombasa_swahili_coral_veil",
   "tashkent_hazrati_majolica_unfurl",
+  "shakhrisabz_majolica_octagram_iris",
+  "essaouira_atlantic_sapphire_veil",
+  "jeddah_roshan_teak_lattice_unfurl",
 ] as const;
 
 export interface ShotVisualDNA {

@@ -249,7 +249,10 @@ export type ActorBeatKind =
   | "offer_kazan_sofra_act"
   | "calibrate_baku_astrolabe_act"
   | "hoist_mombasa_qandil_act"
-  | "offer_baku_sofra_act";
+  | "offer_baku_sofra_act"
+  | "calibrate_shakhrisabz_astrolabe_act"
+  | "hoist_essaouira_qandil_act"
+  | "offer_safranbolu_sofra_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -488,7 +491,10 @@ export type StageEventKind =
   | "kazan_silver_honey_steam_motes"
   | "baku_shirvanshah_meridian_rings"
   | "mombasa_coral_turquoise_qandil_rays"
-  | "baku_saffron_honey_steam_motes";
+  | "baku_saffron_honey_steam_motes"
+  | "shakhrisabz_majolica_meridian_rings"
+  | "essaouira_atlantic_qandil_rays"
+  | "safranbolu_saffron_steam_motes";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -1941,6 +1947,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(шахрисабз.*астролаб|ак.*сарай.*астролаб|шахрисабз.*майолик|shakhrisabz.*astrolabe)/iu,
+    actorKind: "calibrate_shakhrisabz_astrolabe_act",
+    stageKind: "shakhrisabz_majolica_meridian_rings",
+    priority: 10,
+  },
+  {
+    re: /^(есауир.*кандил|есауир.*фенер|атлант.*кандил|essaouira.*qandil)/iu,
+    actorKind: "hoist_essaouira_qandil_act",
+    stageKind: "essaouira_atlantic_qandil_rays",
+    priority: 11,
+  },
+  {
+    re: /^(сафранболу.*софр|сафранболу.*джезв|сафранболу.*локум|джед.*мусхаф|safranbolu.*sofra)/iu,
+    actorKind: "offer_safranbolu_sofra_act",
+    stageKind: "safranbolu_saffron_steam_motes",
+    priority: 10,
+  },
+  {
     re: /^(кайруан.*минбар|тиков.*минбар|резб.*минбар)/iu,
     actorKind: "carve_qayrawan_minbar_act",
     stageKind: "qayrawan_minbar_cedar_light_motes",
@@ -2248,6 +2272,7 @@ function computeTargetsForBeat(
     case "offer_travnik_sofra_act":
     case "offer_kazan_sofra_act":
     case "offer_baku_sofra_act":
+    case "offer_safranbolu_sofra_act":
       return {
         gazeTarget: { x: actorX + facing * 124, y: shoulderY + 12 },
         ikHandTarget: {
@@ -2298,6 +2323,7 @@ function computeTargetsForBeat(
     case "calibrate_kayseri_astrolabe_act":
     case "calibrate_turkistan_astrolabe_act":
     case "calibrate_baku_astrolabe_act":
+    case "calibrate_shakhrisabz_astrolabe_act":
     case "hoist_edirne_qandil_act":
     case "offer_edirne_sofra_act":
     case "sight_qayrawan_ring_act":
@@ -2385,6 +2411,7 @@ function computeTargetsForBeat(
     case "hoist_bijapur_qandil_act":
     case "hoist_golconda_qandil_act":
     case "hoist_mombasa_qandil_act":
+    case "hoist_essaouira_qandil_act":
     case "pass_lantern_brother":
     case "kindle_mabkhara_act":
     case "kindle_fanous_act":

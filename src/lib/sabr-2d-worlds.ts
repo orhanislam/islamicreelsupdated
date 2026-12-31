@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "shakhrisabz_majolica_octagram_iris" ||
+    transition === "essaouira_atlantic_sapphire_veil" ||
+    transition === "jeddah_roshan_teak_lattice_unfurl"
+  ) {
+    base = 2.000; // 120 intermediate frames @ 60fps for Pass 80 Shakhrisabz majolica octagram iris, Essaouira Atlantic sapphire veil & Jeddah roshan teak lattice unfurl
+  } else if (
     transition === "baku_shirvanshah_octagram_iris" ||
     transition === "mombasa_swahili_coral_veil" ||
     transition === "tashkent_hazrati_majolica_unfurl"

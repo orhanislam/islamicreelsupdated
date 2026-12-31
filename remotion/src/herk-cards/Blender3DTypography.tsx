@@ -916,10 +916,11 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             {/* Pass 77: C∞ Kayseri turquoise-gold & Bijapur emerald-amber palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
             {/* Pass 78: C∞ Turkistan turquoise-gold & Golconda emerald-amber palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
             {/* Pass 79: C∞ Baku sapphire-gold & Mombasa turquoise-amber palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
+            {/* Pass 80: C∞ Shakhrisabz lapis-gold & Essaouira Atlantic-sapphire palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
             <div
               aria-hidden="true"
               style={{
-                width: 148,
+                width: 150,
                 height: 2.5,
                 margin: "6px auto 2px",
                 borderRadius: 999,
