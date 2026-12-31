@@ -890,6 +890,9 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "hama_ablaq_octagram_iris" ||
     t === "xian_celadon_qandil_veil" ||
     t === "tripoli_mansouri_arch_unfurl" ||
+    t === "silistra_danube_solar_iris" ||
+    t === "mahdia_sapphire_qandil_veil" ||
+    t === "tokat_gok_turquoise_unfurl" ||
     t === "zavareh_stucco_octagram_iris" ||
     t === "mandu_sandstone_arch_veil" ||
     t === "tokat_turquoise_lattice_unfurl" ||
@@ -14807,6 +14810,149 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
       ctx.strokeStyle = `rgba(13, 148, 136, ${(rimA * 0.54).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      traceTokatLattice(halfW);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceTokatLattice(halfW), rimA, 1.06);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "silistra_danube_solar_iris") {
+    drawPrev();
+    const e = easeInOutQuart(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.66;
+    const rad = maxR * e;
+    const traceSilistraStar = (r: number) => {
+      const pts = 16;
+      ctx.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2 - Math.PI * 0.5 + e * 0.34;
+        const rr = i % 2 === 0 ? r : r * 0.78;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 1.5) {
+      ctx.save();
+      traceSilistraStar(rad);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.88;
+    if (rimA > 0.01 && rad > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(20, 184, 166, ${(rimA * 0.56).toFixed(3)})`;
+      ctx.lineWidth = 16;
+      traceSilistraStar(rad);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceSilistraStar(rad), rimA, 1.08);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "mahdia_sapphire_qandil_veil") {
+    drawPrev();
+    const e = easeInOutQuart(t);
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.65 * e;
+    const halfH = H * 0.65 * e;
+    const traceMahdiaArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.06);
+      ctx.bezierCurveTo(cx + hw * 0.98, cy - hh * 0.52, cx + hw * 1.04, cy + hh * 0.34, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.04, cy + hh * 0.34, cx - hw * 0.98, cy - hh * 0.52, cx, cy - hh * 1.06);
+      ctx.closePath();
+    };
+    if (halfW > 1.5 && halfH > 1.5) {
+      ctx.save();
+      traceMahdiaArch(halfW, halfH);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.88;
+    if (rimA > 0.01 && halfW > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(37, 99, 235, ${(rimA * 0.56).toFixed(3)})`;
+      ctx.lineWidth = 16;
+      traceMahdiaArch(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(56, 189, 248, ${(rimA * 0.42).toFixed(3)})`;
+      ctx.lineWidth = 8;
+      traceMahdiaArch(halfW * 0.93, halfH * 0.93);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceMahdiaArch(halfW, halfH), rimA, 1.08);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "tokat_gok_turquoise_unfurl") {
+    drawPrev();
+    const e = easeInOutQuart(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.58 * e;
+    const facet = W * 0.048 * smoothBell(t);
+    const traceTokatLattice = (hw: number) => {
+      const segs = 16;
+      ctx.beginPath();
+      ctx.moveTo(cx - hw, 0);
+      ctx.lineTo(cx + hw, 0);
+      for (let i = 1; i <= segs; i++) {
+        const y = (i / segs) * H;
+        const dx = i % 2 === 1 ? facet : 0;
+        ctx.lineTo(cx + hw + dx, y);
+      }
+      ctx.lineTo(cx - hw, H);
+      for (let i = segs - 1; i >= 0; i--) {
+        const y = (i / segs) * H;
+        const dx = i % 2 === 1 ? facet : 0;
+        ctx.lineTo(cx - hw - dx, y);
+      }
+      ctx.closePath();
+    };
+    if (halfW > 1) {
+      ctx.save();
+      traceTokatLattice(halfW);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.86;
+    if (rimA > 0.01 && halfW > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(20, 184, 166, ${(rimA * 0.54).toFixed(3)})`;
       ctx.lineWidth = 14;
       traceTokatLattice(halfW);
       ctx.stroke();

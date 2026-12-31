@@ -1274,7 +1274,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
             })()}
             {(() => {
               const pedKey = `${beat.world3d || ""}:${beat.realAction || ""}`;
-              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 33;
+              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 34;
               return (
                 <>
             {/* Pass 58: Symmetrical PBR Maragheh basalt & gilded brass mural quadrant pedestals framing sanctuary aisle */}
@@ -1771,19 +1771,19 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
-            {/* Pass 90: Symmetrical PBR Zavareh Seljuk stucco-brick & gilded bronze astrolabe ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
-            {outerPedestalSlot === 32 && [-2.92, 2.92].map((zx90, zi90) => (
-              <group key={`pass90-zavareh-astrolabe-${zi90}`} position={[zx90, 0, isStudy ? -4.82 : -6.14]}>
+            {/* Pass 91: Symmetrical PBR Zavareh Seljuk stucco-brick & gilded bronze astrolabe ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 33 && [-2.92, 2.92].map((zx91, zi91) => (
+              <group key={`pass91-zavareh-astrolabe-${zi91}`} position={[zx91, 0, isStudy ? -4.82 : -6.14]}>
                 <mesh position={[0, 0.28, 0]}>
                   <cylinderGeometry args={[0.085, 0.115, 0.56, 8]} />
                   <meshStandardMaterial color="#CAA67A" roughness={0.34} metalness={0.20} />
                 </mesh>
-                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.42 + zi90), Math.sin(tSec * 0.72 + zi90) * 0.46, 0]}>
+                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.42 + zi91), Math.sin(tSec * 0.72 + zi91) * 0.46, 0]}>
                   <torusGeometry args={[0.145, 0.018, 6, 12]} />
                   <meshStandardMaterial
                     color="#F5C76B"
                     emissive="#14B8A6"
-                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.08 + zi90)) * warmFlicker}
+                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.08 + zi91)) * warmFlicker}
                     metalness={0.88}
                     roughness={0.16}
                   />
@@ -1898,6 +1898,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     color="#F5C76B"
                     emissive="#38BDF8"
                     emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.04 + hi89)) * warmFlicker}
+                    metalness={0.88}
+                    roughness={0.16}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 90: Symmetrical PBR Silistra Danube dressed-limestone & gilded bronze solar sundial pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 32 && [-2.92, 2.92].map((sx90, si90) => (
+              <group key={`pass90-silistra-sundial-${si90}`} position={[sx90, 0, isStudy ? -4.84 : -6.16]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
+                  <meshStandardMaterial color="#E8D9BD" roughness={0.34} metalness={0.24} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.42 + si90), Math.sin(tSec * 0.72 + si90) * 0.46, 0]}>
+                  <torusGeometry args={[0.147, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F5C76B"
+                    emissive="#14B8A6"
+                    emissiveIntensity={(0.42 + 0.12 * Math.sin(tSec * 2.08 + si90)) * warmFlicker}
                     metalness={0.88}
                     roughness={0.16}
                   />

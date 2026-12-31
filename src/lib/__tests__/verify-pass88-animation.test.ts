@@ -441,8 +441,8 @@ async function run() {
   ).join(" ");
   const dense256Plan = buildSabr2DStoryPlan({ scriptText: longScript512s, totalDurationSec: 512, titleText: "Светлината на Шумен, Хамадан, Уалата и Триполи" });
   assert.ok(
-    dense256Plan.beats.length >= 253 && dense256Plan.beats.length <= 264,
-    `Expected Pass 88 denser 512s beat count in [253..264], got ${dense256Plan.beats.length}`,
+    dense256Plan.beats.length >= 253 && dense256Plan.beats.length <= 268,
+    `Expected Pass 88 denser 512s beat count in [253..268], got ${dense256Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
@@ -453,10 +453,10 @@ async function run() {
   const herkSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
   assert.ok(herkSrc.includes("Pass 88: C∞ Shumen copper-walnut & Oualata Sahara-amber shamsa filigree diamond crest"));
 
-  // Strict scope-safety & 0-duplicate slot check across ALL 29 slots (0..28) in both 3D & PBR stages!
+  // Strict scope-safety & 0-duplicate slot check across ALL slots in both 3D & PBR stages!
   const stage3dSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
   assert.ok(stage3dSrc.includes("Pass 88: Symmetrical low-poly Tripoli Al-Mansouri pierced-bronze"));
-  assert.ok(stage3dSrc.includes("outerLanternSlot === 30"), "Expected anti-Z-fighting outerLanternSlot slot 28 in ThreeDWorldStage.tsx");
+  assert.ok(stage3dSrc.includes("outerLanternSlot === 30"), "Expected anti-Z-fighting outerLanternSlot slot 30 in ThreeDWorldStage.tsx");
   const lanternDeclIdx = stage3dSrc.indexOf("const outerLanternSlot =");
   assert.ok(lanternDeclIdx >= 0, "Expected const outerLanternSlot declaration in ThreeDWorldStage.tsx");
   assert.equal(

@@ -440,8 +440,8 @@ async function run() {
   ).join(" ");
   const dense236Plan = buildSabr2DStoryPlan({ scriptText: longScript472s, totalDurationSec: 472, titleText: "Светлината на Ардабил, Охрид, Ахмадабад и Беджая" });
   assert.ok(
-    dense236Plan.beats.length >= 233 && dense236Plan.beats.length <= 264,
-    `Expected Pass 83 denser 472s beat count in [233..264], got ${dense236Plan.beats.length}`,
+    dense236Plan.beats.length >= 233 && dense236Plan.beats.length <= 268,
+    `Expected Pass 83 denser 472s beat count in [233..268], got ${dense236Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

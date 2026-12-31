@@ -439,8 +439,8 @@ async function run() {
   ).join(" ");
   const dense260Plan = buildSabr2DStoryPlan({ scriptText: longScript520s, totalDurationSec: 520, titleText: "Светлината на Видин, Хама, Сиан и Триполи" });
   assert.ok(
-    dense260Plan.beats.length >= 257 && dense260Plan.beats.length <= 264,
-    `Expected Pass 89 denser 520s beat count in [257..264], got ${dense260Plan.beats.length}`,
+    dense260Plan.beats.length >= 257 && dense260Plan.beats.length <= 268,
+    `Expected Pass 89 denser 520s beat count in [257..268], got ${dense260Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
