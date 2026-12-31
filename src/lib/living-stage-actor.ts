@@ -7404,6 +7404,86 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "silistra_danube_solar_rings") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 224;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let r = 0; r < 3; r++) {
+        const rad = 54 + r * 30 + Math.sin(tSec * 1.48 + r) * 5;
+        ctx.strokeStyle =
+          r === 0
+            ? `rgba(245, 199, 107, ${(env * 0.56).toFixed(3)})`
+            : r === 1
+              ? `rgba(20, 184, 166, ${(env * 0.46).toFixed(3)})`
+              : `rgba(56, 189, 248, ${(env * 0.38).toFixed(3)})`;
+        ctx.lineWidth = r === 0 ? 2.6 : 1.9;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + tSec * 0.36;
+        ctx.strokeStyle = `rgba(254, 240, 138, ${(env * 0.42).toFixed(3)})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 54, cy + Math.sin(a) * 54);
+        ctx.lineTo(cx + Math.cos(a) * 118, cy + Math.sin(a) * 118);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "mahdia_sapphire_qandil_rays") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 252;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 9; i++) {
+        const ang = (i / 9) * Math.PI * 2 + tSec * 0.30;
+        const len = 112 + (i % 3) * 26;
+        ctx.strokeStyle =
+          i % 3 === 0
+            ? `rgba(56, 189, 248, ${(env * 0.50).toFixed(3)})`
+            : i % 3 === 1
+              ? `rgba(245, 199, 107, ${(env * 0.44).toFixed(3)})`
+              : `rgba(37, 99, 235, ${(env * 0.36).toFixed(3)})`;
+        ctx.lineWidth = 4.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(ang) * len, cy + Math.sin(ang) * len);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "silistra_walnut_halva_steam_motes") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 168;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 10; i++) {
+        const u = (((tSec * 0.39 + i * 0.1) % 1) + 1) % 1;
+        const mSin = Math.sin(u * Math.PI);
+        const mx = cx + Math.sin(tSec * 1.28 + i * 1.50) * (34 + i * 7.2);
+        const my = cy - u * 130;
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(254, 240, 138, ${(env * mSin * mSin * 0.58).toFixed(3)})`
+          : `rgba(20, 184, 166, ${(env * mSin * mSin * 0.50).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.8 + (i % 3) * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 }
 

@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "silistra_danube_solar_iris" ||
+    transition === "mahdia_sapphire_qandil_veil" ||
+    transition === "tokat_gok_turquoise_unfurl"
+  ) {
+    base = 2.300; // 138 intermediate frames @ 60fps for Pass 89 Silistra Danube solar iris, Mahdia sapphire qandil veil & Tokat Gok turquoise unfurl
+  } else if (
     transition === "shumen_tombul_solar_iris" ||
     transition === "tripoli_mansouri_emerald_veil" ||
     transition === "hamadan_alaviyan_stucco_unfurl"

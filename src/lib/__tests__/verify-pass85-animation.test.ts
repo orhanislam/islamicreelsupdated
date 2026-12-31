@@ -440,8 +440,8 @@ async function run() {
   ).join(" ");
   const dense244Plan = buildSabr2DStoryPlan({ scriptText: longScript488s, totalDurationSec: 488, titleText: "Светлината на Разград, Шефшауен, Ахмедабад и Ачех" });
   assert.ok(
-    dense244Plan.beats.length >= 241 && dense244Plan.beats.length <= 256,
-    `Expected Pass 85 denser 488s beat count in [241..256], got ${dense244Plan.beats.length}`,
+    dense244Plan.beats.length >= 241 && dense244Plan.beats.length <= 260,
+    `Expected Pass 85 denser 488s beat count in [241..260], got ${dense244Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
