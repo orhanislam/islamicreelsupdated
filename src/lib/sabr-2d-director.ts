@@ -789,9 +789,9 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
 function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSlice[] {
   const slices = input.map((s) => ({ ...s }));
 
-  // 1. Split overly long beats (> 1.12s) if under max 160 beats for denser, tighter visual cadence (Pass 64)
+  // 1. Split overly long beats (> 1.08s) if under max 164 beats for denser, tighter visual cadence (Pass 65)
   let guard = 0;
-  while (slices.length < 160 && guard++ < 160) {
+  while (slices.length < 164 && guard++ < 164) {
     let longestIdx = -1;
     let longestDur = 0;
     for (let i = 0; i < slices.length; i++) {
@@ -801,8 +801,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         longestIdx = i;
       }
     }
-    if (longestIdx === -1 || (longestDur <= 1.10 && slices.length >= 4)) break;
-    if (longestDur < 0.78) break;
+    if (longestIdx === -1 || (longestDur <= 1.08 && slices.length >= 4)) break;
+    if (longestDur < 0.77) break;
 
     const target = slices[longestIdx];
     const words = target.text.split(/\s+/).filter(Boolean);
@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 0.79s) or exceed max 160 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 0.78s) or exceed max 164 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -856,8 +856,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 160;
-    const isTooShort = shortestDur < 0.79;
+    const needTrim = slices.length > 164;
+    const isTooShort = shortestDur < 0.78;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
 
@@ -1815,6 +1815,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "illuminate_chinguetti_sahara_mushaf", prop: "chinguetti_acacia_manuscript_lectern" },
     { action: "hoist_yazd_badgir_turquoise_qandil", prop: "yazd_mudbrick_arch_qandil_winch" },
     { action: "offer_chinguetti_mint_tea_dates_sofra", prop: "chinguetti_brass_sahara_sofra" },
+    { action: "calibrate_khiva_majolica_sundial_pillar", prop: "khiva_turquoise_sundial_plinth" },
+    { action: "pour_lahore_brass_kahwa_samovar", prop: "lahore_engraved_samovar_stand" },
+    { action: "inlay_lahore_wazir_kashi_mosaic", prop: "lahore_cedar_kashi_workbench" },
+    { action: "illuminate_tarim_hadrami_mushaf", prop: "tarim_whitewashed_ilb_lectern" },
+    { action: "hoist_seville_giralda_bronze_qandil", prop: "seville_horseshoe_arch_qandil_winch" },
+    { action: "offer_tarim_sidr_honey_dates_sofra", prop: "tarim_woven_palm_brass_sofra" },
     { action: "carve_qayrawan_teak_minbar_panel", prop: "carved_teak_qayrawan_minbar_bench" },
     { action: "pour_damascus_cardamom_rose_samovar", prop: "engraved_silver_damascus_samovar_stand" },
     { action: "calibrate_samarkand_mural_sextant", prop: "marble_samarkand_sextant_plinth" },
@@ -3703,6 +3709,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "hoist_yazd_badgir_turquoise_qandil", prop: "yazd_mudbrick_arch_qandil_winch" };
   } else if (/(шингет.*софр|сахар.*чай|ментов.*чай.*шингет|chinguetti.*sofra)/iu.test(low)) {
     semanticCandidate = { action: "offer_chinguetti_mint_tea_dates_sofra", prop: "chinguetti_brass_sahara_sofra" };
+  } else if (/(хива.*слънч|хива.*майолик|ичан.*кала|khiva.*sundial)/iu.test(low)) {
+    semanticCandidate = { action: "calibrate_khiva_majolica_sundial_pillar", prop: "khiva_turquoise_sundial_plinth" };
+  } else if (/(лахор.*самовар|лахор.*кахв|могол.*самовар|lahore.*samovar)/iu.test(low)) {
+    semanticCandidate = { action: "pour_lahore_brass_kahwa_samovar", prop: "lahore_engraved_samovar_stand" };
+  } else if (/(лахор.*мозаик|вазир.*хан|каши.*плоч|lahore.*kashi)/iu.test(low)) {
+    semanticCandidate = { action: "inlay_lahore_wazir_kashi_mosaic", prop: "lahore_cedar_kashi_workbench" };
+  } else if (/(тарим.*мусхаф|хадрам.*ръкопис|тарим.*аналой|tarim.*mushaf)/iu.test(low)) {
+    semanticCandidate = { action: "illuminate_tarim_hadrami_mushaf", prop: "tarim_whitewashed_ilb_lectern" };
+  } else if (/(севил.*кандил|хиралд.*кандил|севил.*арк|seville.*qandil)/iu.test(low)) {
+    semanticCandidate = { action: "hoist_seville_giralda_bronze_qandil", prop: "seville_horseshoe_arch_qandil_winch" };
+  } else if (/(тарим.*софр|хадрам.*мед|тарим.*сидр|tarim.*sofra)/iu.test(low)) {
+    semanticCandidate = { action: "offer_tarim_sidr_honey_dates_sofra", prop: "tarim_woven_palm_brass_sofra" };
   } else if (/(кайруан.*минбар|тиков.*минбар|резб.*минбар|qayrawan.*minbar)/iu.test(low)) {
     semanticCandidate = { action: "carve_qayrawan_teak_minbar_panel", prop: "carved_teak_qayrawan_minbar_bench" };
   } else if (/(дамаск.*самовар|кардамон.*роз.*чай|сребър.*самовар|damascus.*cardamom.*samovar)/iu.test(low)) {
@@ -5116,6 +5134,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "illuminate_chinguetti_sahara_mushaf",
   "hoist_yazd_badgir_turquoise_qandil",
   "offer_chinguetti_mint_tea_dates_sofra",
+  "calibrate_khiva_majolica_sundial_pillar",
+  "pour_lahore_brass_kahwa_samovar",
+  "inlay_lahore_wazir_kashi_mosaic",
+  "illuminate_tarim_hadrami_mushaf",
+  "hoist_seville_giralda_bronze_qandil",
+  "offer_tarim_sidr_honey_dates_sofra",
   "carve_qayrawan_teak_minbar_panel",
   "pour_damascus_cardamom_rose_samovar",
   "calibrate_samarkand_mural_sextant",
@@ -5897,6 +5921,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "merv_wisdom_balance_zenith_iris",
     "yazd_badgir_turquoise_arch_veil",
     "chinguetti_sahara_folio_unfurl",
+    "khiva_majolica_octagram_iris",
+    "seville_horseshoe_arch_amber_veil",
+    "tarim_hadrami_folio_unfurl",
 
     "dissolve",
     "whip_slide",

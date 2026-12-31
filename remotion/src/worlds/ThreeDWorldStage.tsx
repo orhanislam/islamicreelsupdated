@@ -691,8 +691,12 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {(() => {
+          const outerLanternSlot = Math.abs(world.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 8;
+          return (
+            <>
         {/* Pass 58: Symmetrical low-poly Al-Quds pierced-brass & olive-glass sanctuary qandil lanterns with C∞ pendulum sway */}
-        {[-2.42, 2.42].map((ax58, ai58) => {
+        {outerLanternSlot === 0 && [-2.42, 2.42].map((ax58, ai58) => {
           const qSway = Math.sin(tSec * 0.92 + ai58 * 2.1) * 0.040;
           const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.10 + ai58 * 1.5);
           return (
@@ -716,7 +720,7 @@ const SceneContents: React.FC<{
         })}
 
         {/* Pass 59: Symmetrical low-poly Tlemcen pierced-bronze & turquoise-glass sanctuary qandil lanterns with C∞ pendulum sway */}
-        {[-2.52, 2.52].map((tx59, ti59) => {
+        {outerLanternSlot === 1 && [-2.52, 2.52].map((tx59, ti59) => {
           const qSway = Math.sin(tSec * 0.94 + ti59 * 2.2) * 0.042;
           const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.14 + ti59 * 1.6);
           return (
@@ -739,7 +743,7 @@ const SceneContents: React.FC<{
           );
         })}
         {/* Pass 60: Symmetrical low-poly Edirne Selimiye pierced-brass & turquoise-glass tulip qandil lanterns with C∞ pendulum sway */}
-        {[-2.56, 2.56].map((ex60, ei60) => {
+        {outerLanternSlot === 2 && [-2.56, 2.56].map((ex60, ei60) => {
           const eSway = Math.sin(tSec * 0.90 + ei60 * 2.0 + 0.3) * 0.038;
           const eGlow = 0.86 + 0.14 * Math.sin(tSec * 2.12 + ei60 * 1.6);
           return (
@@ -762,9 +766,8 @@ const SceneContents: React.FC<{
           );
         })}
 
-
         {/* Pass 61: Symmetrical low-poly Tlemcen horseshoe-brass & honey-glass sanctuary qandil lanterns with C∞ pendulum sway */}
-        {[-2.58, 2.58].map((tx61, ti61) => {
+        {outerLanternSlot === 3 && [-2.58, 2.58].map((tx61, ti61) => {
           const qSway = Math.sin(tSec * 0.88 + ti61 * 2.2) * 0.038;
           const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.05 + ti61 * 1.4);
           return (
@@ -788,7 +791,7 @@ const SceneContents: React.FC<{
         })}
 
         {/* Pass 62: Symmetrical low-poly Marrakech Koutoubia pierced-brass & saffron-glass sanctuary qandil lanterns with C∞ pendulum sway */}
-        {[-2.74, 2.74].map((mx62, mi62) => {
+        {outerLanternSlot === 4 && [-2.74, 2.74].map((mx62, mi62) => {
           const kSway = Math.sin(tSec * 0.86 + mi62 * 2.1 + 0.5) * 0.036;
           const kGlow = 0.86 + 0.14 * Math.sin(tSec * 2.08 + mi62 * 1.5);
           return (
@@ -812,7 +815,7 @@ const SceneContents: React.FC<{
         })}
 
         {/* Pass 60: Symmetrical low-poly Tabriz pierced-bronze & cobalt-sapphire sanctuary qandil lanterns with C∞ pendulum sway */}
-        {[-2.58, 2.58].map((tx60, ti60) => {
+        {outerLanternSlot === 5 && [-2.58, 2.58].map((tx60, ti60) => {
           const qSway = Math.sin(tSec * 0.92 + ti60 * 2.3) * 0.040;
           const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.18 + ti60 * 1.7);
           return (
@@ -836,7 +839,7 @@ const SceneContents: React.FC<{
         })}
 
         {/* Pass 64: Symmetrical low-poly Yazd pierced-copper & turquoise-glass badgir qandil lanterns with C∞ pendulum sway */}
-        {[-2.64, 2.64].map((yx62, yi62) => {
+        {outerLanternSlot === 6 && [-2.64, 2.64].map((yx62, yi62) => {
           const qSway = Math.sin(tSec * 0.86 + yi62 * 2.1) * 0.036;
           const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.08 + yi62 * 1.5);
           return (
@@ -858,6 +861,33 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
+
+        {/* Pass 65: Symmetrical low-poly Seville pierced-bronze & amber-gold Giralda qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 7 && [-2.62, 2.62].map((sx65, si65) => {
+          const qSway = Math.sin(tSec * 0.88 + si65 * 2.15) * 0.038;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.10 + si65 * 1.55);
+          return (
+            <group key={`pass65-seville-giralda-qandil-${si65}`} position={[sx65, 2.30, -6.52]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.042, 0.094, 0.11, 6]} />
+                <meshStandardMaterial color="#B45309" metalness={0.82} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.126, 0]} />
+                <meshStandardMaterial
+                  color="#FDE68A"
+                  emissive="#D97706"
+                  emissiveIntensity={0.98 * qGlow}
+                  metalness={0.26}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+            </>
+          );
+        })()}
 
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (

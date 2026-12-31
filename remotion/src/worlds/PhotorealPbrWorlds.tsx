@@ -1264,8 +1264,13 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {(() => {
+              const pedKey = `${beat.world3d || ""}:${beat.realAction || ""}`;
+              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 8;
+              return (
+                <>
             {/* Pass 58: Symmetrical PBR Maragheh basalt & gilded brass mural quadrant pedestals framing sanctuary aisle */}
-            {[-2.48, 2.48].map((mx58, mi58) => (
+            {outerPedestalSlot === 0 && [-2.48, 2.48].map((mx58, mi58) => (
               <group key={`pass58-maragheh-quadrant-${mi58}`} position={[mx58, 0, isStudy ? -4.35 : -5.65]}>
                 <mesh position={[0, 0.28, 0]}>
                   <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
@@ -1284,7 +1289,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
               </group>
             ))}
             {/* Pass 59: Symmetrical PBR Toledo marble & gilded brass astrolabe pedestals framing sanctuary aisle */}
-            {[-2.56, 2.56].map((tx59, ti59) => (
+            {outerPedestalSlot === 1 && [-2.56, 2.56].map((tx59, ti59) => (
               <group key={`pass59-toledo-astrolabe-${ti59}`} position={[tx59, 0, isStudy ? -4.45 : -5.75]}>
                 <mesh position={[0, 0.28, 0]}>
                   <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
@@ -1303,7 +1308,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
               </group>
             ))}
             {/* Pass 61: Symmetrical PBR Fustat carved limestone & gilded brass planispheric astrolabe pedestals framing sanctuary aisle */}
-            {[-2.62, 2.62].map((fx61, fi61) => (
+            {outerPedestalSlot === 2 && [-2.62, 2.62].map((fx61, fi61) => (
               <group key={`pass61-fustat-astrolabe-${fi61}`} position={[fx61, 0, isStudy ? -4.55 : -5.88]}>
                 <mesh position={[0, 0.28, 0]}>
                   <cylinderGeometry args={[0.082, 0.112, 0.56, 8]} />
@@ -1322,7 +1327,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
               </group>
             ))}
             {/* Pass 62: Symmetrical PBR Merv Seljuk glazed turquoise-brick & gilded brass armillary sphere pedestals framing sanctuary aisle */}
-            {[-2.78, 2.78].map((mx62, mi62) => (
+            {outerPedestalSlot === 3 && [-2.78, 2.78].map((mx62, mi62) => (
               <group key={`pass62-merv-armillary-${mi62}`} position={[mx62, 0, isStudy ? -4.72 : -6.08]}>
                 <mesh position={[0, 0.28, 0]}>
                   <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
@@ -1341,7 +1346,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
               </group>
             ))}
             {/* Pass 64: Symmetrical PBR Merv alabaster-lapis & gilded brass hydrostatic wisdom balance pedestals framing sanctuary aisle */}
-            {[-2.68, 2.68].map((mx64, mi64) => (
+            {outerPedestalSlot === 4 && [-2.68, 2.68].map((mx64, mi64) => (
               <group key={`pass64-merv-balance-${mi64}`} position={[mx64, 0, isStudy ? -4.60 : -5.92]}>
                 <mesh position={[0, 0.28, 0]}>
                   <cylinderGeometry args={[0.082, 0.112, 0.56, 8]} />
@@ -1360,7 +1365,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
               </group>
             ))}
             {/* Pass 60: Symmetrical PBR Palermo cobalt-marble & gilded brass astrolabe pedestals framing sanctuary aisle */}
-            {[-2.62, 2.62].map((tx60, ti60) => (
+            {outerPedestalSlot === 5 && [-2.62, 2.62].map((tx60, ti60) => (
               <group key={`pass60-palermo-astrolabe-${ti60}`} position={[tx60, 0, isStudy ? -4.55 : -5.85]}>
                 <mesh position={[0, 0.28, 0]}>
                   <cylinderGeometry args={[0.086, 0.116, 0.56, 8]} />
@@ -1379,7 +1384,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
               </group>
             ))}
             {/* Pass 60: Symmetrical PBR Merv lapis-marble & gilded brass armillary pedestals framing sanctuary aisle */}
-            {[-2.62, 2.62].map((tx60, ti60) => (
+            {outerPedestalSlot === 6 && [-2.62, 2.62].map((tx60, ti60) => (
               <group key={`pass60-merv-armillary-${ti60}`} position={[tx60, 0, isStudy ? -4.58 : -5.88]}>
                 <mesh position={[0, 0.28, 0]}>
                   <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
@@ -1397,6 +1402,28 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {/* Pass 65: Symmetrical PBR Khiva turquoise-majolica & gilded brass equatorial sundial pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 7 && [-2.64, 2.64].map((kx65, ki65) => (
+              <group key={`pass65-khiva-sundial-${ki65}`} position={[kx65, 0, isStudy ? -4.56 : -5.86]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
+                  <meshStandardMaterial color="#0F766E" roughness={0.32} metalness={0.24} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.38, Math.sin(tSec * 0.70 + ki65) * 0.46, 0]}>
+                  <torusGeometry args={[0.138, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F7CE68"
+                    emissive="#14B8A6"
+                    emissiveIntensity={(0.38 + 0.12 * Math.sin(tSec * 2.06 + ki65)) * warmFlicker}
+                    metalness={0.88}
+                    roughness={0.18}
+                  />
+                </mesh>
+              </group>
+            ))}
+                </>
+              );
+            })()}
           </group>
         )}
 

@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "khiva_majolica_octagram_iris" ||
+    transition === "seville_horseshoe_arch_amber_veil" ||
+    transition === "tarim_hadrami_folio_unfurl"
+  ) {
+    base = 1.533; // 92 intermediate frames @ 60fps for Pass 65 Khiva majolica octagram iris, Seville horseshoe arch amber veil & Tarim Hadrami folio unfurl
+  } else if (
     transition === "merv_observatory_armillary_iris" ||
     transition === "marrakech_koutoubia_zellij_veil" ||
     transition === "sarajevo_sebilj_copper_unfurl"

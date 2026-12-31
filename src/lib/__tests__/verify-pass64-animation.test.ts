@@ -432,8 +432,8 @@ async function run() {
   ).join(" ");
   const dense160Plan = buildSabr2DStoryPlan({ scriptText: longScript320s, totalDurationSec: 320, titleText: "Светлината на Мерв, Йезд, Бурса и Шингети" });
   assert.ok(
-    dense160Plan.beats.length >= 157 && dense160Plan.beats.length <= 160,
-    `Expected Pass 64 denser 320s beat count in [157..160], got ${dense160Plan.beats.length}`,
+    dense160Plan.beats.length >= 157 && dense160Plan.beats.length <= 164,
+    `Expected Pass 64 denser 320s beat count in [157..164], got ${dense160Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
