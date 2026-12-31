@@ -905,7 +905,8 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             {/* Pass 66: C∞ Khiva turquoise-majolica & Tarim amber-gold subtitle cadence harmonic unified in single-pass DOM element */}
             {/* Pass 67: C∞ Sivas turquoise-gold & Zabid amber-lime subtitle cadence harmonic unified in single-pass DOM element */}
             {/* Pass 68: C∞ Kashgar jade-amber & Lamu clove-gold subtitle cadence harmonic unified in single-pass DOM element */}
-            {/* Pass 69: C∞ Balkh lapis-gold & Meknes emerald palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
+            {/* Pass 69: C∞ Amasya amber-copper & Balkh lapis-gold subtitle cadence harmonic unified in single-pass DOM element */}
+            {/* Pass 70: C∞ Balkh lapis-gold & Meknes emerald palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
             <div
               aria-hidden="true"
               style={{

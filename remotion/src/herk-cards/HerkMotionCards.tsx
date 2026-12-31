@@ -1081,7 +1081,8 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               {/* Pass 66: C∞ Seville bronze-amber & Lahore kashi emerald-gold shamsa filigree diamond accent */}
               {/* Pass 67: C∞ Zanzibar coral-emerald & Rayy sapphire-gold shamsa filigree diamond accent */}
               {/* Pass 68: C∞ Lamu clove-gold & Ghardaia oasis-sand shamsa filigree diamond accent */}
-              {/* Pass 69: C∞ Balkh lapis-gold & Meknes emerald-zellij shamsa filigree diamond crest harmonized with palette accent */}
+              {/* Pass 69: C∞ Kilwa emerald-gold & Samarra alabaster-sapphire shamsa filigree diamond accent */}
+              {/* Pass 70: C∞ Balkh lapis-gold & Meknes emerald-zellij shamsa filigree diamond crest harmonized with palette accent */}
               <div
                 aria-hidden="true"
                 style={{

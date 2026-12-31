@@ -429,7 +429,7 @@ async function run() {
   ).join(" ");
   const dense140Plan = buildSabr2DStoryPlan({ scriptText: longScript280s, totalDurationSec: 280, titleText: "Светлината на Толедо, Шираз, Тлемсен и Санаа" });
   assert.ok(
-    dense140Plan.beats.length >= 137 && dense140Plan.beats.length <= 184,
+    dense140Plan.beats.length >= 137 && dense140Plan.beats.length <= 188,
     `Expected Pass 59 denser 280s beat count in [137..140], got ${dense140Plan.beats.length}`,
   );
 

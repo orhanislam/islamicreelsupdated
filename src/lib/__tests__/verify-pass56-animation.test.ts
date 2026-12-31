@@ -408,7 +408,7 @@ async function run() {
   ).join(" ");
   const dense132Plan = buildSabr2DStoryPlan({ scriptText: longScript264s, totalDurationSec: 264, titleText: "Светлината на Изник и Нишапурския Торкветум" });
   assert.ok(
-    dense132Plan.beats.length >= 128 && dense132Plan.beats.length <= 184,
+    dense132Plan.beats.length >= 128 && dense132Plan.beats.length <= 188,
     `Expected Pass 54 denser 264s beat count in [128..132], got ${dense132Plan.beats.length}`,
   );
 
