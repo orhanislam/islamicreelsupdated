@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "alula_sandstone_octagram_iris" ||
+    transition === "turpan_emin_ochre_veil" ||
+    transition === "zanjan_soltaniyeh_lattice_unfurl"
+  ) {
+    base = 2.133; // 128 intermediate frames @ 60fps for Pass 84 Al-Ula sandstone octagram iris, Turpan Emin ochre veil & Zanjan Soltaniyeh lattice unfurl
+  } else if (
     transition === "ardabil_cobalt_octagram_iris" ||
     transition === "ahmadabad_jali_qandil_veil" ||
     transition === "bejaia_cedar_ribat_unfurl"

@@ -1274,7 +1274,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
             })()}
             {(() => {
               const pedKey = `${beat.world3d || ""}:${beat.realAction || ""}`;
-              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 26;
+              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 27;
               return (
                 <>
             {/* Pass 58: Symmetrical PBR Maragheh basalt & gilded brass mural quadrant pedestals framing sanctuary aisle */}
@@ -1733,26 +1733,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
-            {/* Pass 81: Symmetrical PBR Plovdiv Dzhumaya carved limestone & gilded bronze solar sundial ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
-            {outerPedestalSlot === 23 && [-2.88, 2.88].map((px81, pi81) => (
-              <group key={`pass81-plovdiv-sundial-${pi81}`} position={[px81, 0, isStudy ? -4.78 : -6.10]}>
-                <mesh position={[0, 0.28, 0]}>
-                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
-                  <meshStandardMaterial color="#D6C5A9" roughness={0.36} metalness={0.20} />
-                </mesh>
-                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.36 + pi81), Math.sin(tSec * 0.66 + pi81) * 0.46, 0]}>
-                  <torusGeometry args={[0.142, 0.018, 6, 12]} />
-                  <meshStandardMaterial
-                    color="#F5C76B"
-                    emissive="#10B981"
-                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.02 + pi81)) * warmFlicker}
-                    metalness={0.88}
-                    roughness={0.16}
-                  />
-                </mesh>
-              </group>
-            ))}
-            {/* Pass 82: Symmetrical PBR Plovdiv Dzhumaya carved limestone & gilded bronze solar sundial ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {/* Pass 82: Symmetrical PBR Plovdiv Dzhumaya carved limestone & gilded bronze solar sundial ring pedestals framing sanctuary aisle (anti-Z-fighting slot; Pass 84 removed duplicate slot-23 Z-fighting copy) */}
             {outerPedestalSlot === 24 && [-2.88, 2.88].map((px82, pi82) => (
               <group key={`pass82-plovdiv-sundial-${pi82}`} position={[px82, 0, isStudy ? -4.78 : -6.10]}>
                 <mesh position={[0, 0.28, 0]}>
@@ -1765,6 +1746,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     color="#F5C76B"
                     emissive="#10B981"
                     emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.02 + pi82)) * warmFlicker}
+                    metalness={0.88}
+                    roughness={0.16}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 84: Symmetrical PBR Al-Ula Hejazi sandstone & gilded brass astrolabe ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 26 && [-2.88, 2.88].map((ax84, ai84) => (
+              <group key={`pass84-alula-astrolabe-${ai84}`} position={[ax84, 0, isStudy ? -4.78 : -6.10]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
+                  <meshStandardMaterial color="#C2723E" roughness={0.36} metalness={0.22} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.38 + ai84), Math.sin(tSec * 0.68 + ai84) * 0.46, 0]}>
+                  <torusGeometry args={[0.142, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F59E0B"
+                    emissive="#FDE047"
+                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.04 + ai84)) * warmFlicker}
                     metalness={0.88}
                     roughness={0.16}
                   />
