@@ -196,6 +196,9 @@ export type ActorBeatKind =
   | "calibrate_fustat_astrolabe_act"
   | "hoist_tlemcen_amber_qandil_act"
   | "offer_tlemcen_sofra_act"
+  | "calibrate_merv_armillary_act"
+  | "hoist_marrakech_qandil_act"
+  | "offer_nizwa_halwa_sofra_act"
   | "align_merv_armillary_act"
   | "hoist_tabriz_qandil_act"
   | "offer_muscat_kahwa_sofra_act";
@@ -384,6 +387,9 @@ export type StageEventKind =
   | "fustat_astrolabe_starlight_rings"
   | "tlemcen_amber_qandil_rays"
   | "kashan_lusterware_gold_shimmer"
+  | "merv_armillary_celestial_rings"
+  | "marrakech_koutoubia_lantern_rays"
+  | "nizwa_saffron_halwa_steam_ribbons"
   | "merv_armillary_celestial_arcs"
   | "tabriz_cobalt_qandil_rays"
   | "muscat_luban_amber_vapor_ribbons";
@@ -1515,7 +1521,25 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
-    re: /^(мерв.*армилар|санджар.*армилар|армилар.*сфера)/iu,
+    re: /^(мерв.*армил|мерв.*сфер|селджук.*армил|merv.*armillary)/iu,
+    actorKind: "calibrate_merv_armillary_act",
+    stageKind: "merv_armillary_celestial_rings",
+    priority: 10,
+  },
+  {
+    re: /^(кутуби[йя].*кандил|маракеш.*кандил|шафран.*кандил|koutoubia.*qandil)/iu,
+    actorKind: "hoist_marrakech_qandil_act",
+    stageKind: "marrakech_koutoubia_lantern_rays",
+    priority: 11,
+  },
+  {
+    re: /^(низва.*халв|оманск.*халв|низва.*кахв|маракеш.*зелидж|сараев.*мусхаф|nizwa.*halwa)/iu,
+    actorKind: "offer_nizwa_halwa_sofra_act",
+    stageKind: "nizwa_saffron_halwa_steam_ribbons",
+    priority: 10,
+  },
+  {
+    re: /^(санджар.*армилар|армилар.*сфера)/iu,
     actorKind: "align_merv_armillary_act",
     stageKind: "merv_armillary_celestial_arcs",
     priority: 10,
@@ -1820,6 +1844,10 @@ function computeTargetsForBeat(
     case "pour_cardamom_qahwa_act":
     case "nurture_cypress_act":
     case "offer_tlemcen_sofra_act":
+    case "offer_nizwa_halwa_sofra_act":
+    case "align_merv_armillary_act":
+    case "hoist_tabriz_qandil_act":
+    case "offer_muscat_kahwa_sofra_act":
       return {
         gazeTarget: { x: actorX + facing * 124, y: shoulderY + 12 },
         ikHandTarget: {
@@ -1853,9 +1881,7 @@ function computeTargetsForBeat(
     case "offer_sanaa_sidr_sofra_act":
     case "calibrate_palermo_astrolabe_act":
     case "calibrate_fustat_astrolabe_act":
-    case "align_merv_armillary_act":
-    case "hoist_tabriz_qandil_act":
-    case "offer_muscat_kahwa_sofra_act":
+    case "calibrate_merv_armillary_act":
     case "hoist_edirne_qandil_act":
     case "offer_edirne_sofra_act":
     case "sight_qayrawan_ring_act":
@@ -1926,6 +1952,7 @@ function computeTargetsForBeat(
     case "hoist_cordoba_chandelier_act":
     case "hoist_qayrawan_qandil_act":
     case "hoist_tlemcen_amber_qandil_act":
+    case "hoist_marrakech_qandil_act":
     case "pass_lantern_brother":
     case "kindle_mabkhara_act":
     case "kindle_fanous_act":

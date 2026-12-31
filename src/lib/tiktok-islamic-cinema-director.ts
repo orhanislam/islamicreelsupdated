@@ -1943,12 +1943,18 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(мерв.*армилар|санджар.*армилар|армилар.*сфера)/iu.test(cl.text)
+                    ? /(санджар.*армилар|армилар.*сфера)/iu.test(cl.text)
                       ? "align_merv_armillary_observatory"
                       : /(тебриз.*кандил|кобалтов.*кандил|синя.*джамия.*кандил)/iu.test(cl.text)
                         ? "hoist_tabriz_cobalt_qandil_sanctuary"
                         : /(тебриз.*мусхаф|тебриз.*кобалт.*аналой|тебриз.*шамс)/iu.test(cl.text)
                           ? "illuminate_tabriz_cobalt_scriptorium"
+                          : /(мерв.*армил|мерв.*сфер|селджук.*армил)/iu.test(cl.text)
+                      ? "calibrate_merv_armillary_observatory"
+                      : /(кутуби[йя].*кандил|маракеш.*кандил|шафран.*кандил)/iu.test(cl.text)
+                        ? "hoist_marrakech_koutoubia_qandil_arch"
+                        : /(маракеш.*зелидж|кедров.*зелидж|мозаич.*зелидж)/iu.test(cl.text)
+                          ? "carve_marrakech_zellij_studio"
                           : /(фустат.*астролаб|египет.*астролаб|нилск.*астролаб)/iu.test(cl.text)
                       ? "calibrate_fustat_astrolabe_observatory"
                       : /(тлемсен.*кехлибар.*кандил|подковообраз.*кедров.*кандил|кедров.*арк.*кандил)/iu.test(cl.text)
@@ -2223,6 +2229,8 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(маскат.*кахв|маскат.*лубан|оман.*фурм|халас.*фурм|кахв.*софр)/iu.test(cl.text)
                         ? "share_muscat_kahwa_khalas_hospitality"
+                        : /(низва.*халв|оманск.*халв|шафран.*халв|низва.*кахв)/iu.test(cl.text)
+                        ? "share_nizwa_halwa_kahwa_hospitality"
                         : /(тлемсен.*софр|бадем.*мед.*софр|макрут.*софр|тлемсен.*гост)/iu.test(cl.text)
                         ? "share_tlemcen_almond_honey_hospitality"
                         : /(одрин.*халв|бадем.*халв|седеф.*софр)/iu.test(cl.text)

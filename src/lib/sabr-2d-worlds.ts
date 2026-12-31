@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "merv_observatory_armillary_iris" ||
+    transition === "marrakech_koutoubia_zellij_veil" ||
+    transition === "sarajevo_sebilj_copper_unfurl"
+  ) {
+    base = 1.400; // 84 intermediate frames @ 60fps for Pass 62 Merv observatory armillary iris, Marrakech Koutoubia zellij veil & Sarajevo sebilj copper unfurl
+  } else if (
     transition === "fustat_astrolabe_azimuth_iris" ||
     transition === "tlemcen_horseshoe_lantern_veil" ||
     transition === "kashan_lusterware_star_unfurl"
