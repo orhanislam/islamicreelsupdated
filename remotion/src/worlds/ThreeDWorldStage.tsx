@@ -725,7 +725,7 @@ const SceneContents: React.FC<{
 
         {(() => {
           const outerLanternKey = `${world}:${cameraMove}:${palette.accent || ""}`;
-          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 29;
+          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 30;
           return (
             <>
         {/* Pass 58: Symmetrical low-poly Al-Quds pierced-brass & olive-glass sanctuary qandil lanterns with C∞ pendulum sway */}
@@ -1344,6 +1344,29 @@ const SceneContents: React.FC<{
                   emissiveIntensity={0.98 * qGlow}
                   metalness={0.54}
                   roughness={0.16}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+        {/* Pass 87: Symmetrical low-poly Xi'an celadon-jade & cedar sanctuary qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 29 && [-2.84, 2.84].map((xx87, xi87) => {
+          const qSway = Math.sin(tSec * 0.80 + xi87 * 2.38) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.12 + xi87 * 1.66);
+          return (
+            <group key={`pass87-xian-qandil-${xi87}`} position={[xx87, 2.34, -6.72]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.042, 0.094, 0.11, 6]} />
+                <meshStandardMaterial color="#7C2D12" metalness={0.44} roughness={0.30} />
+              </mesh>
+              <mesh>
+                <coneGeometry args={[0.148, 0.21, 8]} />
+                <meshStandardMaterial
+                  color="#34D399"
+                  emissive="#F5C76B"
+                  emissiveIntensity={0.98 * qGlow}
+                  metalness={0.48}
+                  roughness={0.18}
                 />
               </mesh>
             </group>

@@ -469,8 +469,8 @@ async function run() {
     titleText: "Светлината на Ал-Ула, Занджан, Скопие и Турпан",
   });
   assert.ok(
-    dense240Plan.beats.length >= 237 && dense240Plan.beats.length <= 248,
-    `Expected Pass 84 denser 480s beat count in [237..248], got ${dense240Plan.beats.length}`,
+    dense240Plan.beats.length >= 237 && dense240Plan.beats.length <= 252,
+    `Expected Pass 84 denser 480s beat count in [237..252], got ${dense240Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

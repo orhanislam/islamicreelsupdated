@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "hama_ablaq_octagram_iris" ||
+    transition === "xian_celadon_qandil_veil" ||
+    transition === "tripoli_mansouri_arch_unfurl"
+  ) {
+    base = 2.233; // 134 intermediate frames @ 60fps for Pass 87 Hama ablaq octagram iris, Xi'an celadon qandil veil & Tripoli Al-Mansouri arch unfurl
+  } else if (
     transition === "ganja_turquoise_octagram_iris" ||
     transition === "kutahya_cobalt_qandil_veil" ||
     transition === "brunei_merbau_sanctuary_unfurl"
