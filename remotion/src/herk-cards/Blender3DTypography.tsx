@@ -905,18 +905,18 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             {/* Pass 66: C∞ Khiva turquoise-majolica & Tarim amber-gold subtitle cadence harmonic unified in single-pass DOM element */}
             {/* Pass 67: C∞ Sivas turquoise-gold & Zabid amber-lime subtitle cadence harmonic unified in single-pass DOM element */}
             {/* Pass 68: C∞ Kashgar jade-amber & Lamu clove-gold subtitle cadence harmonic unified in single-pass DOM element */}
+            {/* Pass 69: C∞ Balkh lapis-gold & Meknes emerald palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
             <div
               aria-hidden="true"
               style={{
-                width: 130,
-                height: 2.4,
+                width: 138,
+                height: 2.6,
                 margin: "6px auto 2px",
                 borderRadius: 999,
-                background:
-                  "linear-gradient(90deg, rgba(20,184,166,0) 0%, rgba(45,212,191,0.68) 20%, rgba(254,240,138,0.96) 50%, rgba(245,158,11,0.74) 80%, rgba(20,184,166,0) 100%)",
-                boxShadow: `0 0 16px rgba(245, 199, 107, ${(0.40 + 0.16 * Math.sin(tSec * 2.0 + 0.6)).toFixed(3)})`,
-                opacity: (0.56 + 0.24 * Math.sin(tSec * 1.9 + 0.5)).toFixed(3),
-                transform: `scaleX(${(0.84 + 0.16 * Math.sin(tSec * 1.6 + 0.4)).toFixed(3)})`,
+                background: `linear-gradient(90deg, rgba(59,130,246,0) 0%, rgba(16,185,129,0.72) 20%, ${palette.accent || "#FEF08A"} 50%, rgba(59,130,246,0.74) 80%, rgba(16,185,129,0) 100%)`,
+                boxShadow: `0 0 18px ${palette.accentGlow || "rgba(245, 199, 107, 0.55)"}`,
+                opacity: (0.58 + 0.24 * Math.sin(tSec * 1.9 + 0.5)).toFixed(3),
+                transform: `scaleX(${(0.85 + 0.15 * Math.sin(tSec * 1.6 + 0.4)).toFixed(3)})`,
                 pointerEvents: "none",
               }}
             />

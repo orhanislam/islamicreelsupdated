@@ -148,10 +148,12 @@ export type NoorTransitionKind =
   | "zanzibar_coral_qandil_bloom"
   | "sivas_turquoise_muqarnas_curtain"
   | "sivas_turquoise_qandil_bloom"
-  | "ghardaia_oasis_arch_curtain";
+  | "ghardaia_oasis_arch_curtain"
+  | "meknes_emerald_qandil_bloom"
+  | "kano_sahel_arch_curtain";
 
 /**
- * Resolves silky 28-102 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-104 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -161,6 +163,11 @@ export function resolveNoorTransitionDurationSec(
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (
+    kind === "meknes_emerald_qandil_bloom" ||
+    kind === "kano_sahel_arch_curtain"
+  ) {
+    base = 1.733; // 104 intermediate frames @ 60fps for Pass 69 Meknes emerald qandil bloom & Kano Sahel arch curtain
+  } else if (
     kind === "sivas_turquoise_qandil_bloom" ||
     kind === "ghardaia_oasis_arch_curtain"
   ) {
@@ -509,6 +516,8 @@ export function pickTransitionKind(
   "sivas_turquoise_muqarnas_curtain",
   "sivas_turquoise_qandil_bloom",
   "ghardaia_oasis_arch_curtain",
+  "meknes_emerald_qandil_bloom",
+  "kano_sahel_arch_curtain",
       "alhambra_cobalt_qandil_bloom",
       "fez_emerald_octagram_portal",
       "qayrawan_arch_lantern_curtain",
@@ -7200,6 +7209,98 @@ export function renderShotTransition(params: {
       ctx.strokeStyle = hexAlpha("#F7CE68", pulse * 0.72);
       ctx.lineWidth = 5.5;
       traceGhardaiaVault(halfW * 0.88, halfH * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "meknes_emerald_qandil_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.64;
+    const rad = maxR * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceMeknesStar = (r: number) => {
+      const pts = 24;
+      ctx.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2 - Math.PI * 0.5 + ease * 0.28;
+        const rr = i % 2 === 0 ? r : r * 0.79;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceMeknesStar(rad);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#059669", pulse * 0.54);
+      ctx.lineWidth = 18;
+      traceMeknesStar(rad);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FDE68A", pulse * 0.76);
+      ctx.lineWidth = 5.5;
+      traceMeknesStar(rad * 0.90);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "kano_sahel_arch_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.66 * ease;
+    const halfH = H * 0.66 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceKanoVault = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.07);
+      ctx.bezierCurveTo(cx + hw * 0.96, cy - hh * 0.50, cx + hw * 1.05, cy + hh * 0.35, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.05, cy + hh * 0.35, cx - hw * 0.96, cy - hh * 0.50, cx, cy - hh * 1.07);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceKanoVault(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#4F46E5", pulse * 0.50);
+      ctx.lineWidth = 18;
+      traceKanoVault(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#F7CE68", pulse * 0.74);
+      ctx.lineWidth = 5.5;
+      traceKanoVault(halfW * 0.88, halfH * 0.88);
       ctx.stroke();
       ctx.restore();
     }

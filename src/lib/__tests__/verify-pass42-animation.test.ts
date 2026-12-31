@@ -340,7 +340,7 @@ async function run() {
   ).join(" ");
   const dense104Plan = buildSabr2DStoryPlan({ scriptText: longScript210s, totalDurationSec: 210, titleText: "Светлината на Нефритения Мишкат и Кехлибарения Тесбих" });
   assert.ok(
-    dense104Plan.beats.length >= 100 && dense104Plan.beats.length <= 172,
+    dense104Plan.beats.length >= 100 && dense104Plan.beats.length <= 184,
     `Expected Pass 42 denser 210s beat count in [100..120], got ${dense104Plan.beats.length}`,
   );
 

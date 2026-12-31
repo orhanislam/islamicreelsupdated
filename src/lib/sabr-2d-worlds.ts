@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "balkh_lapis_astrolabe_iris" ||
+    transition === "meknes_zellij_arch_veil" ||
+    transition === "amasya_timber_lattice_unfurl"
+  ) {
+    base = 1.633; // 98 intermediate frames @ 60fps for Pass 69 Balkh lapis astrolabe iris, Meknes zellij arch veil & Amasya timber lattice unfurl
+  } else if (
     transition === "sivas_seljuk_sundial_star_iris" ||
     transition === "lamu_coral_arch_qandil_veil" ||
     transition === "kashgar_jade_lattice_unfurl"
