@@ -701,7 +701,7 @@ const SceneContents: React.FC<{
 
         {(() => {
           const outerLanternKey = `${world}:${cameraMove}:${palette.accent || ""}`;
-          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 29;
+          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 30;
           return (
             <>
         {/* Pass 58: Symmetrical low-poly Al-Quds pierced-brass & olive-glass sanctuary qandil lanterns with C∞ pendulum sway */}
@@ -1302,6 +1302,29 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
+        {/* Pass 86: Symmetrical low-poly Kutahya cobalt-ceramic & brass sanctuary qandil chandeliers with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 28 && [-2.82, 2.82].map((ax86, ai86) => {
+          const qSway = Math.sin(tSec * 0.80 + ai86 * 2.38) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.12 + ai86 * 1.66);
+          return (
+            <group key={`pass86-kutahya-qandil-${ai86}`} position={[ax86, 2.34, -6.72]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.042, 0.094, 0.11, 6]} />
+                <meshStandardMaterial color="#1E3A8A" metalness={0.62} roughness={0.18} />
+              </mesh>
+              <mesh>
+                <coneGeometry args={[0.148, 0.21, 8]} />
+                <meshStandardMaterial
+                  color="#38BDF8"
+                  emissive="#F5C76B"
+                  emissiveIntensity={0.98 * qGlow}
+                  metalness={0.54}
+                  roughness={0.16}
+                />
+              </mesh>
+            </group>
+          );
+        })}
         {/* Pass 84: Symmetrical low-poly Turpan Emin baked-ochre & turquoise sanctuary qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
         {outerLanternSlot === 26 && [-2.88, 2.88].map((tx84, ti84) => {
           const qSway = Math.sin(tSec * 0.84 + ti84 * 2.34) * 0.036;
@@ -1371,12 +1394,12 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
-        {/* Pass 86: Symmetrical low-poly Tripoli Al-Mansouri pierced-bronze & emerald-glass sanctuary qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
-        {outerLanternSlot === 28 && [-2.88, 2.88].map((tx86, ti86) => {
-          const qSway = Math.sin(tSec * 0.85 + ti86 * 2.38) * 0.036;
-          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.12 + ti86 * 1.70);
+        {/* Pass 87: Symmetrical low-poly Tripoli Al-Mansouri pierced-bronze & emerald-glass sanctuary qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 29 && [-2.88, 2.88].map((tx87, ti87) => {
+          const qSway = Math.sin(tSec * 0.85 + ti87 * 2.38) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.12 + ti87 * 1.70);
           return (
-            <group key={`pass86-tripoli-qandil-${ti86}`} position={[tx86, 2.41, -6.80]} rotation={[0, 0, qSway]}>
+            <group key={`pass87-tripoli-qandil-${ti87}`} position={[tx87, 2.41, -6.80]} rotation={[0, 0, qSway]}>
               <mesh position={[0, 0.15, 0]}>
                 <cylinderGeometry args={[0.042, 0.092, 0.11, 6]} />
                 <meshStandardMaterial color="#8C6239" metalness={0.82} roughness={0.22} />

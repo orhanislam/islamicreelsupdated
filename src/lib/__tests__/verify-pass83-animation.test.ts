@@ -142,7 +142,7 @@ async function run() {
         const p = fi / 12;
         ctx270.setTransform(0.25, 0, 0, 0.25, 0, 0);
         ctx270.fillStyle = style === "void_glow" ? "#050A14" : "#0D1A2B";
-        ctx270.fillRect(0, 0, 1080, 1940);
+        ctx270.fillRect(0, 0, 1080, 1920);
         drawSabr2DStickman(ctx270, {
           x: 540,
           floorY,
@@ -252,29 +252,29 @@ async function run() {
     ],
     totalDurationSec: 9.0,
   });
-  const fullPrev = createCanvas(1080, 1940);
+  const fullPrev = createCanvas(1080, 1920);
   const fp = fullPrev.getContext("2d");
   fp.fillStyle = "#071426";
-  fp.fillRect(0, 0, 1080, 1940);
-  const fullNext = createCanvas(1080, 1940);
+  fp.fillRect(0, 0, 1080, 1920);
+  const fullNext = createCanvas(1080, 1920);
   const fn = fullNext.getContext("2d");
   fn.fillStyle = "#38BDF8";
-  fn.fillRect(0, 0, 1080, 1940);
-  const refFullPrev = new Uint8ClampedArray(fp.getImageData(0, 0, 1080, 1940).data);
-  const refFullNext = new Uint8ClampedArray(fn.getImageData(0, 0, 1080, 1940).data);
+  fn.fillRect(0, 0, 1080, 1920);
+  const refFullPrev = new Uint8ClampedArray(fp.getImageData(0, 0, 1080, 1920).data);
+  const refFullNext = new Uint8ClampedArray(fn.getImageData(0, 0, 1080, 1920).data);
   for (const kind of ["ahmadabad_jali_chandelier_bloom", "ohrid_saffron_arch_curtain"] as const) {
     assert.equal(resolveNoorTransitionDurationSec(kind, 8.4), 2.200, `Expected 2.200s (132f) for ${kind} on 8.4s shot`);
     assert.ok(Math.abs(resolveNoorTransitionDurationSec(kind, 6.0) - 1.68) < 1e-9, `Expected 28% safety clamp (1.68s) for ${kind} on 6.0s shot`);
-    const stage = createCanvas(1080, 1940);
+    const stage = createCanvas(1080, 1920);
     const sctx = stage.getContext("2d");
 
     sctx.drawImage(fullPrev, 0, 0);
     renderShotTransition({ ctx: sctx, offCanvas: fullNext, prevBeat: noorPlan.beats[0], activeBeat: noorPlan.beats[noorPlan.beats.length - 1], u01: 0, kind });
-    assert.ok(meanAbsDiff(new Uint8ClampedArray(sctx.getImageData(0, 0, 1080, 1940).data), refFullPrev) < 0.05, `${kind} u=0 identity failed`);
+    assert.ok(meanAbsDiff(new Uint8ClampedArray(sctx.getImageData(0, 0, 1080, 1920).data), refFullPrev) < 0.05, `${kind} u=0 identity failed`);
 
     sctx.drawImage(fullPrev, 0, 0);
     renderShotTransition({ ctx: sctx, offCanvas: fullNext, prevBeat: noorPlan.beats[0], activeBeat: noorPlan.beats[noorPlan.beats.length - 1], u01: 1, kind });
-    assert.ok(meanAbsDiff(new Uint8ClampedArray(sctx.getImageData(0, 0, 1080, 1940).data), refFullNext) < 0.05, `${kind} u=1 identity failed`);
+    assert.ok(meanAbsDiff(new Uint8ClampedArray(sctx.getImageData(0, 0, 1080, 1920).data), refFullNext) < 0.05, `${kind} u=1 identity failed`);
 
     sctx.drawImage(fullPrev, 0, 0);
     renderShotTransition({
@@ -323,12 +323,12 @@ async function run() {
     };
     ctx270.setTransform(0.25, 0, 0, 0.25, 0, 0);
     ctx270.fillStyle = "#060D1A";
-    ctx270.fillRect(0, 0, 1080, 1940);
+    ctx270.fillRect(0, 0, 1080, 1920);
     renderLivingStageEnvironment({ ctx: ctx270, layer: "fg", tSecGlobal: 1.5, localT: 1.5, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet });
     const pxA = new Uint8ClampedArray(ctx270.getImageData(0, 0, 270, 480).data);
     ctx270.setTransform(0.25, 0, 0, 0.25, 0, 0);
     ctx270.fillStyle = "#060D1A";
-    ctx270.fillRect(0, 0, 1080, 1940);
+    ctx270.fillRect(0, 0, 1080, 1920);
     renderLivingStageEnvironment({ ctx: ctx270, layer: "fg", tSecGlobal: 1.5 + 1 / 60, localT: 1.5 + 1 / 60, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet });
     const pxB = new Uint8ClampedArray(ctx270.getImageData(0, 0, 270, 480).data);
     assert.ok(meanAbsDiff(pxA, pxB) < 1.0, `Living Stage ${evKind} 60fps jump too large`);
@@ -389,12 +389,12 @@ async function run() {
     }
     ctx270.setTransform(0.25, 0, 0, 0.25, 0, 0);
     ctx270.fillStyle = "#081224";
-    ctx270.fillRect(0, 0, 1080, 1940);
+    ctx270.fillRect(0, 0, 1080, 1920);
     renderSabrSafiChoreography({ ctx: ctx270, choreography: ch, skin: "sabr_rim_lit", cx: 540, groundY: 1380, p: 0.15, tSec: 0.5, shotDurSec: 3.5 });
     const a = new Uint8ClampedArray(ctx270.getImageData(0, 0, 270, 480).data);
     ctx270.setTransform(0.25, 0, 0, 0.25, 0, 0);
     ctx270.fillStyle = "#081224";
-    ctx270.fillRect(0, 0, 1080, 1940);
+    ctx270.fillRect(0, 0, 1080, 1920);
     renderSabrSafiChoreography({ ctx: ctx270, choreography: ch, skin: "sabr_rim_lit", cx: 540, groundY: 1380, p: 0.85, tSec: 3.0, shotDurSec: 3.5 });
     const b = new Uint8ClampedArray(ctx270.getImageData(0, 0, 270, 480).data);
     assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion in Pass 83 choreography ${ch}`);
@@ -419,12 +419,12 @@ async function run() {
   for (const ra of pass83Real) {
     ctx270.setTransform(0.25, 0, 0, 0.25, 0, 0);
     ctx270.fillStyle = "#081412";
-    ctx270.fillRect(0, 0, 1080, 1940);
+    ctx270.fillRect(0, 0, 1080, 1920);
     renderRealActionScene(ctx270, { action: ra, p: 0.15, localT: 0.5, voiceEnergy: 0.6, palette: MOTION_PALETTES.emerald_royal, groundY: 1134, sceneAlpha: 1 });
     const a = new Uint8ClampedArray(ctx270.getImageData(0, 0, 270, 480).data);
     ctx270.setTransform(0.25, 0, 0, 0.25, 0, 0);
     ctx270.fillStyle = "#081412";
-    ctx270.fillRect(0, 0, 1080, 1940);
+    ctx270.fillRect(0, 0, 1080, 1920);
     renderRealActionScene(ctx270, { action: ra, p: 0.85, localT: 3.0, voiceEnergy: 0.6, palette: MOTION_PALETTES.emerald_royal, groundY: 1134, sceneAlpha: 1 });
     const b = new Uint8ClampedArray(ctx270.getImageData(0, 0, 270, 480).data);
     assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion in Pass 83 RealAction ${ra}`);
@@ -440,8 +440,8 @@ async function run() {
   ).join(" ");
   const dense236Plan = buildSabr2DStoryPlan({ scriptText: longScript472s, totalDurationSec: 472, titleText: "Светлината на Ардабил, Охрид, Ахмадабад и Беджая" });
   assert.ok(
-    dense236Plan.beats.length >= 233 && dense236Plan.beats.length <= 248,
-    `Expected Pass 83 denser 472s beat count in [233..248], got ${dense236Plan.beats.length}`,
+    dense236Plan.beats.length >= 233 && dense236Plan.beats.length <= 252,
+    `Expected Pass 83 denser 472s beat count in [233..252], got ${dense236Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
@@ -453,10 +453,10 @@ async function run() {
   assert.ok(herkSrc.includes("Pass 83: C∞ Ohrid saffron-copper & Bejaia cedar-gold shamsa filigree diamond crest"));
   const stage3dSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
   assert.ok(stage3dSrc.includes("Pass 83: Symmetrical low-poly Ahmadabad pierced-brass"));
-  assert.ok(stage3dSrc.includes("outerLanternSlot === 25"), "Expected anti-Z-fighting outerLanternSlot slot 23 in ThreeDWorldStage.tsx");
+  assert.ok(stage3dSrc.includes("outerLanternSlot === 25"), "Expected anti-Z-fighting outerLanternSlot slot 25 in ThreeDWorldStage.tsx");
   const pbrSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
   assert.ok(pbrSrc.includes("Pass 83: Symmetrical PBR Ardabil Safavid cobalt-turquoise"));
-  assert.ok(pbrSrc.includes("outerPedestalSlot === 25"), "Expected anti-Z-fighting outerPedestalSlot slot 23 in PhotorealPbrWorlds.tsx");
+  assert.ok(pbrSrc.includes("outerPedestalSlot === 25"), "Expected anti-Z-fighting outerPedestalSlot slot 25 in PhotorealPbrWorlds.tsx");
   const actorSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/actors/Flat2DSilhouettePerson.tsx"), "utf8");
   assert.ok(
     actorSrc.includes("share_ohrid_kahwa_brother") &&
@@ -483,7 +483,7 @@ async function run() {
   assert.equal(dupJsx.length, 0, `Expected 0 duplicate JSX realAction prop blocks in Flat2DSilhouettePerson.tsx, found: ${JSON.stringify(dupJsx)}`);
   console.log(`  • Remotion Pass 83 slot 25 (%26), 4-guard hospitality parity, 100% bespoke symbolic exclusions (${bespokeSym.length}/${bespokeSym.length}) & 0 duplicate JSX blocks verified ... OK`);
 
-  // 7. Visual contact-sheet & real 120-frame 60fps 1080x1940 MP4 render when PASS83_DUMP_DIR is set
+  // 7. Visual contact-sheet & real 120-frame 60fps 1080x1920 MP4 render when PASS83_DUMP_DIR is set
   const dumpDir = process.env.PASS83_DUMP_DIR;
   if (dumpDir) {
     fs.mkdirSync(dumpDir, { recursive: true });
@@ -496,7 +496,7 @@ async function run() {
     const paint = (c: any, act: Sabr2DActionId, tSec: number, p: number) => {
       c.setTransform(0.5, 0, 0, 0.5, 0, 0);
       c.fillStyle = "#061124";
-      c.fillRect(0, 0, 1080, 1940);
+      c.fillRect(0, 0, 1080, 1920);
       c.fillStyle = "#1E293B";
       c.fillRect(0, 1480, 1080, 440);
       drawSabr2DStickman(c, { x: 470, floorY: 1480, scale: 1.25, facing: 1, tSec, beatProgress01: p, style: "cel_outlined", action: act, voiceEnergy: 0.5 });
@@ -526,10 +526,10 @@ async function run() {
     }
 
     // 6-panel visual contact sheet of all 6 Pass 83 Sabr 2D actions + 2-actor Ohrid hospitality
-    const sheet = createCanvas(1620, 1940);
+    const sheet = createCanvas(1620, 1920);
     const sctx = sheet.getContext("2d");
     sctx.fillStyle = "#040814";
-    sctx.fillRect(0, 0, 1620, 1940);
+    sctx.fillRect(0, 0, 1620, 1920);
     for (let idx = 0; idx < pass83SabrActions.length; idx++) {
       const col = idx % 3;
       const row = Math.floor(idx / 3);
@@ -544,7 +544,7 @@ async function run() {
     const hctx = hospCan.getContext("2d");
     hctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
     hctx.fillStyle = "#071020";
-    hctx.fillRect(0, 0, 1080, 1940);
+    hctx.fillRect(0, 0, 1080, 1920);
     hctx.fillStyle = "#1E293B";
     hctx.fillRect(0, 1380, 1080, 540);
     renderSabrSafiChoreography({
@@ -566,7 +566,7 @@ async function run() {
       [
         "-y", "-framerate", "60",
         "-i", path.join(seqDir, "frame_%04d.png"),
-        "-vf", "scale=1080:1940:flags=lanczos",
+        "-vf", "scale=1080:1920:flags=lanczos",
         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18",
         outMp4,
       ],
@@ -574,7 +574,7 @@ async function run() {
     );
     const mp4Stat = fs.statSync(outMp4);
     assert.ok(mp4Stat.size > 15000, `Rendered MP4 unexpectedly small: ${mp4Stat.size} bytes`);
-    console.log(`  • Real 120-frame 60fps 1080x1940 MP4 + contact sheets rendered (${mp4Stat.size} bytes) ... OK`);
+    console.log(`  • Real 120-frame 60fps 1080x1920 MP4 + contact sheets rendered (${mp4Stat.size} bytes) ... OK`);
   }
 
   console.log(
