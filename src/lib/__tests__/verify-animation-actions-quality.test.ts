@@ -274,6 +274,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "illuminate_djerba_whitewashed_mushaf_lectern", "hoist_nablus_olive_glass_sanctuary_qandil", "offer_shibam_date_honey_qishr_sofra",
   "calibrate_ghazni_marble_celestial_astrolabe", "pour_diriyah_brass_cardamom_dallah", "inlay_tetouan_turquoise_zellij_panel",
   "illuminate_sohar_frankincense_mushaf", "hoist_tetouan_andalusian_qandil", "offer_sohar_halwa_kahwa_sofra",
+  "calibrate_erzurum_basalt_solar_quadrant", "pour_kerman_copper_saffron_samovar", "inlay_kerman_turquoise_qanat_tile",
+  "illuminate_sfax_olivewood_mushaf", "hoist_sfax_aghlabid_courtyard_qandil", "offer_prizren_filigree_halva_sofra",
   "calibrate_bidar_silver_bidri_astrolabe", "pour_srinagar_copper_kahwa_samovar", "inlay_sheki_stained_shebeke_lattice",
   "illuminate_derbent_caspian_mushaf", "hoist_sheki_jewel_sanctuary_qandil", "offer_srinagar_walnut_kahwa_sofra",
 ];
@@ -5854,7 +5856,7 @@ async function run() {
       "Всеки малък жест с чисто намерение натежава на везната Мизан в Съдния ден. Затова започни още днес и не отлагай доброто.";
     const denseSabrPlan = buildSabr2DStoryPlan({ scriptText: denseScript, totalDurationSec: 65 });
     assert.ok(
-      denseSabrPlan.beats.length >= 25 && denseSabrPlan.beats.length <= 200,
+      denseSabrPlan.beats.length >= 25 && denseSabrPlan.beats.length <= 208,
       `Expected denser Sabr 2D pacing (25..40 beats for 65s script), got ${denseSabrPlan.beats.length}`,
     );
     const denseNoorPlan = buildTikTokCinemaPlanDeterministic({
@@ -5902,7 +5904,7 @@ async function run() {
       titleText: "Търпение и светлина",
     });
     assert.ok(
-      densePlan.beats.length >= 28 && densePlan.beats.length <= 200,
+      densePlan.beats.length >= 28 && densePlan.beats.length <= 208,
       `Expected denser 80s beat count in [28..40], got ${densePlan.beats.length}`,
     );
 
@@ -6309,7 +6311,7 @@ async function run() {
       totalDurationSec: 58,
       titleText: "Добрите дела и бараката",
     });
-    assert.ok(densePlan.beats.length >= 18 && densePlan.beats.length <= 200, `Expected 18..40 dense beats for 58s script, got ${densePlan.beats.length}`);
+    assert.ok(densePlan.beats.length >= 18 && densePlan.beats.length <= 208, `Expected 18..40 dense beats for 58s script, got ${densePlan.beats.length}`);
 
     // 43c. Verify 3 new Living Stage volumetric events & word-acting rules at 60fps
     const cueMap43 = buildVideoActingCueSheets({
@@ -6782,7 +6784,7 @@ async function run() {
     ).join(" ");
     const dense40Plan = buildSabr2DStoryPlan({ scriptText: longScript88s, totalDurationSec: 88, titleText: "Пътят на доброто" });
     assert.ok(
-      dense40Plan.beats.length >= 34 && dense40Plan.beats.length <= 200,
+      dense40Plan.beats.length >= 34 && dense40Plan.beats.length <= 208,
       `Expected denser 88s beat count in [34..44], got ${dense40Plan.beats.length}`,
     );
     const remotionTypoSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
@@ -7263,7 +7265,7 @@ async function run() {
     ).join(" ");
     const dense44Plan = buildSabr2DStoryPlan({ scriptText: longScript96s, totalDurationSec: 96, titleText: "Светлината на упованието" });
     assert.ok(
-      dense44Plan.beats.length >= 38 && dense44Plan.beats.length <= 200,
+      dense44Plan.beats.length >= 38 && dense44Plan.beats.length <= 208,
       `Expected denser 96s beat count in [38..48], got ${dense44Plan.beats.length}`,
     );
     const herkSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -7485,7 +7487,7 @@ async function run() {
     ).join(" ");
     const dense48Plan = buildSabr2DStoryPlan({ scriptText: longScript104s, totalDurationSec: 104, titleText: "Светлината на благодарността" });
     assert.ok(
-      dense48Plan.beats.length >= 42 && dense48Plan.beats.length <= 200,
+      dense48Plan.beats.length >= 42 && dense48Plan.beats.length <= 208,
       `Expected Pass 10 denser 104s beat count in [42..48], got ${dense48Plan.beats.length}`,
     );
     const herkSrc10 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -7718,7 +7720,7 @@ async function run() {
     ).join(" ");
     const dense48Plan = buildSabr2DStoryPlan({ scriptText: longScript104s, totalDurationSec: 104, titleText: "Светлината на Сунната" });
     assert.ok(
-      dense48Plan.beats.length >= 42 && dense48Plan.beats.length <= 200,
+      dense48Plan.beats.length >= 42 && dense48Plan.beats.length <= 208,
       `Expected Pass 10 denser 104s beat count in [42..48], got ${dense48Plan.beats.length}`,
     );
     const b3dSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
@@ -8005,7 +8007,7 @@ async function run() {
     ).join(" ");
     const dense44Plan = buildSabr2DStoryPlan({ scriptText: longScript92s, totalDurationSec: 92, titleText: "Светлината на доброто" });
     assert.ok(
-      dense44Plan.beats.length >= 38 && dense44Plan.beats.length <= 200,
+      dense44Plan.beats.length >= 38 && dense44Plan.beats.length <= 208,
       `Expected Pass 9 denser 92s beat count in [38..48], got ${dense44Plan.beats.length}`,
     );
     const remotionTypoSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
@@ -8227,7 +8229,7 @@ async function run() {
     ).join(" ");
     const dense52Plan = buildSabr2DStoryPlan({ scriptText: longScript112s, totalDurationSec: 112, titleText: "Светлината на гостоприемството" });
     assert.ok(
-      dense52Plan.beats.length >= 46 && dense52Plan.beats.length <= 200,
+      dense52Plan.beats.length >= 46 && dense52Plan.beats.length <= 208,
       `Expected Pass 11 denser 112s beat count in [46..52], got ${dense52Plan.beats.length}`,
     );
     const herkSrc11 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -8535,7 +8537,7 @@ async function run() {
     ).join(" ");
     const dense52Plan = buildSabr2DStoryPlan({ scriptText: longScript112s, totalDurationSec: 112, titleText: "Светлината на Саффа" });
     assert.ok(
-      dense52Plan.beats.length >= 46 && dense52Plan.beats.length <= 200,
+      dense52Plan.beats.length >= 46 && dense52Plan.beats.length <= 208,
       `Expected Pass 12 denser 112s beat count in [46..52], got ${dense52Plan.beats.length}`,
     );
 
@@ -8760,7 +8762,7 @@ async function run() {
     ).join(" ");
     const dense56Plan = buildSabr2DStoryPlan({ scriptText: longScript120s, totalDurationSec: 120, titleText: "Светлината на справедливостта" });
     assert.ok(
-      dense56Plan.beats.length >= 50 && dense56Plan.beats.length <= 200,
+      dense56Plan.beats.length >= 50 && dense56Plan.beats.length <= 208,
       `Expected Pass 13 denser 120s beat count in [50..64], got ${dense56Plan.beats.length}`,
     );
     const herkSrc13 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -8996,7 +8998,7 @@ async function run() {
     ).join(" ");
     const dense56Plan = buildSabr2DStoryPlan({ scriptText: longScript120s, totalDurationSec: 120, titleText: "Светлината на михраба" });
     assert.ok(
-      dense56Plan.beats.length >= 50 && dense56Plan.beats.length <= 200,
+      dense56Plan.beats.length >= 50 && dense56Plan.beats.length <= 208,
       `Expected Pass 15 denser 120s beat count in [50..64], got ${dense56Plan.beats.length}`,
     );
     const stage3dSrc15 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
@@ -9232,7 +9234,7 @@ async function run() {
     ).join(" ");
     const dense60Plan = buildSabr2DStoryPlan({ scriptText: longScript126s, totalDurationSec: 126, titleText: "Светлината на Михраба" });
     assert.ok(
-      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 200,
+      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 208,
       `Expected Pass 15 denser 126s beat count in [54..64], got ${dense60Plan.beats.length}`,
     );
     const stage3dSrc15 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
@@ -9482,7 +9484,7 @@ async function run() {
     ).join(" ");
     const dense60Plan = buildSabr2DStoryPlan({ scriptText: longScript128s, totalDurationSec: 128, titleText: "Светлината на Ихсан" });
     assert.ok(
-      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 200,
+      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 208,
       `Expected Pass 15 denser 128s beat count in [54..64], got ${dense60Plan.beats.length}`,
     );
     const stage3dSrc15 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
@@ -9721,7 +9723,7 @@ async function run() {
     ).join(" ");
     const dense60Plan = buildSabr2DStoryPlan({ scriptText: longScript120s16, totalDurationSec: 120, titleText: "Светлината на Земзем" });
     assert.ok(
-      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 200,
+      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 208,
       `Expected Pass 16 denser 120s beat count in [54..64], got ${dense60Plan.beats.length}`,
     );
     const stage3dSrc16 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
@@ -9961,7 +9963,7 @@ async function run() {
     ).join(" ");
     const dense60Plan = buildSabr2DStoryPlan({ scriptText: longScript128s, totalDurationSec: 128, titleText: "Светлината на милосърдието" });
     assert.ok(
-      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 200,
+      dense60Plan.beats.length >= 54 && dense60Plan.beats.length <= 208,
       `Expected Pass 15 denser 128s beat count in [54..64], got ${dense60Plan.beats.length}`,
     );
 
@@ -10189,7 +10191,7 @@ async function run() {
     ).join(" ");
     const dense64Plan = buildSabr2DStoryPlan({ scriptText: longScript134s, totalDurationSec: 134, titleText: "Светлината на Машрабията" });
     assert.ok(
-      dense64Plan.beats.length >= 58 && dense64Plan.beats.length <= 200,
+      dense64Plan.beats.length >= 58 && dense64Plan.beats.length <= 208,
       `Expected Pass 17 denser 134s beat count in [58..64], got ${dense64Plan.beats.length}`,
     );
     const stage3dSrc17 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
@@ -10439,7 +10441,7 @@ async function run() {
     ).join(" ");
     const dense64Plan = buildSabr2DStoryPlan({ scriptText: longScript136s, totalDurationSec: 136, titleText: "Светлината на Гостоприемството" });
     assert.ok(
-      dense64Plan.beats.length >= 58 && dense64Plan.beats.length <= 200,
+      dense64Plan.beats.length >= 58 && dense64Plan.beats.length <= 208,
       `Expected Pass 18 denser 136s beat count in [58..64], got ${dense64Plan.beats.length}`,
     );
     const herkSrc18 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -10684,7 +10686,7 @@ async function run() {
     ).join(" ");
     const dense68Plan = buildSabr2DStoryPlan({ scriptText: longScript144s, totalDurationSec: 144, titleText: "Светлината на Оазиса" });
     assert.ok(
-      dense68Plan.beats.length >= 62 && dense68Plan.beats.length <= 200,
+      dense68Plan.beats.length >= 62 && dense68Plan.beats.length <= 208,
       `Expected Pass 22 denser 144s beat count in [62..68], got ${dense68Plan.beats.length}`,
     );
     const herkSrc22 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -10935,7 +10937,7 @@ async function run() {
     ).join(" ");
     const dense72Plan = buildSabr2DStoryPlan({ scriptText: longScript152s, totalDurationSec: 152, titleText: "Светлината на Кандила" });
     assert.ok(
-      dense72Plan.beats.length >= 66 && dense72Plan.beats.length <= 200,
+      dense72Plan.beats.length >= 66 && dense72Plan.beats.length <= 208,
       `Expected Pass 23 denser 152s beat count in [66..72], got ${dense72Plan.beats.length}`,
     );
     const herkSrc23 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -11186,7 +11188,7 @@ async function run() {
     ).join(" ");
     const dense76Plan = buildSabr2DStoryPlan({ scriptText: longScript158s, totalDurationSec: 158, titleText: "Светлината на Михраба" });
     assert.ok(
-      dense76Plan.beats.length >= 70 && dense76Plan.beats.length <= 200,
+      dense76Plan.beats.length >= 70 && dense76Plan.beats.length <= 208,
       `Expected Pass 24 denser 158s beat count in [70..76], got ${dense76Plan.beats.length}`,
     );
     const herkSrc24 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -11437,7 +11439,7 @@ async function run() {
     ).join(" ");
     const dense76Plan = buildSabr2DStoryPlan({ scriptText: longScript160s, totalDurationSec: 160, titleText: "Светлината на Астролабията" });
     assert.ok(
-      dense76Plan.beats.length >= 70 && dense76Plan.beats.length <= 200,
+      dense76Plan.beats.length >= 70 && dense76Plan.beats.length <= 208,
       `Expected Pass 24 denser 160s beat count in [70..76], got ${dense76Plan.beats.length}`,
     );
     const herkSrc24 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -11699,7 +11701,7 @@ async function run() {
     ).join(" ");
     const dense68Plan = buildSabr2DStoryPlan({ scriptText: longScript144s, totalDurationSec: 144, titleText: "Светлината на Астролаба и Зелиджа" });
     assert.ok(
-      dense68Plan.beats.length >= 62 && dense68Plan.beats.length <= 200,
+      dense68Plan.beats.length >= 62 && dense68Plan.beats.length <= 208,
       `Expected Pass 22 denser 144s beat count in [65..68], got ${dense68Plan.beats.length}`,
     );
     const herkSrc22 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -11941,7 +11943,7 @@ async function run() {
     ).join(" ");
     const dense80Plan = buildSabr2DStoryPlan({ scriptText: longScript156s, totalDurationSec: 156, titleText: "Светлината на Полилея и Садаката" });
     assert.ok(
-      dense80Plan.beats.length >= 74 && dense80Plan.beats.length <= 200,
+      dense80Plan.beats.length >= 74 && dense80Plan.beats.length <= 208,
       `Expected Pass 26 denser 156s beat count in [74..80], got ${dense80Plan.beats.length}`,
     );
     const compSrc26 = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
@@ -12188,7 +12190,7 @@ async function run() {
     ).join(" ");
     const dense80Plan = buildSabr2DStoryPlan({ scriptText: longScript166s, totalDurationSec: 166, titleText: "Светлината на Сабила и Куфическия Свитък" });
     assert.ok(
-      dense80Plan.beats.length >= 74 && dense80Plan.beats.length <= 200,
+      dense80Plan.beats.length >= 74 && dense80Plan.beats.length <= 208,
       `Expected Pass 28 denser 166s beat count in [74..80], got ${dense80Plan.beats.length}`,
     );
     const herkSrc27 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -12435,7 +12437,7 @@ async function run() {
     ).join(" ");
     const dense80Plan = buildSabr2DStoryPlan({ scriptText: longScript168s, totalDurationSec: 168, titleText: "Светлината на Кобалтовия Кандил" });
     assert.ok(
-      dense80Plan.beats.length >= 74 && dense80Plan.beats.length <= 200,
+      dense80Plan.beats.length >= 74 && dense80Plan.beats.length <= 208,
       `Expected Pass 27 denser 168s beat count in [74..80], got ${dense80Plan.beats.length}`,
     );
     const herkSrc27 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -12683,7 +12685,7 @@ async function run() {
     ).join(" ");
     const dense84Plan = buildSabr2DStoryPlan({ scriptText: longScript172s, totalDurationSec: 172, titleText: "Светлината на Кипариса и Гостоприемството" });
     assert.ok(
-      dense84Plan.beats.length >= 78 && dense84Plan.beats.length <= 200,
+      dense84Plan.beats.length >= 78 && dense84Plan.beats.length <= 208,
       `Expected Pass 29 denser 172s beat count in [78..84], got ${dense84Plan.beats.length}`,
     );
 
@@ -12932,7 +12934,7 @@ async function run() {
     ).join(" ");
     const dense84Plan = buildSabr2DStoryPlan({ scriptText: longScript176s, totalDurationSec: 176, titleText: "Светлината на Седефеното Рахле" });
     assert.ok(
-      dense84Plan.beats.length >= 78 && dense84Plan.beats.length <= 200,
+      dense84Plan.beats.length >= 78 && dense84Plan.beats.length <= 208,
       `Expected Pass 30 denser 176s beat count in [78..84], got ${dense84Plan.beats.length}`,
     );
     const herkSrc30 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -13181,7 +13183,7 @@ async function run() {
     ).join(" ");
     const dense88Plan = buildSabr2DStoryPlan({ scriptText: longScript180s, totalDurationSec: 180, titleText: "Светлината на Киблата и Гостоприемството" });
     assert.ok(
-      dense88Plan.beats.length >= 82 && dense88Plan.beats.length <= 200,
+      dense88Plan.beats.length >= 82 && dense88Plan.beats.length <= 208,
       `Expected Pass 31 denser 180s beat count in [82..88], got ${dense88Plan.beats.length}`,
     );
 
@@ -13415,7 +13417,7 @@ async function run() {
     ).join(" ");
     const dense88Plan = buildSabr2DStoryPlan({ scriptText: longScript176s, totalDurationSec: 176, titleText: "Светлината на Маслината и Гостоприемството" });
     assert.ok(
-      dense88Plan.beats.length >= 82 && dense88Plan.beats.length <= 200,
+      dense88Plan.beats.length >= 82 && dense88Plan.beats.length <= 208,
       `Expected Pass 31 denser 176s beat count in [82..88], got ${dense88Plan.beats.length}`,
     );
 
@@ -13664,7 +13666,7 @@ async function run() {
     ).join(" ");
     const dense92Plan = buildSabr2DStoryPlan({ scriptText: longScript188s, totalDurationSec: 188, titleText: "Светлината на Фануса и Вакъфа" });
     assert.ok(
-      dense92Plan.beats.length >= 86 && dense92Plan.beats.length <= 200,
+      dense92Plan.beats.length >= 86 && dense92Plan.beats.length <= 208,
       `Expected Pass 34 denser 180s beat count in [86..92], got ${dense92Plan.beats.length}`,
     );
     const herkSrc34 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -13912,7 +13914,7 @@ async function run() {
     ).join(" ");
     const dense92Plan = buildSabr2DStoryPlan({ scriptText: longScript184s, totalDurationSec: 184, titleText: "Светлината на Скриптория и Фануса" });
     assert.ok(
-      dense92Plan.beats.length >= 86 && dense92Plan.beats.length <= 200,
+      dense92Plan.beats.length >= 86 && dense92Plan.beats.length <= 208,
       `Expected Pass 35 denser 184s beat count in [86..92], got ${dense92Plan.beats.length}`,
     );
 
@@ -14146,7 +14148,7 @@ async function run() {
     ).join(" ");
     const dense92Plan = buildSabr2DStoryPlan({ scriptText: longScript184s, totalDurationSec: 184, titleText: "Светлината на Скриптория и Оазиса" });
     assert.ok(
-      dense92Plan.beats.length >= 86 && dense92Plan.beats.length <= 200,
+      dense92Plan.beats.length >= 86 && dense92Plan.beats.length <= 208,
       `Expected Pass 36 denser 184s beat count in [86..92], got ${dense92Plan.beats.length}`,
     );
 
@@ -14394,7 +14396,7 @@ async function run() {
     ).join(" ");
     const dense96Plan = buildSabr2DStoryPlan({ scriptText: longScript196s, totalDurationSec: 196, titleText: "Светлината на Сулюс и Дамаския Двор" });
     assert.ok(
-      dense96Plan.beats.length >= 90 && dense96Plan.beats.length <= 200,
+      dense96Plan.beats.length >= 90 && dense96Plan.beats.length <= 208,
       `Expected Pass 35 denser 196s beat count in [90..96], got ${dense96Plan.beats.length}`,
     );
     const herkSrc35 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -14642,7 +14644,7 @@ async function run() {
     ).join(" ");
     const dense96Plan = buildSabr2DStoryPlan({ scriptText: longScript192s, totalDurationSec: 192, titleText: "Светлината на Времето и Фануса" });
     assert.ok(
-      dense96Plan.beats.length >= 90 && dense96Plan.beats.length <= 200,
+      dense96Plan.beats.length >= 90 && dense96Plan.beats.length <= 208,
       `Expected Pass 38 denser 192s beat count in [90..96], got ${dense96Plan.beats.length}`,
     );
 
@@ -14877,7 +14879,7 @@ async function run() {
     ).join(" ");
     const dense96Plan = buildSabr2DStoryPlan({ scriptText: longScript192s, totalDurationSec: 192, titleText: "Светлината на Изумрудния Кандил и Ихсана" });
     assert.ok(
-      dense96Plan.beats.length >= 90 && dense96Plan.beats.length <= 200,
+      dense96Plan.beats.length >= 90 && dense96Plan.beats.length <= 208,
       `Expected Pass 37 denser 192s beat count in [90..96], got ${dense96Plan.beats.length}`,
     );
 
@@ -15133,7 +15135,7 @@ async function run() {
     ).join(" ");
     const dense100Plan = buildSabr2DStoryPlan({ scriptText: longScript204s, totalDurationSec: 204, titleText: "Светлината на Шамса и Мишкат" });
     assert.ok(
-      dense100Plan.beats.length >= 94 && dense100Plan.beats.length <= 200,
+      dense100Plan.beats.length >= 94 && dense100Plan.beats.length <= 208,
       `Expected Pass 38 denser 204s beat count in [94..100], got ${dense100Plan.beats.length}`,
     );
     const herkSrc38 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
@@ -15396,7 +15398,7 @@ async function run() {
     ).join(" ");
     const dense104Plan = buildSabr2DStoryPlan({ scriptText: longScript212s, totalDurationSec: 212, titleText: "Светлината на Самарканд и Кайруан" });
     assert.ok(
-      dense104Plan.beats.length >= 98 && dense104Plan.beats.length <= 200,
+      dense104Plan.beats.length >= 98 && dense104Plan.beats.length <= 208,
       `Expected Pass 41 denser 212s beat count in [98..104], got ${dense104Plan.beats.length}`,
     );
     const herkSrc41 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");

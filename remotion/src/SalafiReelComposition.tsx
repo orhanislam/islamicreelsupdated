@@ -196,7 +196,9 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
               `radial-gradient(ellipse 70% 20% at 50% 36%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "20, 184, 166" : "217, 119, 6"}, ${(0.044 + 0.013 * Math.sin(tSec * 1.01 + 0.62)).toFixed(3)}) 0%, rgba(254, 240, 138, ${(0.022 + 0.007 * Math.cos(tSec * 0.89 + 0.42)).toFixed(3)}) 48%, transparent 76%)`,
               /* Pass 73: World-aware C∞ Ghazni cobalt-gold & Tetouan turquoise-emerald sanctuary vault rim elevating 3D/2D contrast (single-active anti-washout selector) */
               `radial-gradient(ellipse 70% 20% at 50% 36%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "56, 189, 248" : "13, 148, 136"}, ${(0.045 + 0.013 * Math.sin(tSec * 1.01 + 0.62)).toFixed(3)}) 0%, rgba(254, 240, 138, ${(0.023 + 0.007 * Math.cos(tSec * 0.89 + 0.42)).toFixed(3)}) 48%, transparent 76%)`,
-              /* Pass 74: World-aware C∞ Bidar silver-cobalt & Sheki jewel-emerald sanctuary vault rim elevating 3D/2D contrast (single-active anti-washout selector) */
+              /* Pass 74: World-aware C∞ Erzurum basalt-turquoise & Prizren filigree-amber sanctuary vault rim elevating 3D/2D contrast (single-active anti-washout selector) */
+              `radial-gradient(ellipse 70% 20% at 50% 36%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "20, 184, 166" : "217, 119, 6"}, ${(0.045 + 0.013 * Math.sin(tSec * 1.00 + 0.64)).toFixed(3)}) 0%, rgba(253, 224, 132, ${(0.023 + 0.007 * Math.cos(tSec * 0.88 + 0.44)).toFixed(3)}) 48%, transparent 76%)`,
+              /* Pass 75: World-aware C∞ Bidar silver-cobalt & Sheki jewel-emerald sanctuary vault rim elevating 3D/2D contrast (single-active anti-washout selector) */
               `radial-gradient(ellipse 70% 20% at 50% 36%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "148, 163, 184" : "20, 184, 166"}, ${(0.045 + 0.013 * Math.sin(tSec * 1.00 + 0.64)).toFixed(3)}) 0%, rgba(254, 240, 138, ${(0.023 + 0.007 * Math.cos(tSec * 0.88 + 0.44)).toFixed(3)}) 48%, transparent 76%)`,
             ];
             const activeHeritageRim = heritageVaultRims[activeBeatIdx % heritageVaultRims.length];

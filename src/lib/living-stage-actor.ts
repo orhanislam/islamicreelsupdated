@@ -6360,6 +6360,70 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "erzurum_basalt_quadrant_arcs") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 260;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 3; i++) {
+        const r = 56 + i * 38 + Math.sin(tSec * 1.45 + i * 0.9) * 8;
+        ctx.strokeStyle = i % 2 === 0
+          ? `rgba(20, 184, 166, ${(env * (0.48 - i * 0.11)).toFixed(3)})`
+          : `rgba(247, 206, 104, ${(env * (0.46 - i * 0.10)).toFixed(3)})`;
+        ctx.lineWidth = 3.2 - i * 0.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, -Math.PI * 0.88 + tSec * 0.22, -Math.PI * 0.12 + tSec * 0.22);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "sfax_aghlabid_qandil_rays") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 300;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + tSec * 0.18;
+        const len = 120 + (i % 2) * 34 + Math.sin(tSec * 2.1 + i) * 14;
+        ctx.strokeStyle = i % 2 === 0
+          ? `rgba(254, 240, 138, ${(env * 0.42).toFixed(3)})`
+          : `rgba(217, 119, 6, ${(env * 0.38).toFixed(3)})`;
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(ang) * len, cy + Math.sin(ang) * len);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "prizren_filigree_halva_motes") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const env = bell * bell;
+    if (env > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const cy = floorY - 168;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 10; i++) {
+        const u = (((tSec * 0.39 + i * 0.1) % 1) + 1) % 1;
+        const mSin = Math.sin(u * Math.PI);
+        const mx = cx + Math.sin(tSec * 1.22 + i * 1.48) * (34 + i * 7.2);
+        const my = cy - u * 130;
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(253, 224, 132, ${(env * mSin * mSin * 0.58).toFixed(3)})`
+          : `rgba(226, 232, 240, ${(env * mSin * mSin * 0.52).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.8 + (i % 3) * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   } else if (ev.kind === "bidar_silver_inlay_meridian_rings") {
     const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
     const env = bell * bell;

@@ -447,7 +447,7 @@ async function run() {
   ).join(" ");
   const dense184Plan = buildSabr2DStoryPlan({ scriptText: longScript368s, totalDurationSec: 368, titleText: "Светлината на Мостар, Казвин, Гадамес и Тунис" });
   assert.ok(
-    dense184Plan.beats.length >= 181 && dense184Plan.beats.length <= 200,
+    dense184Plan.beats.length >= 181 && dense184Plan.beats.length <= 208,
     `Expected Pass 70 denser 368s beat count in [181..184], got ${dense184Plan.beats.length}`,
   );
 

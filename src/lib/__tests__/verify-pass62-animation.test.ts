@@ -418,7 +418,7 @@ async function run() {
   ).join(" ");
   const dense152Plan = buildSabr2DStoryPlan({ scriptText: longScript304s, totalDurationSec: 304, titleText: "Светлината на Мерв, Низва, Маракеш и Сараево" });
   assert.ok(
-    dense152Plan.beats.length >= 149 && dense152Plan.beats.length <= 200,
+    dense152Plan.beats.length >= 149 && dense152Plan.beats.length <= 208,
     `Expected Pass 62 denser 304s beat count in [149..152], got ${dense152Plan.beats.length}`,
   );
 

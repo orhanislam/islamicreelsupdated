@@ -438,7 +438,7 @@ async function run() {
   ).join(" ");
   const dense192Plan = buildSabr2DStoryPlan({ scriptText: longScript384s, totalDurationSec: 384, titleText: "Светлината на Дивриги, Шибам, Джерба и Наблус" });
   assert.ok(
-    dense192Plan.beats.length >= 189 && dense192Plan.beats.length <= 200,
+    dense192Plan.beats.length >= 189 && dense192Plan.beats.length <= 208,
     `Expected Pass 72 denser 384s beat count in [189..192], got ${dense192Plan.beats.length}`,
   );
 

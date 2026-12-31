@@ -193,6 +193,8 @@ export type DawahLightingMoodId =
   | "djerba_turquoise_moonlit_courtyard"
   | "ghazni_cobalt_marble_dawn"
   | "tetouan_turquoise_zellij_dusk"
+  | "erzurum_basalt_turquoise_dawn"
+  | "prizren_filigree_amber_dusk"
   | "bidar_silver_bidri_twilight"
   | "sheki_jewel_shebeke_sanctuary";
 
@@ -411,6 +413,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "djerba_turquoise_moonlit_courtyard",
   "ghazni_cobalt_marble_dawn",
   "tetouan_turquoise_zellij_dusk",
+  "erzurum_basalt_turquoise_dawn",
+  "prizren_filigree_amber_dusk",
   "bidar_silver_bidri_twilight",
   "sheki_jewel_shebeke_sanctuary",
 ] as const;
@@ -3204,6 +3208,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.22,
     warmthShift: 0.23,
   },
+  erzurum_basalt_turquoise_dawn: {
+    id: "erzurum_basalt_turquoise_dawn",
+    labelBg: "Ерзурум Базалтов Тюркоаз Зора",
+    skyTopTint: "#09131F",
+    skyBottomTint: "#0E7490",
+    accentGlow: "#5EEAD4",
+    shadowTint: "#040A12",
+    fogColor: "rgba(20, 184, 166, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.25,
+    warmthShift: 0.18,
+  },
+  prizren_filigree_amber_dusk: {
+    id: "prizren_filigree_amber_dusk",
+    labelBg: "Призрен Филигран Кехлибарен Здрач",
+    skyTopTint: "#18110B",
+    skyBottomTint: "#B45309",
+    accentGlow: "#FEF08A",
+    shadowTint: "#0B0704",
+    fogColor: "rgba(245, 199, 107, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.23,
+    warmthShift: 0.27,
+  },
   bidar_silver_bidri_twilight: {
     id: "bidar_silver_bidri_twilight",
     labelBg: "Бидар Сребърен Бидри Здрач",
@@ -3574,6 +3604,9 @@ export type CinemaTransitionId =
   | "ghazni_marble_octagram_iris"
   | "tetouan_zellij_horseshoe_veil"
   | "diriyah_najdi_crenellation_unfurl"
+  | "erzurum_basalt_octagram_iris"
+  | "sfax_limestone_arch_veil"
+  | "kerman_turquoise_qanat_unfurl"
   | "bidar_silver_octagram_iris"
   | "sheki_shebeke_prism_veil"
   | "srinagar_walnut_khatamband_unfurl";
@@ -3851,6 +3884,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "ghazni_marble_octagram_iris",
   "tetouan_zellij_horseshoe_veil",
   "diriyah_najdi_crenellation_unfurl",
+  "erzurum_basalt_octagram_iris",
+  "sfax_limestone_arch_veil",
+  "kerman_turquoise_qanat_unfurl",
   "bidar_silver_octagram_iris",
   "sheki_shebeke_prism_veil",
   "srinagar_walnut_khatamband_unfurl",

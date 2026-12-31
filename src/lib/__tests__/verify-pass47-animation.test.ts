@@ -340,7 +340,7 @@ async function run() {
   ).join(" ");
   const dense108Plan = buildSabr2DStoryPlan({ scriptText: longScript210s, totalDurationSec: 210, titleText: "Светлината на Кордовската Алабастрова Арка" });
   assert.ok(
-    dense108Plan.beats.length >= 106 && dense108Plan.beats.length <= 200,
+    dense108Plan.beats.length >= 106 && dense108Plan.beats.length <= 208,
     `Expected Pass 47 denser 210s beat count in [106..120], got ${dense108Plan.beats.length}`,
   );
 

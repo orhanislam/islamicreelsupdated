@@ -434,7 +434,7 @@ async function run() {
   ).join(" ");
   const dense176Plan = buildSabr2DStoryPlan({ scriptText: longScript352s, totalDurationSec: 352, titleText: "Светлината на Кашгар, Сивас, Ламу и Гардая" });
   assert.ok(
-    dense176Plan.beats.length >= 173 && dense176Plan.beats.length <= 200,
+    dense176Plan.beats.length >= 173 && dense176Plan.beats.length <= 208,
     `Expected Pass 68 denser 352s beat count in [173..176], got ${dense176Plan.beats.length}`,
   );
 

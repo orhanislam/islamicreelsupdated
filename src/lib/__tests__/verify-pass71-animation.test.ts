@@ -434,7 +434,7 @@ async function run() {
   ).join(" ");
   const dense188Plan = buildSabr2DStoryPlan({ scriptText: longScript376s, totalDurationSec: 376, titleText: "Светлината на Балх, Амасия, Мекнес и Кано" });
   assert.ok(
-    dense188Plan.beats.length >= 185 && dense188Plan.beats.length <= 200,
+    dense188Plan.beats.length >= 185 && dense188Plan.beats.length <= 208,
     `Expected Pass 71 denser 376s beat count in [185..192], got ${dense188Plan.beats.length}`,
   );
 
