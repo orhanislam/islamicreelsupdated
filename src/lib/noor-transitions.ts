@@ -129,6 +129,8 @@ export type NoorTransitionKind =
   | "damascus_emerald_mihrab_curtain"
   | "alquds_olive_qandil_bloom"
   | "maragheh_meridian_curtain"
+  | "tlemcen_turquoise_qandil_bloom"
+  | "toledo_celestial_arch_curtain"
   | "tlemcen_amber_qandil_bloom"
   | "fustat_astrolabe_meridian_curtain";
 
@@ -146,7 +148,12 @@ export function resolveNoorTransitionDurationSec(
     kind === "tlemcen_amber_qandil_bloom" ||
     kind === "fustat_astrolabe_meridian_curtain"
   ) {
-    base = 1.400; // 84 intermediate frames @ 60fps for Pass 59 Tlemcen amber qandil bloom & Fustat astrolabe meridian curtain
+    base = 1.433; // 86 intermediate frames @ 60fps for Pass 60 Tlemcen amber qandil bloom & Fustat astrolabe meridian curtain
+  } else if (
+    kind === "tlemcen_turquoise_qandil_bloom" ||
+    kind === "toledo_celestial_arch_curtain"
+  ) {
+    base = 1.400; // 84 intermediate frames @ 60fps for Pass 59 Tlemcen turquoise qandil bloom & Toledo celestial arch curtain
   } else if (
     kind === "alquds_olive_qandil_bloom" ||
     kind === "maragheh_meridian_curtain"
@@ -429,6 +436,8 @@ export function pickTransitionKind(
   "damascus_emerald_mihrab_curtain", "bukhara_turquoise_arch_curtain",
   "alquds_olive_qandil_bloom",
   "maragheh_meridian_curtain",
+  "tlemcen_turquoise_qandil_bloom",
+  "toledo_celestial_arch_curtain",
   "tlemcen_amber_qandil_bloom",
   "fustat_astrolabe_meridian_curtain",
       "alhambra_cobalt_qandil_bloom",
@@ -6198,6 +6207,98 @@ export function renderShotTransition(params: {
       ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.68);
       ctx.lineWidth = 5.5;
       traceMaraghehVault(halfW * 0.88, halfH * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "tlemcen_turquoise_qandil_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.64;
+    const rad = maxR * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceTlemcenStar = (r: number) => {
+      const pts = 16;
+      ctx.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2 - Math.PI * 0.5 + ease * 0.22;
+        const rr = i % 2 === 0 ? r : r * 0.80;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceTlemcenStar(rad);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#0D9488", pulse * 0.52);
+      ctx.lineWidth = 18;
+      traceTlemcenStar(rad);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FEF08A", pulse * 0.72);
+      ctx.lineWidth = 5.5;
+      traceTlemcenStar(rad * 0.90);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "toledo_celestial_arch_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.66 * ease;
+    const halfH = H * 0.66 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceToledoVault = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.06);
+      ctx.bezierCurveTo(cx + hw * 0.96, cy - hh * 0.52, cx + hw * 1.04, cy + hh * 0.36, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.04, cy + hh * 0.36, cx - hw * 0.96, cy - hh * 0.52, cx, cy - hh * 1.06);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceToledoVault(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#38BDF8", pulse * 0.48);
+      ctx.lineWidth = 18;
+      traceToledoVault(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.68);
+      ctx.lineWidth = 5.5;
+      traceToledoVault(halfW * 0.88, halfH * 0.88);
       ctx.stroke();
       ctx.restore();
     }

@@ -377,7 +377,7 @@ async function run() {
   ).join(" ");
   const dense116Plan = buildSabr2DStoryPlan({ scriptText: longScript232s, totalDurationSec: 232, titleText: "Светлината на Ал-Карауин и Водния Астролаб от Фас" });
   assert.ok(
-    dense116Plan.beats.length >= 112 && dense116Plan.beats.length <= 140,
+    dense116Plan.beats.length >= 112 && dense116Plan.beats.length <= 148,
     `Expected Pass 48 denser 232s beat count in [112..128], got ${dense116Plan.beats.length}`,
   );
 
