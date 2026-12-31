@@ -2719,7 +2719,44 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
-          {/* Pass 80: Symbolic Plovdiv Dzhumaya Sundial — carved Balkan limestone & gilded bronze solar dial plinth with rotating emerald-gold rings */}
+          {/* Pass 80: Symbolic Nakhchivan Turquoise Astrolabe — baked terracotta & turquoise Kufic brick plinth with rotating gilded bronze rings */}
+          {realAction === "symbolic_nakhchivan_turquoise_astrolabe" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.78));
+            const rotDeg = bloomP * 88 + Math.sin(tSec * 1.62) * 5;
+            const pulse = 0.82 + 0.18 * Math.sin(tSec * 2.64);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-176} r={58 + bloomP * 74} fill="#14B8A6" opacity={(0.14 + bloomP * 0.22) * pulse} />
+                <rect x={-44} y={-92} width={88} height={92} rx={6} fill="#9A4E2A" stroke="#F5C76B" strokeWidth={2.6} />
+                <rect x={-44} y={-68} width={88} height={14} fill="#14B8A6" />
+                <rect x={-44} y={-34} width={88} height={14} fill="#0EA5E9" />
+                <g transform={`translate(0, -176) rotate(${rotDeg.toFixed(2)})`}>
+                  <circle cx={0} cy={0} r={42} fill="none" stroke="#F5C76B" strokeWidth={4} />
+                  <circle cx={0} cy={0} r={28} fill="none" stroke="#14B8A6" strokeWidth={2.4} />
+                  <line x1={-42} y1={0} x2={42} y2={0} stroke="#FEF3C7" strokeWidth={2.6} />
+                  <line x1={0} y1={-42} x2={0} y2={42} stroke="#FEF3C7" strokeWidth={2.6} />
+                  <circle cx={0} cy={0} r={9} fill="#14B8A6" stroke="#FEF3C7" strokeWidth={2} />
+                </g>
+              </g>
+            );
+          })()}
+          {/* Pass 80: Symbolic Taza Bronze Qandil — carved Moroccan cedar plinth with bronze-turquoise frieze & monumental tiered bronze chandelier */}
+          {realAction === "symbolic_taza_bronze_qandil" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.78));
+            const pulse = 0.82 + 0.18 * Math.sin(tSec * 3.04);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-174} r={58 + bloomP * 76} fill="#F5C76B" opacity={(0.16 + bloomP * 0.22) * pulse} />
+                <rect x={-42} y={-90} width={84} height={90} rx={6} fill="#6B3E26" stroke={rim} strokeWidth={2.6} />
+                <rect x={-42} y={-54} width={42} height={16} fill="#D9A441" />
+                <rect x={0} y={-54} width={42} height={16} fill="#14B8A6" />
+                <rect x={-11} y={-148} width={22} height={60} rx={4} fill="#D9A441" stroke={rim} strokeWidth={2.2} />
+                <polygon points="0,-206 32,-152 -32,-152" fill="#B45309" stroke={rim} strokeWidth={2.6} />
+                <ellipse cx={0} cy={-174} rx={11} ry={14} fill="#FEF08A" opacity={(0.54 + 0.44 * bloomP) * pulse} />
+              </g>
+            );
+          })()}
+          {/* Pass 81: Symbolic Plovdiv Dzhumaya Sundial — carved Balkan limestone & gilded bronze solar dial plinth with rotating emerald-gold rings */}
           {realAction === "symbolic_plovdiv_dzhumaya_sundial" && (() => {
             const bloomP = easeInOut(clamp01(p / 0.78));
             const rotDeg = bloomP * 86 + Math.sin(tSec * 1.62) * 5;
@@ -2740,7 +2777,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
-          {/* Pass 80: Symbolic Malacca Teak Qandil — carved Malacca teak plinth with sea-jade frieze, brass stem & glowing sanctuary qandil */}
+          {/* Pass 81: Symbolic Malacca Teak Qandil — carved Malacca teak plinth with sea-jade frieze, brass stem & glowing sanctuary qandil */}
           {realAction === "symbolic_malacca_teak_qandil" && (() => {
             const bloomP = easeInOut(clamp01(p / 0.78));
             const pulse = 0.82 + 0.18 * Math.sin(tSec * 3.05);
@@ -2927,7 +2964,13 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction !== "symbolic_kayseri_tufa_astrolabe" &&
             realAction !== "symbolic_bijapur_dome_qandil" &&
             realAction !== "symbolic_turkistan_timurid_astrolabe" &&
-            realAction !== "symbolic_golconda_deccan_qandil" && (
+            realAction !== "symbolic_golconda_deccan_qandil" &&
+            realAction !== "symbolic_baku_shirvanshah_astrolabe" &&
+            realAction !== "symbolic_mombasa_coral_qandil" &&
+            realAction !== "symbolic_nakhchivan_turquoise_astrolabe" &&
+            realAction !== "symbolic_taza_bronze_qandil" &&
+            realAction !== "symbolic_plovdiv_dzhumaya_sundial" &&
+            realAction !== "symbolic_malacca_teak_qandil" && (
 
             <g>
               {[0, 1, 2, 3].map((i) => {
@@ -3049,6 +3092,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_travnik_kahwa_brother" ||
           realAction === "share_kazan_tea_brother" ||
           realAction === "share_baku_tea_brother" ||
+          realAction === "share_gaziantep_kahwa_brother" ||
           realAction === "share_plovdiv_baklava_brother" ||
     realAction === "share_baklava_sofra_brother" ||
     realAction === "share_damascus_maamoul_brother" ||
@@ -3743,6 +3787,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_travnik_kahwa_brother" ||
           realAction === "share_kazan_tea_brother" ||
           realAction === "share_baku_tea_brother" ||
+          realAction === "share_gaziantep_kahwa_brother" ||
           realAction === "share_plovdiv_baklava_brother" ||
           realAction === "share_baklava_sofra_brother" ||
           realAction === "share_damascus_maamoul_brother" ||
@@ -3805,6 +3850,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_travnik_kahwa_brother" ||
           realAction === "share_kazan_tea_brother" ||
           realAction === "share_baku_tea_brother" ||
+          realAction === "share_gaziantep_kahwa_brother" ||
           realAction === "share_plovdiv_baklava_brother" ||
             realAction === "share_baklava_sofra_brother" ||
             realAction === "share_damascus_maamoul_brother" ||
@@ -3863,6 +3909,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_travnik_kahwa_brother" ||
           realAction === "share_kazan_tea_brother" ||
           realAction === "share_baku_tea_brother" ||
+          realAction === "share_gaziantep_kahwa_brother" ||
           realAction === "share_plovdiv_baklava_brother" ||
             realAction === "share_baklava_sofra_brother" ||
             realAction === "share_damascus_maamoul_brother" ||
@@ -3901,7 +3948,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
                 </g>
               ) : isBreadLoaf ? (
                 <g transform={`translate(${gx}, ${gy})`}>
-                  {/* Pass 80 visual fix: Authentic warm golden khubz flatbread loaf wrapped in clean linen cloth with C∞ steam motes */}
+                  {/* Pass 81 visual fix: Authentic warm golden khubz flatbread loaf wrapped in clean linen cloth with C∞ steam motes */}
                   <ellipse cx={0} cy={9} rx={27} ry={6.5} fill="#FEF3C7" stroke={rim} strokeWidth={2.2} />
                   <path d="M -22 6 Q -20 -11 0 -12 Q 20 -11 22 6 Z" fill="#D97706" stroke={rim} strokeWidth={2.4} />
                   <path d="M -11 -4 Q 0 -7 11 -4" fill="none" stroke="#FEF08A" strokeWidth={2} strokeLinecap="round" />
@@ -5666,7 +5713,36 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           );
         })()}
 
-        {/* Pass 80: Hoist Malacca Carved-Teak Sea-Jade Qandil — Malacca teak pier, jade-gold frieze, braided pulley rope & glowing qandil */}
+        {/* Pass 80: Hoist Taza Monumental Pierced-Bronze Qandil — carved Moroccan cedar pier, bronze-turquoise frieze, braided pulley rope & tiered chandelier */}
+        {realAction === "hoist_taza_bronze_qandil" && (() => {
+          const hoistU = easeInOut(clamp01((p - 0.24) / 0.54));
+          const postX = cx + curFacing * 106;
+          const hookY = groundY - 218;
+          const qx = postX - curFacing * 26;
+          const qy = lerp(groundY - 138, hookY + 32, hoistU);
+          const glowBreath = 0.84 + 0.16 * Math.sin(tSec * 3.04);
+          return (
+            <g>
+              <ellipse cx={qx} cy={groundY + 3} rx={72 + hoistU * 56} ry={15 + hoistU * 7} fill="#F5C76B" opacity={0.14 + hoistU * 0.22 * glowBreath} />
+              <rect x={postX - 18} y={groundY - 16} width={36} height={16} rx={3} fill="#78350F" stroke={rim} strokeWidth={2.2} />
+              <rect x={postX - 9} y={hookY} width={18} height={groundY - 16 - hookY} rx={3} fill="#6B3E26" stroke={rim} strokeWidth={2.2} />
+              <rect x={postX - 10} y={hookY + 26} width={20} height={10} fill="#D9A441" />
+              <rect x={postX - 10} y={hookY + 42} width={20} height={10} fill="#14B8A6" />
+              <path
+                d={`M ${skMain.rHand.x} ${skMain.rHand.y} L ${postX} ${hookY + 6} Q ${postX - curFacing * 14} ${hookY - 12} ${qx} ${hookY + 4} L ${qx} ${qy - 16}`}
+                fill="none"
+                stroke="#F7CE68"
+                strokeWidth={3}
+              />
+              <polygon points={`${qx},${qy - 18} ${qx + 18},${qy + 8} ${qx - 18},${qy + 8}`} fill="#B45309" stroke={rim} strokeWidth={2.2} />
+              <rect x={qx - 20} y={qy + 6} width={40} height={4.5} rx={1.5} fill="#F5C76B" stroke={rim} strokeWidth={1.6} />
+              <ellipse cx={qx} cy={qy - 2} rx={6} ry={8} fill="#FEF08A" opacity={(0.56 + 0.42 * hoistU) * glowBreath} />
+            </g>
+          );
+        })()}
+
+
+        {/* Pass 81: Hoist Malacca Carved-Teak Sea-Jade Qandil — Malacca teak pier, jade-gold frieze, braided pulley rope & glowing qandil */}
         {realAction === "hoist_malacca_teak_qandil" && (() => {
           const hoistU = easeInOut(clamp01((p - 0.24) / 0.54));
           const postX = cx + curFacing * 106;
