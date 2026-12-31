@@ -692,7 +692,7 @@ const SceneContents: React.FC<{
         })}
 
         {(() => {
-          const outerLanternSlot = Math.abs(world.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 8;
+          const outerLanternSlot = Math.abs(world.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 9;
           return (
             <>
         {/* Pass 58: Symmetrical low-poly Al-Quds pierced-brass & olive-glass sanctuary qandil lanterns with C∞ pendulum sway */}
@@ -862,8 +862,32 @@ const SceneContents: React.FC<{
           );
         })}
 
-        {/* Pass 65: Symmetrical low-poly Seville pierced-bronze & amber-gold Giralda qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
-        {outerLanternSlot === 7 && [-2.62, 2.62].map((sx65, si65) => {
+        {/* Pass 65: Symmetrical low-poly Multan pierced-brass & Kashigari cobalt-glass sanctuary qandil lanterns with C∞ pendulum sway */}
+        {outerLanternSlot === 7 && [-2.70, 2.70].map((mx65, mi65) => {
+          const qSway = Math.sin(tSec * 0.84 + mi65 * 2.2) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.04 + mi65 * 1.6);
+          return (
+            <group key={`pass65-multan-qandil-${mi65}`} position={[mx65, 2.26, -6.60]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.040, 0.090, 0.11, 6]} />
+                <meshStandardMaterial color="#D9A441" metalness={0.74} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.126, 0]} />
+                <meshStandardMaterial
+                  color="#60A5FA"
+                  emissive="#1D4ED8"
+                  emissiveIntensity={0.98 * qGlow}
+                  metalness={0.26}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
+        {/* Pass 66: Symmetrical low-poly Seville pierced-bronze & amber-gold Giralda qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 8 && [-2.62, 2.62].map((sx65, si65) => {
           const qSway = Math.sin(tSec * 0.88 + si65 * 2.15) * 0.038;
           const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.10 + si65 * 1.55);
           return (

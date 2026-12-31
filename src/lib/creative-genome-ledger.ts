@@ -175,6 +175,8 @@ export type DawahLightingMoodId =
   | "muscat_luban_amber_courtyard"
   | "yazd_badgir_amber_dusk"
   | "chinguetti_sahara_parchment_fajr"
+  | "khiva_majolica_turquoise_fajr"
+  | "mardin_artuqid_honey_stone_dusk"
   | "khiva_majolica_turquoise_twilight"
   | "tarim_hadrami_amber_fajr";
 
@@ -375,6 +377,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "muscat_luban_amber_courtyard",
   "yazd_badgir_amber_dusk",
   "chinguetti_sahara_parchment_fajr",
+  "khiva_majolica_turquoise_fajr",
+  "mardin_artuqid_honey_stone_dusk",
   "khiva_majolica_turquoise_twilight",
   "tarim_hadrami_amber_fajr",
 ] as const;
@@ -2934,6 +2938,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.28,
     warmthShift: 0.24,
   },
+  khiva_majolica_turquoise_fajr: {
+    id: "khiva_majolica_turquoise_fajr",
+    labelBg: "Хива Майолика Тюркоазен Фаджр",
+    skyTopTint: "#081428",
+    skyBottomTint: "#0F766E",
+    accentGlow: "#FDE68A",
+    shadowTint: "#040A14",
+    fogColor: "rgba(20, 184, 166, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.26,
+    warmthShift: 0.21,
+  },
+  mardin_artuqid_honey_stone_dusk: {
+    id: "mardin_artuqid_honey_stone_dusk",
+    labelBg: "Мардин Меден Варовик Здрач",
+    skyTopTint: "#0C1526",
+    skyBottomTint: "#92400E",
+    accentGlow: "#F7CE68",
+    shadowTint: "#060A12",
+    fogColor: "rgba(245, 199, 107, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.25,
+    warmthShift: 0.25,
+  },
   khiva_majolica_turquoise_twilight: {
     id: "khiva_majolica_turquoise_twilight",
     labelBg: "Хива Майолика Тюркоазен Здрач",
@@ -3277,6 +3307,9 @@ export type CinemaTransitionId =
   | "merv_wisdom_balance_zenith_iris"
   | "yazd_badgir_turquoise_arch_veil"
   | "chinguetti_sahara_folio_unfurl"
+  | "mardin_artuqid_clock_gear_iris"
+  | "multan_kashigari_cobalt_arch_veil"
+  | "khiva_itchan_kala_majolica_unfurl"
   | "khiva_majolica_octagram_iris"
   | "seville_horseshoe_arch_amber_veil"
   | "tarim_hadrami_folio_unfurl";
@@ -3527,6 +3560,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "merv_wisdom_balance_zenith_iris",
   "yazd_badgir_turquoise_arch_veil",
   "chinguetti_sahara_folio_unfurl",
+  "mardin_artuqid_clock_gear_iris",
+  "multan_kashigari_cobalt_arch_veil",
+  "khiva_itchan_kala_majolica_unfurl",
   "khiva_majolica_octagram_iris",
   "seville_horseshoe_arch_amber_veil",
   "tarim_hadrami_folio_unfurl",

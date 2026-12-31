@@ -1949,8 +1949,14 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "hoist_seville_giralda_qandil_arch"
                         : /(тарим.*мусхаф|хадрам.*ръкопис|тарим.*аналой)/iu.test(cl.text)
                           ? "illuminate_tarim_library_scriptorium"
+                          : /(мардин.*часовник|воден.*часовник|артукид.*часовник)/iu.test(cl.text)
+                      ? "calibrate_mardin_water_clock_observatory"
+                      : /(мултан.*кандил|кашигар.*кандил|мултан.*кобалт)/iu.test(cl.text)
+                        ? "hoist_multan_kashigari_qandil_sanctuary"
+                        : /(харар.*мусхаф|харар.*ръкопис|акаци.*харар)/iu.test(cl.text)
+                          ? "illuminate_harar_manuscript_scriptorium"
                           : /(мерв.*везна|ал-?хазини|хидростат.*везна)/iu.test(cl.text)
-                      ? "calibrate_merv_wisdom_balance_observatory"
+                            ? "calibrate_merv_wisdom_balance_observatory"
                       : /(йезд.*кандил|бадгир.*кандил|йезд.*тюркоаз)/iu.test(cl.text)
                         ? "hoist_yazd_badgir_qandil_courtyard"
                         : /(шингет.*мусхаф|сахар.*ръкопис|акаци.*шингет)/iu.test(cl.text)
@@ -2241,8 +2247,10 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(тарим.*софр|хадрам.*мед|тарим.*сидр|тарим.*гост)/iu.test(cl.text)
                         ? "share_tarim_sidr_honey_hospitality"
+                        : /(харар.*софр|харар.*кишр|харар.*гост|harar.*sofra)/iu.test(cl.text)
+                        ? "share_harar_qishr_dates_hospitality"
                         : /(шингет.*софр|сахар.*чай|ментов.*чай.*шингет|шингет.*гост)/iu.test(cl.text)
-                        ? "share_chinguetti_mint_tea_hospitality"
+                          ? "share_chinguetti_mint_tea_hospitality"
                         : /(маскат.*кахв|маскат.*лубан|оман.*фурм|халас.*фурм|кахв.*софр)/iu.test(cl.text)
                           ? "share_muscat_kahwa_khalas_hospitality"
                         : /(низва.*халв|оманск.*халв|шафран.*халв|низва.*кахв)/iu.test(cl.text)
