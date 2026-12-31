@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "mahdia_sapphire_qandil_veil" ||
     transition === "tokat_gok_turquoise_unfurl"
   ) {
-    base = 2.300; // 138 intermediate frames @ 60fps for Pass 89 Silistra Danube solar iris, Mahdia sapphire qandil veil & Tokat Gok turquoise unfurl
+    base = 2.333; // 140 intermediate frames @ 60fps for Pass 90 Silistra Danube solar iris, Mahdia sapphire qandil veil & Tokat Gok turquoise unfurl
+  } else if (
+    transition === "hama_ablaq_octagram_iris" ||
+    transition === "xian_celadon_qandil_veil" ||
+    transition === "tripoli_mansouri_arch_unfurl"
+  ) {
+    base = 2.300; // 138 intermediate frames @ 60fps for Pass 89 Hama ablaq octagram iris, Xi'an celadon qandil veil & Tripoli Al-Mansouri arch unfurl
   } else if (
     transition === "shumen_tombul_solar_iris" ||
     transition === "tripoli_mansouri_emerald_veil" ||

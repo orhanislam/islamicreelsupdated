@@ -3087,6 +3087,105 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
+          {/* Pass 89: Symbolic Hama Ablaq Astrolabe — striped limestone-basalt ablaq plinth with rotating gilded brass meridian rings */}
+          {realAction === "symbolic_hama_ablaq_astrolabe" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.78));
+            const rotDeg = bloomP * 88 + Math.sin(tSec * 1.66) * 5;
+            const pulse = 0.82 + 0.18 * Math.sin(tSec * 2.62);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-176} r={58 + bloomP * 74} fill="#F59E0B" opacity={(0.14 + bloomP * 0.22) * pulse} />
+                <rect x={-44} y={-92} width={88} height={92} rx={6} fill="#D6C5A9" stroke="#F5C76B" strokeWidth={2.6} />
+                <rect x={-44} y={-68} width={88} height={15} fill="#1E293B" />
+                <rect x={-44} y={-34} width={88} height={15} fill="#1E293B" />
+                <g transform={`translate(0, -176) rotate(${rotDeg.toFixed(2)})`}>
+                  <circle cx={0} cy={0} r={42} fill="none" stroke="#F5C76B" strokeWidth={4} />
+                  <circle cx={0} cy={0} r={28} fill="none" stroke="#38BDF8" strokeWidth={2.4} />
+                  <line x1={-42} y1={0} x2={42} y2={0} stroke="#FEF3C7" strokeWidth={2.6} />
+                  <line x1={0} y1={-42} x2={0} y2={42} stroke="#FEF3C7" strokeWidth={2.6} />
+                  <circle cx={0} cy={0} r={9} fill="#F59E0B" stroke="#FEF3C7" strokeWidth={2} />
+                </g>
+              </g>
+            );
+          })()}
+          {/* Pass 89: Symbolic Xi'an Celadon Qandil — carved cedar plinth with celadon-jade frieze & octagonal sanctuary lantern */}
+          {realAction === "symbolic_xian_celadon_qandil" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.78));
+            const pulse = 0.82 + 0.18 * Math.sin(tSec * 2.98);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-174} r={58 + bloomP * 76} fill="#34D399" opacity={(0.16 + bloomP * 0.22) * pulse} />
+                <rect x={-42} y={-90} width={84} height={90} rx={6} fill="#7C2D12" stroke={rim} strokeWidth={2.6} />
+                <rect x={-42} y={-54} width={84} height={16} fill="#10B981" />
+                <rect x={-11} y={-148} width={22} height={60} rx={4} fill="#D9A441" stroke={rim} strokeWidth={2.2} />
+                <polygon points="0,-206 32,-152 -32,-152" fill="#34D399" stroke={rim} strokeWidth={2.6} />
+                <ellipse cx={0} cy={-174} rx={11} ry={14} fill="#FEF08A" opacity={(0.54 + 0.44 * bloomP) * pulse} />
+              </g>
+            );
+          })()}
+          {/* Pass 89 Core Symbolic Upgrade 1: Symbolic Amanah Cedar Chest — brass-bound cedar trust chest with golden seal luminescence */}
+          {realAction === "symbolic_amanah_cedar_chest" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.80));
+            const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.52);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-118} r={62 + bloomP * 74} fill="#F5C76B" opacity={(0.15 + bloomP * 0.24) * pulse} />
+                <rect x={-64} y={-106} width={128} height={94} rx={8} fill="#5C341A" stroke="#F5C76B" strokeWidth={3} />
+                <path d="M -64 -106 Q 0 -144 64 -106 Z" fill="#78350F" stroke="#F5C76B" strokeWidth={2.8} />
+                <rect x={-40} y={-116} width={12} height={104} fill="#D97706" stroke="#FEF08A" strokeWidth={1.6} />
+                <rect x={28} y={-116} width={12} height={104} fill="#D97706" stroke="#FEF08A" strokeWidth={1.6} />
+                <circle cx={0} cy={-78} r={14} fill="#FDE047" stroke="#FEF9C3" strokeWidth={2.4} opacity={(0.64 + 0.34 * bloomP) * pulse} />
+                <rect x={-4} y={-82} width={8} height={12} rx={2} fill="#78350F" />
+              </g>
+            );
+          })()}
+          {/* Pass 89 Core Symbolic Upgrade 2: Symbolic Stone Trough Spring — carved courtyard sabil basin overflowing with crystal mercy water */}
+          {realAction === "symbolic_stone_trough_spring" && (() => {
+            const flowP = easeInOut(clamp01(p / 0.82));
+            const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.64);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <ellipse cx={0} cy={-8} rx={78 + flowP * 32} ry={14} fill="#38BDF8" opacity={(0.18 + flowP * 0.22) * pulse} />
+                <rect x={-58} y={-76} width={116} height={68} rx={10} fill="#94A3B8" stroke={rim} strokeWidth={2.8} />
+                <ellipse cx={0} cy={-76} rx={54} ry={12} fill="#0EA5E9" stroke="#BAE6FD" strokeWidth={2.2} />
+                <rect x={-14} y={-158} width={28} height={82} rx={5} fill="#CBD5E1" stroke={rim} strokeWidth={2.4} />
+                <path d={`M 0 -132 Q 16 -124 14 -76`} fill="none" stroke="#7DD3FC" strokeWidth={5.5} strokeLinecap="round" opacity={0.62 + 0.36 * flowP} />
+                <path d={`M 0 -132 Q -16 -124 -14 -76`} fill="none" stroke="#BAE6FD" strokeWidth={5.5} strokeLinecap="round" opacity={0.62 + 0.36 * flowP} />
+              </g>
+            );
+          })()}
+          {/* Pass 89 Core Symbolic Upgrade 3: Symbolic Mihrab Lantern Ascend — pointed arched mihrab niche with ascending golden qandil */}
+          {realAction === "symbolic_mihrab_lantern_ascend" && (() => {
+            const riseP = easeInOut(clamp01(p / 0.80));
+            const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.74);
+            const ly = lerp(-112, -184, riseP);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <path d="M -64 0 L -64 -156 Q -64 -226 0 -252 Q 64 -226 64 -156 L 64 0 Z" fill="#0F172A" stroke="#F5C76B" strokeWidth={3} />
+                <path d="M -46 0 L -46 -146 Q -46 -202 0 -224 Q 46 -202 46 -146 L 46 0 Z" fill="#1E3A8A" opacity={0.62} stroke="#38BDF8" strokeWidth={2} />
+                <line x1={0} y1={-224} x2={0} y2={ly - 18} stroke="#F5C76B" strokeWidth={2.6} />
+                <circle cx={0} cy={ly} r={44 + riseP * 48} fill="#FDE047" opacity={(0.18 + riseP * 0.24) * pulse} />
+                <polygon points={`0,${ly - 20} 20,${ly + 10} -20,${ly + 10}`} fill="#D97706" stroke="#FEF08A" strokeWidth={2.4} />
+                <ellipse cx={0} cy={ly - 2} rx={8} ry={11} fill="#FEF9C3" opacity={(0.60 + 0.38 * riseP) * pulse} />
+              </g>
+            );
+          })()}
+          {/* Pass 89 Core Symbolic Upgrade 4: Symbolic Crescent Minaret Rise — slender stone minaret tower crowned with golden crescent finial */}
+          {realAction === "symbolic_crescent_minaret_rise" && (() => {
+            const riseP = easeInOut(clamp01(p / 0.82));
+            const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.58);
+            const tipY = lerp(-216, -252, riseP);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={tipY - 12} r={46 + riseP * 56} fill="#F5C76B" opacity={(0.14 + riseP * 0.24) * pulse} />
+                <rect x={-34} y={-68} width={68} height={68} rx={4} fill="#334155" stroke="#F5C76B" strokeWidth={2.6} />
+                <rect x={-20} y={tipY + 46} width={40} height={Math.max(40, -68 - (tipY + 46))} fill="#475569" stroke="#F5C76B" strokeWidth={2.4} />
+                <rect x={-28} y={tipY + 62} width={56} height={14} rx={3} fill="#D97706" stroke="#FEF08A" strokeWidth={2} />
+                <polygon points={`0,${tipY} 22,${tipY + 48} -22,${tipY + 48}`} fill="#0F766E" stroke="#F5C76B" strokeWidth={2.4} />
+                <path d={`M -8 ${tipY - 22} A 13 13 0 1 0 10 ${tipY - 8} A 10 10 0 1 1 -8 ${tipY - 22} Z`} fill="#FDE047" />
+              </g>
+            );
+          })()}
           {/* Pass 88 Core Symbolic Upgrade 1: Symbolic Lantern Constellation — 5 suspended brass & amber mosque qandils forming an ascending crescent arc */}
           {realAction === "symbolic_lantern_constellation" && (() => {
             const bloomP = easeInOut(clamp01(p / 0.78));
@@ -3148,7 +3247,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
-          {/* Pass 89: Symbolic Silistra Danube Solar Sundial — floor-grounded Danube dressed-limestone & engraved brass sundial plinth */}
+          {/* Pass 90: Symbolic Silistra Danube Solar Sundial — floor-grounded Danube dressed-limestone & engraved brass sundial plinth */}
           {realAction === "symbolic_silistra_danube_sundial" && (() => {
             const bloomP = easeInOut(clamp01(p / 0.80));
             const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.74);
@@ -3168,7 +3267,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
-          {/* Pass 89: Symbolic Mahdia Sanctuary Qandil — golden-sandstone pier & pierced-bronze Mediterranean-sapphire qandil */}
+          {/* Pass 90: Symbolic Mahdia Sanctuary Qandil — golden-sandstone pier & pierced-bronze Mediterranean-sapphire qandil */}
           {realAction === "symbolic_mahdia_sanctuary_qandil" && (() => {
             const bloomP = easeInOut(clamp01(p / 0.80));
             const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.94);
@@ -3184,65 +3283,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
-          {/* Pass 89 Core Symbolic Upgrade 1: Symbolic Amanah Cedar Chest — carved cedar trust chest with brass lock & rising golden seal beam */}
-          {realAction === "symbolic_amanah_cedar_chest" && (() => {
-            const sealP = easeInOut(clamp01(p / 0.78));
-            const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.6);
-            return (
-              <g transform={`translate(${cx}, ${groundY - 8})`}>
-                <ellipse cx={0} cy={-110} rx={58 + sealP * 70} ry={48 + sealP * 54} fill="#F5C76B" opacity={(0.14 + sealP * 0.24) * pulse} />
-                <rect x={-56} y={-78} width={112} height={78} rx={6} fill="#7C3E1D" stroke={rim} strokeWidth={2.8} />
-                <path d="M -60 -78 Q 0 -116 60 -78 Z" fill="#92400E" stroke={rim} strokeWidth={2.6} />
-                <rect x={-12} y={-88} width={24} height={26} rx={4} fill="#F5C76B" stroke="#78350F" strokeWidth={2} />
-                <polygon points={`-10,-96 10,-96 ${26 + sealP * 28},${-196 - sealP * 30} ${-26 - sealP * 28},${-196 - sealP * 30}`} fill="#FEF08A" opacity={(0.20 + sealP * 0.34) * pulse} />
-              </g>
-            );
-          })()}
-          {/* Pass 89 Core Symbolic Upgrade 2: Symbolic Stone Trough Spring — carved courtyard stone trough with rising crystal spring ripples */}
-          {realAction === "symbolic_stone_trough_spring" && (() => {
-            const flowP = easeInOut(clamp01(p / 0.80));
-            const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.8);
-            return (
-              <g transform={`translate(${cx}, ${groundY - 8})`}>
-                <ellipse cx={0} cy={-106} rx={62 + flowP * 68} ry={34 + flowP * 26} fill="#38BDF8" opacity={(0.14 + flowP * 0.22) * pulse} />
-                <rect x={-64} y={-68} width={128} height={68} rx={8} fill="#94A3B8" stroke={rim} strokeWidth={2.6} />
-                <ellipse cx={0} cy={-68} rx={58} ry={14} fill="#0284C7" stroke="#BAE6FD" strokeWidth={2.2} />
-                <path d={`M 0 -68 Q -18 ${-126 - flowP * 26} -42 -72`} fill="none" stroke="#BAE6FD" strokeWidth={3.2} opacity={0.56 + flowP * 0.40} />
-                <path d={`M 0 -68 Q 18 ${-126 - flowP * 26} 42 -72`} fill="none" stroke="#BAE6FD" strokeWidth={3.2} opacity={0.56 + flowP * 0.40} />
-              </g>
-            );
-          })()}
-          {/* Pass 89 Core Symbolic Upgrade 3: Symbolic Mihrab Lantern Ascend — pointed stone mihrab arch with ascending golden qandil */}
-          {realAction === "symbolic_mihrab_lantern_ascend" && (() => {
-            const riseP = easeInOut(clamp01(p / 0.82));
-            const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.9);
-            const ly = lerp(-76, -158, riseP);
-            return (
-              <g transform={`translate(${cx}, ${groundY - 8})`}>
-                <path d="M -56 0 L -56 -144 Q -56 -212 0 -238 Q 56 -212 56 -144 L 56 0 Z" fill="#1E293B" stroke={rim} strokeWidth={3} />
-                <circle cx={0} cy={ly} r={42 + riseP * 68} fill="#F5C76B" opacity={(0.16 + riseP * 0.28) * pulse} />
-                <line x1={0} y1={-232} x2={0} y2={ly - 20} stroke="#F5C76B" strokeWidth={2.6} />
-                <ellipse cx={0} cy={ly} rx={16} ry={22} fill="#F59E0B" stroke={rim} strokeWidth={2.4} />
-                <ellipse cx={0} cy={ly} rx={7} ry={11} fill="#FEF08A" opacity={(0.60 + 0.38 * riseP) * pulse} />
-              </g>
-            );
-          })()}
-          {/* Pass 89 Core Symbolic Upgrade 4: Symbolic Crescent Minaret Rise — slender stone minaret shaft with sherefe gallery & glowing golden hilal */}
-          {realAction === "symbolic_crescent_minaret_rise" && (() => {
-            const riseP = easeInOut(clamp01(p / 0.80));
-            const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.7);
-            return (
-              <g transform={`translate(${cx}, ${groundY - 8})`}>
-                <circle cx={0} cy={-214} r={46 + riseP * 76} fill="#FEF08A" opacity={(0.14 + riseP * 0.26) * pulse} />
-                <rect x={-26} y={-44} width={52} height={44} rx={3} fill="#CBD5E1" stroke={rim} strokeWidth={2.4} />
-                <rect x={-16} y={-172} width={32} height={128} rx={3} fill="#E2E8F0" stroke={rim} strokeWidth={2.4} />
-                <rect x={-24} y={-148} width={48} height={12} rx={3} fill="#D9A441" stroke={rim} strokeWidth={2} />
-                <polygon points="-16,-172 0,-212 16,-172" fill="#0F766E" stroke={rim} strokeWidth={2.2} />
-                <path d="M 6 -234 A 14 14 0 1 0 6 -208 A 10.5 10.5 0 1 1 6 -234 Z" fill="#FEF08A" opacity={(0.58 + 0.40 * riseP) * pulse} />
-              </g>
-            );
-          })()}
-          {/* Pass 89 Core Symbolic Upgrade 5: Symbolic Qandil Dome Light — ribbed sanctuary dome crown with descending volumetric golden beams */}
+          {/* Pass 90 Core Symbolic Upgrade 1: Symbolic Qandil Dome Light — ribbed sanctuary dome crown with descending volumetric golden beams */}
           {realAction === "symbolic_qandil_dome_light" && (() => {
             const bloomP = easeInOut(clamp01(p / 0.80));
             const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.85);
@@ -3256,7 +3297,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
-          {/* Pass 89 Core Symbolic Upgrade 6: Symbolic Zamzam Well Overflow — octagonal marble Zamzam well curb with radiant overflowing water arcs */}
+          {/* Pass 90 Core Symbolic Upgrade 2: Symbolic Zamzam Well Overflow — octagonal marble Zamzam well curb with radiant overflowing water arcs */}
           {realAction === "symbolic_zamzam_well_overflow" && (() => {
             const flowP = easeInOut(clamp01(p / 0.80));
             const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.95);
@@ -3268,6 +3309,73 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
                 {[-36, 0, 36].map((dx, ri) => (
                   <path key={ri} d={`M ${dx * 0.4} -74 Q ${dx * 1.4} ${-134 - flowP * 26} ${dx * 2.1} -8`} fill="none" stroke="#BAE6FD" strokeWidth={3.2} strokeLinecap="round" opacity={(0.46 + 0.48 * flowP) * pulse} />
                 ))}
+              </g>
+            );
+          })()}
+          {/* Pass 90 Core Symbolic Upgrade 3: Symbolic Mabkhara Oud Plume — pierced brass incense burner with rising fragrant golden wisps */}
+          {realAction === "symbolic_mabkhara_oud_plume" && (() => {
+            const plumeP = easeInOut(clamp01(p / 0.80));
+            const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.65);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <ellipse cx={0} cy={-152} rx={48 + plumeP * 58} ry={66 + plumeP * 42} fill="#F5C76B" opacity={(0.14 + plumeP * 0.22) * pulse} />
+                <polygon points="-32,0 -20,-42 20,-42 32,0" fill="#92400E" stroke={rim} strokeWidth={2.4} />
+                <polygon points="-24,-42 -36,-92 36,-92 24,-42" fill="#D9A441" stroke={rim} strokeWidth={2.6} />
+                <ellipse cx={0} cy={-92} rx={30} ry={9} fill="#F59E0B" stroke="#FEF08A" strokeWidth={2} />
+                {[-12, 0, 12].map((dx, ri) => (
+                  <path key={ri} d={`M ${dx} -96 Q ${dx + Math.sin(tSec * 2.2 + ri) * 14} ${-152 - plumeP * 24} ${dx * 1.4} ${-206 - plumeP * 26}`} fill="none" stroke="#FEF3C7" strokeWidth={3} strokeLinecap="round" opacity={(0.44 + 0.46 * plumeP) * pulse} />
+                ))}
+              </g>
+            );
+          })()}
+          {/* Pass 90 Core Symbolic Upgrade 4: Symbolic Octagonal Fountain Bloom — Andalusian octagonal marble shadirvan fountain with blooming mercy arcs */}
+          {realAction === "symbolic_octagonal_fountain_bloom" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.80));
+            const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.78);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <ellipse cx={0} cy={-106} rx={68 + bloomP * 76} ry={40 + bloomP * 30} fill="#2DD4BF" opacity={(0.14 + bloomP * 0.24) * pulse} />
+                <polygon points="-64,0 -74,-52 74,-52 64,0" fill="#CBD5E1" stroke={rim} strokeWidth={2.6} />
+                <ellipse cx={0} cy={-52} rx={70} ry={15} fill="#0D9488" stroke="#99F6E4" strokeWidth={2.2} />
+                <rect x={-10} y={-114} width={20} height={62} rx={4} fill="#E2E8F0" stroke={rim} strokeWidth={2.2} />
+                <ellipse cx={0} cy={-114} rx={26} ry={8} fill="#F5C76B" stroke={rim} strokeWidth={2} />
+                {[-1, 1].map((sgn, ri) => (
+                  <path key={ri} d={`M 0 -118 Q ${sgn * 34} ${-164 - bloomP * 22} ${sgn * 54} -54`} fill="none" stroke="#CCFBF1" strokeWidth={3.2} strokeLinecap="round" opacity={(0.52 + 0.42 * bloomP) * pulse} />
+                ))}
+              </g>
+            );
+          })()}
+          {/* Pass 90 Core Symbolic Upgrade 5: Symbolic Honey Healing Stream — earthen honeycomb amphora pouring golden healing nectar into brass bowl */}
+          {realAction === "symbolic_honey_healing_stream" && (() => {
+            const pourP = easeInOut(clamp01(p / 0.80));
+            const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.72);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-124} r={54 + pourP * 74} fill="#F59E0B" opacity={(0.14 + pourP * 0.26) * pulse} />
+                <ellipse cx={0} cy={-26} rx={52} ry={18} fill="#B45309" stroke={rim} strokeWidth={2.6} />
+                <ellipse cx={0} cy={-30} rx={44} ry={10} fill="#FBBF24" />
+                <g transform="translate(-38, -162) rotate(32)">
+                  <ellipse cx={0} cy={0} rx={22} ry={30} fill="#92400E" stroke={rim} strokeWidth={2.6} />
+                  <rect x={-10} y={-40} width={20} height={14} rx={3} fill="#D97706" stroke={rim} strokeWidth={2} />
+                </g>
+                <path d={`M -10 -144 Q 6 ${-88 + pourP * 8} 0 -30`} fill="none" stroke="#FDE047" strokeWidth={5.5} strokeLinecap="round" opacity={(0.62 + 0.36 * pourP) * pulse} />
+              </g>
+            );
+          })()}
+          {/* Pass 90 Core Symbolic Upgrade 6: Symbolic Qibla Sundial Alignment — carved marble Qibla dial with rotating brass meridian pointer */}
+          {realAction === "symbolic_qibla_sundial_alignment" && (() => {
+            const alignP = easeInOut(clamp01(p / 0.80));
+            const pulse = 0.84 + 0.16 * Math.sin(tSec * 2.68);
+            const deg = lerp(-42, 0, alignP) + Math.sin(tSec * 1.4) * 3;
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-166} r={56 + alignP * 76} fill="#F5C76B" opacity={(0.14 + alignP * 0.24) * pulse} />
+                <rect x={-38} y={-96} width={76} height={96} rx={4} fill="#E2E8F0" stroke={rim} strokeWidth={2.4} />
+                <g transform={`translate(0, -166) rotate(${deg.toFixed(1)})`}>
+                  <circle cx={0} cy={0} r={50} fill="#0F172A" stroke="#F5C76B" strokeWidth={3.6} />
+                  <circle cx={0} cy={0} r={34} fill="none" stroke="#38BDF8" strokeWidth={2} />
+                  <polygon points="0,-46 9,-8 0,24 -9,-8" fill="#FEF08A" />
+                </g>
               </g>
             );
           })()}
@@ -3639,14 +3747,20 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction !== "symbolic_well_living_water" &&
             realAction !== "symbolic_mihrab_dawn_bloom" &&
             realAction !== "symbolic_olive_oil_lamp_ignite" &&
-            realAction !== "symbolic_silistra_danube_sundial" &&
-            realAction !== "symbolic_mahdia_sanctuary_qandil" &&
+            realAction !== "symbolic_hama_ablaq_astrolabe" &&
+            realAction !== "symbolic_xian_celadon_qandil" &&
             realAction !== "symbolic_amanah_cedar_chest" &&
             realAction !== "symbolic_stone_trough_spring" &&
             realAction !== "symbolic_mihrab_lantern_ascend" &&
             realAction !== "symbolic_crescent_minaret_rise" &&
+            realAction !== "symbolic_silistra_danube_sundial" &&
+            realAction !== "symbolic_mahdia_sanctuary_qandil" &&
             realAction !== "symbolic_qandil_dome_light" &&
-            realAction !== "symbolic_zamzam_well_overflow" && (
+            realAction !== "symbolic_zamzam_well_overflow" &&
+            realAction !== "symbolic_mabkhara_oud_plume" &&
+            realAction !== "symbolic_octagonal_fountain_bloom" &&
+            realAction !== "symbolic_honey_healing_stream" &&
+            realAction !== "symbolic_qibla_sundial_alignment" && (
 
             <g>
               {[0, 1, 2, 3].map((i) => {
@@ -3777,6 +3891,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_shkodra_kahwa_brother" ||
           realAction === "share_bitola_kahwa_brother" ||
           realAction === "share_shumen_baklava_brother" ||
+          realAction === "share_vidin_kahwa_brother" ||
           realAction === "share_silistra_halva_brother" ||
     realAction === "share_baklava_sofra_brother" ||
     realAction === "share_damascus_maamoul_brother" ||
@@ -4480,6 +4595,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_shkodra_kahwa_brother" ||
           realAction === "share_bitola_kahwa_brother" ||
           realAction === "share_shumen_baklava_brother" ||
+          realAction === "share_vidin_kahwa_brother" ||
           realAction === "share_silistra_halva_brother" ||
           realAction === "share_baklava_sofra_brother" ||
           realAction === "share_damascus_maamoul_brother" ||
@@ -4551,6 +4667,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_shkodra_kahwa_brother" ||
           realAction === "share_bitola_kahwa_brother" ||
           realAction === "share_shumen_baklava_brother" ||
+          realAction === "share_vidin_kahwa_brother" ||
           realAction === "share_silistra_halva_brother" ||
             realAction === "share_baklava_sofra_brother" ||
             realAction === "share_damascus_maamoul_brother" ||
@@ -4618,6 +4735,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_shkodra_kahwa_brother" ||
           realAction === "share_bitola_kahwa_brother" ||
           realAction === "share_shumen_baklava_brother" ||
+          realAction === "share_vidin_kahwa_brother" ||
           realAction === "share_silistra_halva_brother" ||
             realAction === "share_baklava_sofra_brother" ||
             realAction === "share_damascus_maamoul_brother" ||
@@ -6671,7 +6789,35 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           );
         })()}
 
-        {/* Pass 89: Hoist Mahdia Great Mosque Sapphire Qandil — golden-sandstone pier, bronze-sapphire frieze, braided pulley rope & glowing qandil */}
+        {/* Pass 89: Hoist Xi'an Celadon Qandil — carved cedar pier with celadon bands, braided pulley rope & octagonal celadon-jade chandelier */}
+        {realAction === "hoist_xian_celadon_qandil" && (() => {
+          const hoistU = easeInOut(clamp01((p - 0.24) / 0.54));
+          const postX = cx + curFacing * 106;
+          const hookY = groundY - 218;
+          const qx = postX - curFacing * 26;
+          const qy = lerp(groundY - 138, hookY + 32, hoistU);
+          const glowBreath = 0.84 + 0.16 * Math.sin(tSec * 2.98);
+          return (
+            <g>
+              <ellipse cx={qx} cy={groundY + 3} rx={72 + hoistU * 56} ry={15 + hoistU * 7} fill="#34D399" opacity={0.14 + hoistU * 0.22 * glowBreath} />
+              <rect x={postX - 18} y={groundY - 16} width={36} height={16} rx={3} fill="#7C2D12" stroke={rim} strokeWidth={2.2} />
+              <rect x={postX - 9} y={hookY} width={18} height={groundY - 16 - hookY} rx={3} fill="#7C2D12" stroke={rim} strokeWidth={2.2} />
+              <rect x={postX - 10} y={hookY + 26} width={20} height={10} fill="#10B981" />
+              <rect x={postX - 10} y={hookY + 42} width={20} height={10} fill="#34D399" />
+              <path
+                d={`M ${skMain.rHand.x} ${skMain.rHand.y} L ${postX} ${hookY + 6} Q ${postX - curFacing * 14} ${hookY - 12} ${qx} ${hookY + 4} L ${qx} ${qy - 16}`}
+                fill="none"
+                stroke="#F7CE68"
+                strokeWidth={3}
+              />
+              <polygon points={`${qx},${qy - 18} ${qx + 18},${qy + 8} ${qx - 18},${qy + 8}`} fill="#34D399" stroke={rim} strokeWidth={2.2} />
+              <rect x={qx - 20} y={qy + 6} width={40} height={4.5} rx={1.5} fill="#F5C76B" stroke={rim} strokeWidth={1.6} />
+              <ellipse cx={qx} cy={qy - 2} rx={6} ry={8} fill="#FEF08A" opacity={(0.56 + 0.42 * hoistU) * glowBreath} />
+            </g>
+          );
+        })()}
+
+        {/* Pass 90: Hoist Mahdia Great Mosque Sapphire Qandil — golden-sandstone pier, bronze-sapphire frieze, braided pulley rope & glowing qandil */}
         {realAction === "hoist_mahdia_sanctuary_qandil" && (() => {
           const hoistU = easeInOut(clamp01((p - 0.24) / 0.54));
           const postX = cx + curFacing * 106;

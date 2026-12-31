@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 0.68s) or exceed max 260 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 0.68s) or exceed max 264 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -856,7 +856,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 260;
+    const needTrim = slices.length > 264;
     const isTooShort = shortestDur < 0.68;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
@@ -1959,6 +1959,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "illuminate_oualata_sahara_mushaf", prop: "oualata_acacia_mushaf_lectern" },
     { action: "hoist_tripoli_mansouri_sanctuary_qandil", prop: "tripoli_mansouri_qandil_winch" },
     { action: "offer_shumen_walnut_baklava_sofra", prop: "shumen_copper_baklava_sofra" },
+    { action: "calibrate_hama_ablaq_astrolabe", prop: "hama_ablaq_astrolabe_plinth" },
+    { action: "pour_vidin_danube_copper_ibrik", prop: "vidin_carved_walnut_ibrik_stand" },
+    { action: "inlay_tripoli_mansouri_star_tile", prop: "tripoli_mansouri_limestone_bench" },
+    { action: "illuminate_vidin_library_mushaf", prop: "vidin_pazvantoglu_mushaf_lectern" },
+    { action: "hoist_xian_celadon_sanctuary_qandil", prop: "xian_carved_cedar_qandil_winch" },
+    { action: "offer_vidin_walnut_baklava_sofra", prop: "vidin_hammered_copper_baklava_sofra" },
     { action: "calibrate_silistra_danube_sundial", prop: "silistra_danube_limestone_sundial_plinth" },
     { action: "pour_tokat_copper_kahwa_ibrik", prop: "tokat_hammered_copper_ibrik_stand" },
     { action: "inlay_tokat_gok_medrese_tile", prop: "tokat_gok_turquoise_tile_bench" },
@@ -4141,6 +4147,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "hoist_tripoli_mansouri_sanctuary_qandil", prop: "tripoli_mansouri_qandil_winch" };
   } else if (/(шумен.*софр|шумен.*баклав|томбул.*баклав|shumen.*sofra)/iu.test(low)) {
     semanticCandidate = { action: "offer_shumen_walnut_baklava_sofra", prop: "shumen_copper_baklava_sofra" };
+  } else if (/(хама.*астролаб|хама.*аблак|хама.*варов|hama.*astrolabe)/iu.test(low)) {
+    semanticCandidate = { action: "calibrate_hama_ablaq_astrolabe", prop: "hama_ablaq_astrolabe_plinth" };
+  } else if (/(видин.*ибрик|видин.*кахв|дунав.*ибрик|vidin.*ibrik)/iu.test(low)) {
+    semanticCandidate = { action: "pour_vidin_danube_copper_ibrik", prop: "vidin_carved_walnut_ibrik_stand" };
+  } else if (/(триполи.*плоч|мансури.*звезд|триполи.*звезд|tripoli.*tile)/iu.test(low)) {
+    semanticCandidate = { action: "inlay_tripoli_mansouri_star_tile", prop: "tripoli_mansouri_limestone_bench" };
+  } else if (/(видин.*мусхаф|пазвантогл.*мусхаф|видин.*библиотек|vidin.*mushaf)/iu.test(low)) {
+    semanticCandidate = { action: "illuminate_vidin_library_mushaf", prop: "vidin_pazvantoglu_mushaf_lectern" };
+  } else if (/(сиан.*кандил|сиан.*селадон|сиан.*кедър|xian.*qandil)/iu.test(low)) {
+    semanticCandidate = { action: "hoist_xian_celadon_sanctuary_qandil", prop: "xian_carved_cedar_qandil_winch" };
+  } else if (/(видин.*софр|видин.*баклав|видин.*орех|vidin.*sofra)/iu.test(low)) {
+    semanticCandidate = { action: "offer_vidin_walnut_baklava_sofra", prop: "vidin_hammered_copper_baklava_sofra" };
   } else if (/(силистр.*слънчев|силистр.*часовник|дунав.*слънчев|silistra.*sundial)/iu.test(low)) {
     semanticCandidate = { action: "calibrate_silistra_danube_sundial", prop: "silistra_danube_limestone_sundial_plinth" };
   } else if (/(токат.*ибрик|токат.*кахв|токат.*медн|tokat.*ibrik)/iu.test(low)) {
@@ -5710,6 +5728,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "illuminate_oualata_sahara_mushaf",
   "hoist_tripoli_mansouri_sanctuary_qandil",
   "offer_shumen_walnut_baklava_sofra",
+  "calibrate_hama_ablaq_astrolabe",
+  "pour_vidin_danube_copper_ibrik",
+  "inlay_tripoli_mansouri_star_tile",
+  "illuminate_vidin_library_mushaf",
+  "hoist_xian_celadon_sanctuary_qandil",
+  "offer_vidin_walnut_baklava_sofra",
   "calibrate_silistra_danube_sundial",
   "pour_tokat_copper_kahwa_ibrik",
   "inlay_tokat_gok_medrese_tile",
@@ -6569,6 +6593,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "shumen_tombul_solar_iris",
     "tripoli_mansouri_emerald_veil",
     "hamadan_alaviyan_stucco_unfurl",
+    "hama_ablaq_octagram_iris",
+    "xian_celadon_qandil_veil",
+    "tripoli_mansouri_arch_unfurl",
     "silistra_danube_solar_iris",
     "mahdia_sapphire_qandil_veil",
     "tokat_gok_turquoise_unfurl",

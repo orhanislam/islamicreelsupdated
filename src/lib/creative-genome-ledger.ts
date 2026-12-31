@@ -223,6 +223,8 @@ export type DawahLightingMoodId =
   | "jaunpur_atala_pylon_amber"
   | "shumen_tombul_limestone_amber_dawn"
   | "oualata_sahara_indigo_dusk"
+  | "hama_ablaq_amber_dawn"
+  | "xian_celadon_sanctuary_glow"
   | "silistra_danube_amber_dawn"
   | "mahdia_sapphire_sanctuary_glow";
 
@@ -471,6 +473,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "jaunpur_atala_pylon_amber",
   "shumen_tombul_limestone_amber_dawn",
   "oualata_sahara_indigo_dusk",
+  "hama_ablaq_amber_dawn",
+  "xian_celadon_sanctuary_glow",
   "silistra_danube_amber_dawn",
   "mahdia_sapphire_sanctuary_glow",
 ] as const;
@@ -3654,6 +3658,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.18,
     warmthShift: 0.20,
   },
+  hama_ablaq_amber_dawn: {
+    id: "hama_ablaq_amber_dawn",
+    labelBg: "Хама Аблак Кехлибарена Зора",
+    skyTopTint: "#0C1220",
+    skyBottomTint: "#78350F",
+    accentGlow: "#F5C76B",
+    shadowTint: "#04070E",
+    fogColor: "rgba(217, 119, 6, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.22,
+    warmthShift: 0.20,
+  },
+  xian_celadon_sanctuary_glow: {
+    id: "xian_celadon_sanctuary_glow",
+    labelBg: "Сиан Селадоново Сияние",
+    skyTopTint: "#041614",
+    skyBottomTint: "#065F46",
+    accentGlow: "#6EE7B7",
+    shadowTint: "#020A09",
+    fogColor: "rgba(16, 185, 129, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.18,
+    warmthShift: 0.16,
+  },
   silistra_danube_amber_dawn: {
     id: "silistra_danube_amber_dawn",
     labelBg: "Силистра Дунавска Кехлибарена Зора",
@@ -4069,6 +4099,9 @@ export type CinemaTransitionId =
   | "shumen_tombul_solar_iris"
   | "tripoli_mansouri_emerald_veil"
   | "hamadan_alaviyan_stucco_unfurl"
+  | "hama_ablaq_octagram_iris"
+  | "xian_celadon_qandil_veil"
+  | "tripoli_mansouri_arch_unfurl"
   | "silistra_danube_solar_iris"
   | "mahdia_sapphire_qandil_veil"
   | "tokat_gok_turquoise_unfurl";
@@ -4391,6 +4424,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "shumen_tombul_solar_iris",
   "tripoli_mansouri_emerald_veil",
   "hamadan_alaviyan_stucco_unfurl",
+  "hama_ablaq_octagram_iris",
+  "xian_celadon_qandil_veil",
+  "tripoli_mansouri_arch_unfurl",
   "silistra_danube_solar_iris",
   "mahdia_sapphire_qandil_veil",
   "tokat_gok_turquoise_unfurl",
