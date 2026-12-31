@@ -436,8 +436,8 @@ async function run() {
   ).join(" ");
   const dense212Plan = buildSabr2DStoryPlan({ scriptText: longScript424s, totalDurationSec: 424, titleText: "Светлината на Кайсери, Биджапур, Сус и Травник" });
   assert.ok(
-    dense212Plan.beats.length >= 209 && dense212Plan.beats.length <= 280,
-    `Expected Pass 77 denser 424s beat count in [209..280], got ${dense212Plan.beats.length}`,
+    dense212Plan.beats.length >= 209 && dense212Plan.beats.length <= 284,
+    `Expected Pass 77 denser 424s beat count in [209..284], got ${dense212Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

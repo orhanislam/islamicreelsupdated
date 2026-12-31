@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "hebron_cobalt_dome_veil" ||
     transition === "tozeur_ochre_lattice_unfurl"
   ) {
-    base = 2.467; // 148 intermediate frames @ 60fps for Pass 94 Constantine limestone octagram iris, Hebron cobalt dome veil & Tozeur ochre lattice unfurl
+    base = 2.500; // 150 intermediate frames @ 60fps for Pass 95 Constantine limestone octagram iris, Hebron cobalt dome veil & Tozeur ochre lattice unfurl
+  } else if (
+    transition === "kyustendil_fatih_solar_iris" ||
+    transition === "tozeur_ochre_brick_veil" ||
+    transition === "urfa_limestone_turquoise_unfurl"
+  ) {
+    base = 2.467; // 148 intermediate frames @ 60fps for Pass 94 Kyustendil Fatih solar iris, Tozeur ochre brick veil & Urfa limestone turquoise unfurl
   } else if (
     transition === "bulgar_limestone_octagram_iris" ||
     transition === "gulbarga_dome_arcade_veil" ||

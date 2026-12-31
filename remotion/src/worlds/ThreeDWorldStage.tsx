@@ -702,7 +702,7 @@ const SceneContents: React.FC<{
 
         {(() => {
           const outerLanternKey = `${world}:${cameraMove}:${palette.accent || ""}`;
-          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 37;
+          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 38;
           return (
             <>
         {/* Pass 58: Symmetrical low-poly Al-Quds pierced-brass & olive-glass sanctuary qandil lanterns with C∞ pendulum sway */}
@@ -1372,12 +1372,12 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
-        {/* Pass 94: Symmetrical low-poly Hebron cobalt-glass & pierced-brass sanctuary qandil chandeliers with C∞ pendulum sway (anti-Z-fighting slot) */}
-        {outerLanternSlot === 36 && [-2.96, 2.96].map((hx94, hi94) => {
-          const qSway = Math.sin(tSec * 0.86 + hi94 * 2.44) * 0.036;
-          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.18 + hi94 * 1.74);
+        {/* Pass 95: Symmetrical low-poly Hebron cobalt-glass & pierced-brass sanctuary qandil chandeliers with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 37 && [-2.96, 2.96].map((hx95, hi95) => {
+          const qSway = Math.sin(tSec * 0.86 + hi95 * 2.44) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.18 + hi95 * 1.74);
           return (
-            <group key={`pass94-hebron-qandil-${hi94}`} position={[hx94, 2.46, -6.86]} rotation={[0, 0, qSway]}>
+            <group key={`pass95-hebron-qandil-${hi95}`} position={[hx95, 2.46, -6.86]} rotation={[0, 0, qSway]}>
               <mesh position={[0, 0.15, 0]}>
                 <cylinderGeometry args={[0.042, 0.092, 0.11, 6]} />
                 <meshStandardMaterial color="#E2D8C6" metalness={0.34} roughness={0.32} />
@@ -1566,6 +1566,29 @@ const SceneContents: React.FC<{
               <mesh position={[0, 0.15, 0]}>
                 <cylinderGeometry args={[0.042, 0.092, 0.11, 6]} />
                 <meshStandardMaterial color="#B45309" metalness={0.82} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.135, 0]} />
+                <meshStandardMaterial
+                  color="#059669"
+                  emissive="#34D399"
+                  emissiveIntensity={0.98 * qGlow}
+                  metalness={0.32}
+                  roughness={0.16}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+        {/* Pass 94: Symmetrical low-poly Tozeur pierced-brass & ochre-emerald oasis qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 36 && [-2.90, 2.90].map((tx94, ti94) => {
+          const qSway = Math.sin(tSec * 0.89 + ti94 * 2.48) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.18 + ti94 * 1.76);
+          return (
+            <group key={`pass94-tozeur-qandil-${ti94}`} position={[tx94, 2.44, -6.88]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.042, 0.092, 0.11, 6]} />
+                <meshStandardMaterial color="#CA8A4A" metalness={0.82} roughness={0.22} />
               </mesh>
               <mesh>
                 <octahedronGeometry args={[0.135, 0]} />
