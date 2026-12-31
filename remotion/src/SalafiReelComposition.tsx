@@ -214,7 +214,9 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
               `radial-gradient(ellipse 70% 20% at 50% 36%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "20, 184, 166" : "217, 119, 6"}, ${(0.045 + 0.013 * Math.sin(tSec * 1.00 + 0.72)).toFixed(3)}) 0%, rgba(245, 199, 107, ${(0.023 + 0.007 * Math.cos(tSec * 0.88 + 0.52)).toFixed(3)}) 48%, transparent 76%)`,
               /* Pass 82: World-aware C∞ Plovdiv Balkan-amber & Malacca sea-jade sanctuary vault rim elevating 3D/2D contrast (single-active anti-washout selector) */
               `radial-gradient(ellipse 70% 20% at 50% 36%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "245, 199, 107" : "16, 185, 129"}, ${(0.045 + 0.013 * Math.sin(tSec * 1.02 + 0.76)).toFixed(3)}) 0%, rgba(52, 211, 153, ${(0.023 + 0.007 * Math.cos(tSec * 0.90 + 0.56)).toFixed(3)}) 48%, transparent 76%)`,
-              /* Pass 83: World-aware C∞ Razgrad travertine-amber & Chefchaouen Rif-indigo sanctuary vault rim elevating 3D/2D contrast (single-active anti-washout selector) */
+              /* Pass 83: World-aware C∞ Ardabil cobalt-turquoise & Ahmadabad sandstone-amber sanctuary vault rim elevating 3D/2D contrast (single-active anti-washout selector) */
+              `radial-gradient(ellipse 70% 20% at 50% 36%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "59, 130, 246" : "245, 158, 11"}, ${(0.045 + 0.013 * Math.sin(tSec * 1.00 + 0.74)).toFixed(3)}) 0%, rgba(254, 240, 138, ${(0.023 + 0.007 * Math.cos(tSec * 0.88 + 0.54)).toFixed(3)}) 48%, transparent 76%)`,
+              /* Pass 84: World-aware C∞ Razgrad travertine-amber & Chefchaouen Rif-indigo sanctuary vault rim elevating 3D/2D contrast (single-active anti-washout selector) */
               `radial-gradient(ellipse 70% 20% at 50% 36%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "56, 189, 248" : "245, 199, 107"}, ${(0.045 + 0.013 * Math.sin(tSec * 1.02 + 0.78)).toFixed(3)}) 0%, rgba(56, 189, 248, ${(0.023 + 0.007 * Math.cos(tSec * 0.90 + 0.58)).toFixed(3)}) 48%, transparent 76%)`,
             ];
             const activeHeritageRim = heritageVaultRims[activeBeatIdx % heritageVaultRims.length];

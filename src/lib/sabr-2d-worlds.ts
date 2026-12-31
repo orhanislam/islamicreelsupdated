@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "aceh_camphor_emerald_veil" ||
     transition === "ahmedabad_jaali_sandstone_unfurl"
   ) {
-    base = 2.1; // 126 intermediate frames @ 60fps for Pass 83 Razgrad Ibrahim solar iris, Aceh camphor-emerald veil & Ahmedabad jaali sandstone unfurl
+    base = 2.133; // 128 intermediate frames @ 60fps for Pass 84 Razgrad Ibrahim solar iris, Aceh camphor-emerald veil & Ahmedabad jaali sandstone unfurl
+  } else if (
+    transition === "ardabil_cobalt_octagram_iris" ||
+    transition === "ahmadabad_jali_qandil_veil" ||
+    transition === "bejaia_cedar_ribat_unfurl"
+  ) {
+    base = 2.100; // 126 intermediate frames @ 60fps for Pass 83 Ardabil cobalt octagram iris, Ahmadabad jali qandil veil & Bejaia cedar ribat unfurl
   } else if (
     transition === "plovdiv_dzhumaya_solar_iris" ||
     transition === "malacca_teak_jade_veil" ||

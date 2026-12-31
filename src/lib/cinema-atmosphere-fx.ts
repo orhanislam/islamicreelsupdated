@@ -869,6 +869,9 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "plovdiv_dzhumaya_solar_iris" ||
     t === "malacca_teak_jade_veil" ||
     t === "lucknow_imambara_marble_unfurl" ||
+    t === "ardabil_cobalt_octagram_iris" ||
+    t === "ahmadabad_jali_qandil_veil" ||
+    t === "bejaia_cedar_ribat_unfurl" ||
     t === "razgrad_ibrahim_solar_iris" ||
     t === "aceh_camphor_emerald_veil" ||
     t === "ahmedabad_jaali_sandstone_unfurl" ||
@@ -13654,6 +13657,154 @@ export function compositeExtendedCinemaTransition(params: {
     }
     return;
   }
+  if (transition === "ardabil_cobalt_octagram_iris") {
+    drawPrev();
+    const e = easeInOutQuart(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.66;
+    const rad = maxR * e;
+    const rot = e * 0.36;
+    const traceArdabilOctagram = (r: number) => {
+      const pts = 16;
+      ctx.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2 - Math.PI * 0.5 + rot;
+        const rr = i % 2 === 0 ? r : r * 0.73;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 1.5) {
+      ctx.save();
+      traceArdabilOctagram(rad);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.88;
+    if (rimA > 0.01 && rad > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(59, 130, 246, ${(rimA * 0.54).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      traceArdabilOctagram(rad);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(20, 184, 166, ${(rimA * 0.46).toFixed(3)})`;
+      ctx.lineWidth = 7;
+      traceArdabilOctagram(rad * 0.92);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceArdabilOctagram(rad * 0.96), rimA, 1.05);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "ahmadabad_jali_qandil_veil") {
+    drawPrev();
+    const e = easeInOutQuart(t);
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.68 * e;
+    const halfH = H * 0.68 * e;
+    const traceAhmadabadArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.09);
+      ctx.bezierCurveTo(cx + hw * 0.97, cy - hh * 0.47, cx + hw * 1.05, cy + hh * 0.34, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.05, cy + hh * 0.34, cx - hw * 0.97, cy - hh * 0.47, cx, cy - hh * 1.09);
+      ctx.closePath();
+    };
+    if (halfW > 1.5 && halfH > 1.5) {
+      ctx.save();
+      traceAhmadabadArch(halfW, halfH);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.88;
+    if (rimA > 0.01 && halfW > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(217, 119, 6, ${(rimA * 0.52).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      traceAhmadabadArch(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(245, 199, 107, ${(rimA * 0.44).toFixed(3)})`;
+      ctx.lineWidth = 8;
+      traceAhmadabadArch(halfW * 0.94, halfH * 0.94);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceAhmadabadArch(halfW * 0.88, halfH * 0.88), rimA, 1.06);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "bejaia_cedar_ribat_unfurl") {
+    drawPrev();
+    const e = easeInOutQuart(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.58 * e;
+    const facet = W * 0.048 * smoothBell(t);
+    const traceBejaiaLattice = (hw: number) => {
+      const segs = 16;
+      ctx.beginPath();
+      ctx.moveTo(cx - hw, 0);
+      ctx.lineTo(cx + hw, 0);
+      for (let i = 1; i <= segs; i++) {
+        const y = (i / segs) * H;
+        const dx = i % 2 === 1 ? facet : 0;
+        ctx.lineTo(cx + hw + dx, y);
+      }
+      ctx.lineTo(cx - hw, H);
+      for (let i = segs - 1; i >= 0; i--) {
+        const y = (i / segs) * H;
+        const dx = i % 2 === 1 ? facet : 0;
+        ctx.lineTo(cx - hw - dx, y);
+      }
+      ctx.closePath();
+    };
+    if (halfW > 1) {
+      ctx.save();
+      traceBejaiaLattice(halfW);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.86;
+    if (rimA > 0.01 && halfW > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(56, 189, 248, ${(rimA * 0.52).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      traceBejaiaLattice(halfW);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceBejaiaLattice(halfW), rimA, 1.06);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
 
   if (transition === "razgrad_ibrahim_solar_iris") {
     drawPrev();
