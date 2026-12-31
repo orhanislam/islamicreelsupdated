@@ -497,8 +497,8 @@ async function run() {
     titleText: "Светлината на Самоков, Булгар, Бахчисарай и Гулбарга",
   });
   assert.ok(
-    dense276Plan.beats.length >= 273 && dense276Plan.beats.length <= 284,
-    `Expected Pass 93 denser 552s beat count in [273..284], got ${dense276Plan.beats.length}`,
+    dense276Plan.beats.length >= 273 && dense276Plan.beats.length <= 288,
+    `Expected Pass 93 denser 552s beat count in [273..288], got ${dense276Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

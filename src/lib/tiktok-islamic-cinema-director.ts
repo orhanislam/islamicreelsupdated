@@ -1943,8 +1943,14 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(константин.*астролаб|цирт.*астролаб|константин.*варов)/iu.test(cl.text)
-                      ? "calibrate_constantine_limestone_observatory"
+                    ? /(сарагос.*астролаб|алхафер.*астролаб|сарагос.*алабаст)/iu.test(cl.text)
+                      ? "calibrate_zaragoza_alabaster_observatory"
+                      : /(алани.*кандил|алани.*фенер|алани.*теракот|къзъл.*кандил)/iu.test(cl.text)
+                        ? "hoist_alanya_terracotta_qandil_sanctuary"
+                        : /(коканд.*мусхаф|коканд.*плоч|коканд.*аналой)/iu.test(cl.text)
+                          ? "illuminate_kokand_turquoise_scriptorium"
+                          : /(константин.*астролаб|цирт.*астролаб|константин.*варов)/iu.test(cl.text)
+                            ? "calibrate_constantine_limestone_observatory"
                       : /(хеброн.*кандил|хеброн.*фенер|хеброн.*кобалт|халил.*кандил)/iu.test(cl.text)
                         ? "hoist_hebron_cobalt_qandil_sanctuary"
                         : /(тозьор.*мусхаф|тозьор.*тухл|тозьор.*аналой)/iu.test(cl.text)
@@ -2419,8 +2425,10 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(кърджал.*софр|кърджал.*ибрик|кърджал.*баклав|кърджал.*орех|kardzhali.*sofra)/iu.test(cl.text)
-                        ? "share_kardzhali_walnut_honey_hospitality"
+                      ? /(хасков.*софр|хасков.*ибрик|хасков.*халв|ески.*халв|haskovo.*sofra)/iu.test(cl.text)
+                        ? "share_haskovo_sesame_halva_hospitality"
+                        : /(кърджал.*софр|кърджал.*ибрик|кърджал.*баклав|кърджал.*орех|kardzhali.*sofra)/iu.test(cl.text)
+                          ? "share_kardzhali_walnut_honey_hospitality"
                         : /(кюстендил.*софр|кюстендил.*баклав|кюстендил.*орех|kyustendil.*sofra)/iu.test(cl.text)
                           ? "share_kyustendil_walnut_baklava_hospitality"
                           : /(самоков.*софр|самоков.*ибрик|самоков.*халв|байракли.*халв|samokov.*sofra)/iu.test(cl.text)

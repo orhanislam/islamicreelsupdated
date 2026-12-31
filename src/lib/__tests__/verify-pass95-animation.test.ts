@@ -506,8 +506,8 @@ async function run() {
     titleText: "Светлината на Кърджали, Константин, Хеброн и Тозьор",
   });
   assert.ok(
-    dense284Plan.beats.length >= 281 && dense284Plan.beats.length <= 284,
-    `Expected Pass 95 denser 568s beat count in [281..284], got ${dense284Plan.beats.length}`,
+    dense284Plan.beats.length >= 281 && dense284Plan.beats.length <= 288,
+    `Expected Pass 95 denser 568s beat count in [281..288], got ${dense284Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

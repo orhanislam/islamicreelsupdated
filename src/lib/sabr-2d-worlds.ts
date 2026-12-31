@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "zaragoza_alabaster_octagram_iris" ||
+    transition === "alanya_terracotta_arch_veil" ||
+    transition === "kokand_turquoise_lattice_unfurl"
+  ) {
+    base = 2.533; // 152 intermediate frames @ 60fps for Pass 96 Zaragoza alabaster octagram iris, Alanya terracotta arch veil & Kokand turquoise lattice unfurl
+  } else if (
     transition === "constantine_limestone_octagram_iris" ||
     transition === "hebron_cobalt_dome_veil" ||
     transition === "tozeur_ochre_lattice_unfurl"

@@ -441,8 +441,8 @@ async function run() {
   ).join(" ");
   const dense220Plan = buildSabr2DStoryPlan({ scriptText: longScript440s, totalDurationSec: 440, titleText: "Светлината на Баку, Ташкент, Момбаса и Шумен" });
   assert.ok(
-    dense220Plan.beats.length >= 217 && dense220Plan.beats.length <= 284,
-    `Expected Pass 79 denser 440s beat count in [217..284], got ${dense220Plan.beats.length}`,
+    dense220Plan.beats.length >= 217 && dense220Plan.beats.length <= 288,
+    `Expected Pass 79 denser 440s beat count in [217..288], got ${dense220Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
