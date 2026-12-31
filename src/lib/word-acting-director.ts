@@ -265,6 +265,12 @@ export type ActorBeatKind =
   | "calibrate_alula_astrolabe_act"
   | "hoist_turpan_qandil_act"
   | "offer_skopje_sofra_act"
+  | "calibrate_razgrad_sundial_act"
+  | "hoist_aceh_qandil_act"
+  | "offer_razgrad_sofra_act"
+  | "calibrate_ganja_astrolabe_act"
+  | "hoist_kutahya_qandil_act"
+  | "offer_shkodra_sofra_act"
   | "calibrate_nain_astrolabe_act"
   | "hoist_jaunpur_qandil_act"
   | "offer_bitola_sofra_act";
@@ -522,6 +528,12 @@ export type StageEventKind =
   | "alula_sandstone_meridian_rings"
   | "turpan_emin_qandil_rays"
   | "skopje_walnut_steam_motes"
+  | "razgrad_ibrahim_solar_rings"
+  | "aceh_camphor_emerald_qandil_rays"
+  | "razgrad_walnut_halva_steam_motes"
+  | "ganja_turquoise_meridian_rings"
+  | "kutahya_ceramic_qandil_rays"
+  | "shkodra_walnut_kahwa_steam_motes"
   | "nain_stucco_meridian_rings"
   | "jaunpur_atala_qandil_rays"
   | "bitola_sesame_steam_motes";
@@ -2049,21 +2061,39 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
-    re: /^(алула.*астролаб|ал-ула.*астролаб|алула.*пясъч|alula.*astrolabe)/iu,
-    actorKind: "calibrate_alula_astrolabe_act",
-    stageKind: "alula_sandstone_meridian_rings",
+    re: /^(разград.*слънчев|ибрахим.*слънчев|разград.*часовник|razgrad.*sundial)/iu,
+    actorKind: "calibrate_razgrad_sundial_act",
+    stageKind: "razgrad_ibrahim_solar_rings",
     priority: 10,
   },
   {
-    re: /^(турпан.*кандил|турпан.*фенер|емин.*кандил|turpan.*qandil)/iu,
-    actorKind: "hoist_turpan_qandil_act",
-    stageKind: "turpan_emin_qandil_rays",
+    re: /^(ачех.*кандил|ачех.*камфор|суматра.*кандил|aceh.*qandil)/iu,
+    actorKind: "hoist_aceh_qandil_act",
+    stageKind: "aceh_camphor_emerald_qandil_rays",
     priority: 11,
   },
   {
-    re: /^(скопие.*софр|скопие.*ибрик|мустафа.*халв|занджан.*мусхаф|skopje.*sofra)/iu,
-    actorKind: "offer_skopje_sofra_act",
-    stageKind: "skopje_walnut_steam_motes",
+    re: /^(разград.*софр|разград.*халв|шефшауен.*мусхаф|шефшауен.*чай|razgrad.*sofra)/iu,
+    actorKind: "offer_razgrad_sofra_act",
+    stageKind: "razgrad_walnut_halva_steam_motes",
+    priority: 10,
+  },
+  {
+    re: /^(гяндж.*астролаб|гяндж.*тюркоаз|гяндж.*тухл|ganja.*astrolabe)/iu,
+    actorKind: "calibrate_ganja_astrolabe_act",
+    stageKind: "ganja_turquoise_meridian_rings",
+    priority: 10,
+  },
+  {
+    re: /^(кютахи.*кандил|кютахи.*керами|кютахи.*полилей|кютахи.*плоч|kutahya.*qandil)/iu,
+    actorKind: "hoist_kutahya_qandil_act",
+    stageKind: "kutahya_ceramic_qandil_rays",
+    priority: 11,
+  },
+  {
+    re: /^(шкодр.*софр|шкодр.*кахв|шкодр.*локум|бруне.*мусхаф|shkodra.*sofra)/iu,
+    actorKind: "offer_shkodra_sofra_act",
+    stageKind: "shkodra_walnut_kahwa_steam_motes",
     priority: 10,
   },
   {
@@ -2082,6 +2112,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(битоля.*софр|битоля.*ибрик|исхак.*халв|кастамону.*мусхаф|bitola.*sofra)/iu,
     actorKind: "offer_bitola_sofra_act",
     stageKind: "bitola_sesame_steam_motes",
+    priority: 10,
+  },
+  {
+    re: /^(алула.*астролаб|ал-ула.*астролаб|алула.*пясъч|alula.*astrolabe)/iu,
+    actorKind: "calibrate_alula_astrolabe_act",
+    stageKind: "alula_sandstone_meridian_rings",
+    priority: 10,
+  },
+  {
+    re: /^(турпан.*кандил|турпан.*фенер|емин.*кандил|turpan.*qandil)/iu,
+    actorKind: "hoist_turpan_qandil_act",
+    stageKind: "turpan_emin_qandil_rays",
+    priority: 11,
+  },
+  {
+    re: /^(скопие.*софр|скопие.*ибрик|мустафа.*халв|занджан.*мусхаф|skopje.*sofra)/iu,
+    actorKind: "offer_skopje_sofra_act",
+    stageKind: "skopje_walnut_steam_motes",
     priority: 10,
   },
   {
@@ -2397,6 +2445,8 @@ function computeTargetsForBeat(
     case "offer_plovdiv_sofra_act":
     case "offer_ohrid_sofra_act":
     case "offer_skopje_sofra_act":
+    case "offer_razgrad_sofra_act":
+    case "offer_shkodra_sofra_act":
     case "offer_bitola_sofra_act":
       return {
         gazeTarget: { x: actorX + facing * 124, y: shoulderY + 12 },
@@ -2453,6 +2503,8 @@ function computeTargetsForBeat(
     case "calibrate_plovdiv_sundial_act":
     case "calibrate_ardabil_astrolabe_act":
     case "calibrate_alula_astrolabe_act":
+    case "calibrate_razgrad_sundial_act":
+    case "calibrate_ganja_astrolabe_act":
     case "calibrate_nain_astrolabe_act":
     case "hoist_edirne_qandil_act":
     case "offer_edirne_sofra_act":
@@ -2546,6 +2598,8 @@ function computeTargetsForBeat(
     case "hoist_malacca_qandil_act":
     case "hoist_ahmadabad_qandil_act":
     case "hoist_turpan_qandil_act":
+    case "hoist_aceh_qandil_act":
+    case "hoist_kutahya_qandil_act":
     case "hoist_jaunpur_qandil_act":
     case "pass_lantern_brother":
     case "kindle_mabkhara_act":

@@ -181,6 +181,10 @@ export type NoorTransitionKind =
   | "ohrid_saffron_arch_curtain"
   | "turpan_ochre_qandil_bloom"
   | "skopje_mustafa_arch_curtain"
+  | "aceh_emerald_qandil_bloom"
+  | "chefchaouen_indigo_arch_curtain"
+  | "kutahya_cobalt_chandelier_bloom"
+  | "shkodra_stone_arch_curtain"
   | "jaunpur_atala_qandil_bloom"
   | "bitola_ishak_arch_curtain";
 
@@ -198,7 +202,17 @@ export function resolveNoorTransitionDurationSec(
     kind === "jaunpur_atala_qandil_bloom" ||
     kind === "bitola_ishak_arch_curtain"
   ) {
-    base = 2.267; // 136 intermediate frames @ 60fps for Pass 85 Jaunpur Atala qandil bloom & Bitola Ishak Celebi arch curtain
+    base = 2.333; // 140 intermediate frames @ 60fps for Pass 87 Jaunpur Atala qandil bloom & Bitola Ishak Celebi arch curtain
+  } else if (
+    kind === "kutahya_cobalt_chandelier_bloom" ||
+    kind === "shkodra_stone_arch_curtain"
+  ) {
+    base = 2.300; // 138 intermediate frames @ 60fps for Pass 86 Kutahya cobalt chandelier bloom & Shkodra stone arch curtain
+  } else if (
+    kind === "aceh_emerald_qandil_bloom" ||
+    kind === "chefchaouen_indigo_arch_curtain"
+  ) {
+    base = 2.267; // 136 intermediate frames @ 60fps for Pass 85 Aceh emerald qandil bloom & Chefchaouen indigo arch curtain
   } else if (
     kind === "turpan_ochre_qandil_bloom" ||
     kind === "skopje_mustafa_arch_curtain"
@@ -660,6 +674,10 @@ export function pickTransitionKind(
   "ohrid_saffron_arch_curtain",
   "turpan_ochre_qandil_bloom",
   "skopje_mustafa_arch_curtain",
+  "aceh_emerald_qandil_bloom",
+  "chefchaouen_indigo_arch_curtain",
+  "kutahya_cobalt_chandelier_bloom",
+  "shkodra_stone_arch_curtain",
   "jaunpur_atala_qandil_bloom",
   "bitola_ishak_arch_curtain",
       "alhambra_cobalt_qandil_bloom",
@@ -8877,6 +8895,199 @@ export function renderShotTransition(params: {
     }
     return;
   }
+
+  if (kind === "aceh_emerald_qandil_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.64;
+    const rad = maxR * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceAcehStar = (r: number) => {
+      const pts = 24;
+      ctx.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2 - Math.PI * 0.5 + ease * 0.30;
+        const rr = i % 2 === 0 ? r : r * 0.78;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceAcehStar(rad);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#10B981", pulse * 0.54);
+      ctx.lineWidth = 18;
+      traceAcehStar(rad);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#34D399", pulse * 0.44);
+      ctx.lineWidth = 10;
+      traceAcehStar(rad * 0.94);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FDE047", pulse * 0.76);
+      ctx.lineWidth = 5.5;
+      traceAcehStar(rad * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "chefchaouen_indigo_arch_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.66 * ease;
+    const halfH = H * 0.66 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceChefchaouenArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.07);
+      ctx.bezierCurveTo(cx + hw * 0.96, cy - hh * 0.50, cx + hw * 1.05, cy + hh * 0.35, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.05, cy + hh * 0.35, cx - hw * 0.96, cy - hh * 0.50, cx, cy - hh * 1.07);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceChefchaouenArch(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#38BDF8", pulse * 0.52);
+      ctx.lineWidth = 18;
+      traceChefchaouenArch(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.68);
+      ctx.lineWidth = 6.0;
+      traceChefchaouenArch(halfW * 0.88, halfH * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "kutahya_cobalt_chandelier_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.64;
+    const rad = maxR * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceKutahyaStar = (r: number) => {
+      const pts = 24;
+      ctx.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2 - Math.PI * 0.5 + ease * 0.30;
+        const rr = i % 2 === 0 ? r : r * 0.78;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceKutahyaStar(rad);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#2563EB", pulse * 0.54);
+      ctx.lineWidth = 18;
+      traceKutahyaStar(rad);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#E11D48", pulse * 0.40);
+      ctx.lineWidth = 10;
+      traceKutahyaStar(rad * 0.94);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FDE047", pulse * 0.76);
+      ctx.lineWidth = 5.5;
+      traceKutahyaStar(rad * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "shkodra_stone_arch_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.66 * ease;
+    const halfH = H * 0.66 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceShkodraArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.07);
+      ctx.bezierCurveTo(cx + hw * 0.96, cy - hh * 0.50, cx + hw * 1.05, cy + hh * 0.35, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.05, cy + hh * 0.35, cx - hw * 0.96, cy - hh * 0.50, cx, cy - hh * 1.07);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceShkodraArch(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#F59E0B", pulse * 0.52);
+      ctx.lineWidth = 18;
+      traceShkodraArch(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#2DD4BF", pulse * 0.66);
+      ctx.lineWidth = 6.0;
+      traceShkodraArch(halfW * 0.88, halfH * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
 
   if (kind === "jaunpur_atala_qandil_bloom") {
     const cx = W * 0.5;

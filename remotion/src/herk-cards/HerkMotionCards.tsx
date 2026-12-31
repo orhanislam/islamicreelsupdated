@@ -1097,7 +1097,9 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               {/* Pass 82: C∞ Plovdiv copper-walnut & Rabat cedar-cobalt shamsa filigree diamond crest harmonized with palette accent */}
               {/* Pass 83: C∞ Ohrid saffron-copper & Bejaia cedar-gold shamsa filigree diamond crest harmonized with palette accent */}
               {/* Pass 84: C∞ Skopje Mustafa copper-amber & Zanjan Soltaniyeh turquoise shamsa filigree diamond crest harmonized with palette accent */}
-              {/* Pass 85: C∞ Bitola Ishak copper-gold & Kastamonu Mahmut walnut-amber shamsa filigree diamond crest harmonized with palette accent */}
+              {/* Pass 85: C∞ Razgrad copper-walnut & Chefchaouen Rif-indigo shamsa filigree diamond crest harmonized with palette accent */}
+              {/* Pass 86: C∞ Shkodra walnut-copper & Brunei merbau-gold shamsa filigree diamond crest harmonized with palette accent */}
+              {/* Pass 87: C∞ Bitola Ishak copper-gold & Kastamonu Mahmut walnut-amber shamsa filigree diamond crest harmonized with palette accent */}
               <div
                 aria-hidden="true"
                 style={{
@@ -1108,7 +1110,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                   height: 8,
                   borderRadius: 1.5,
                   border: "1px solid rgba(254, 249, 195, 0.54)",
-                  background: `linear-gradient(135deg, #38BDF8 0%, ${palette.accent || "#FEF08A"} 50%, #D97706 100%)`,
+                  background: `linear-gradient(135deg, #2DD4BF 0%, ${palette.accent || "#FEF08A"} 50%, #E11D48 100%)`,
                   boxShadow: `0 0 14px rgba(245, 199, 107, ${(0.60 * statSheenEnv).toFixed(3)})`,
                   transform: `translateX(-50%) rotate(45deg) scale(${(0.74 + 0.26 * statSheenEnv).toFixed(3)})`,
                   opacity: (0.56 + 0.30 * statSheenEnv).toFixed(3),

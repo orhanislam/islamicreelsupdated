@@ -215,6 +215,10 @@ export type DawahLightingMoodId =
   | "ohrid_saffron_lantern_hearth"
   | "alula_sandstone_amber_observatory"
   | "skopje_mustafa_copper_sanctuary"
+  | "razgrad_travertine_amber_dawn"
+  | "chefchaouen_rif_indigo_twilight"
+  | "ganja_turquoise_brick_dawn"
+  | "kutahya_cobalt_sanctuary_glow"
   | "nain_stucco_fajr_gold"
   | "jaunpur_atala_pylon_amber";
 
@@ -455,6 +459,10 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "ohrid_saffron_lantern_hearth",
   "alula_sandstone_amber_observatory",
   "skopje_mustafa_copper_sanctuary",
+  "razgrad_travertine_amber_dawn",
+  "chefchaouen_rif_indigo_twilight",
+  "ganja_turquoise_brick_dawn",
+  "kutahya_cobalt_sanctuary_glow",
   "nain_stucco_fajr_gold",
   "jaunpur_atala_pylon_amber",
 ] as const;
@@ -3534,6 +3542,58 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.19,
     warmthShift: 0.20,
   },
+  razgrad_travertine_amber_dawn: {
+    id: "razgrad_travertine_amber_dawn",
+    labelBg: "Разград Травертинова Кехлибарена Зора",
+    skyTopTint: "#101828",
+    skyBottomTint: "#34423C",
+    accentGlow: "#F5C76B",
+    shadowTint: "#070C14",
+    fogColor: "rgba(245, 199, 107, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.20,
+    warmthShift: 0.22,
+  },
+  chefchaouen_rif_indigo_twilight: {
+    id: "chefchaouen_rif_indigo_twilight",
+    labelBg: "Шефшауен Риф Индигов Здрач",
+    skyTopTint: "#07142B",
+    skyBottomTint: "#173D74",
+    accentGlow: "#38BDF8",
+    shadowTint: "#030916",
+    fogColor: "rgba(56, 189, 248, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.20,
+    warmthShift: 0.14,
+  },
+  ganja_turquoise_brick_dawn: {
+    id: "ganja_turquoise_brick_dawn",
+    labelBg: "Гянджа Тюркоазена Зора",
+    skyTopTint: "#05141E",
+    skyBottomTint: "#134E4A",
+    accentGlow: "#2DD4BF",
+    shadowTint: "#020A10",
+    fogColor: "rgba(20, 184, 166, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.21,
+    warmthShift: 0.17,
+  },
+  kutahya_cobalt_sanctuary_glow: {
+    id: "kutahya_cobalt_sanctuary_glow",
+    labelBg: "Кютахия Кобалтово Сияние",
+    skyTopTint: "#071024",
+    skyBottomTint: "#1E3A8A",
+    accentGlow: "#F5C76B",
+    shadowTint: "#030712",
+    fogColor: "rgba(37, 99, 235, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.19,
+    warmthShift: 0.19,
+  },
   nain_stucco_fajr_gold: {
     id: "nain_stucco_fajr_gold",
     labelBg: "Наин Гипсов Зора Злато",
@@ -3937,6 +3997,12 @@ export type CinemaTransitionId =
   | "alula_sandstone_octagram_iris"
   | "turpan_emin_ochre_veil"
   | "zanjan_soltaniyeh_lattice_unfurl"
+  | "razgrad_ibrahim_solar_iris"
+  | "aceh_camphor_emerald_veil"
+  | "ahmedabad_jaali_sandstone_unfurl"
+  | "ganja_turquoise_octagram_iris"
+  | "kutahya_cobalt_qandil_veil"
+  | "brunei_merbau_sanctuary_unfurl"
   | "nain_stucco_octagram_iris"
   | "jaunpur_atala_sandstone_veil"
   | "kastamonu_walnut_lattice_unfurl";
@@ -4247,6 +4313,12 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "alula_sandstone_octagram_iris",
   "turpan_emin_ochre_veil",
   "zanjan_soltaniyeh_lattice_unfurl",
+  "razgrad_ibrahim_solar_iris",
+  "aceh_camphor_emerald_veil",
+  "ahmedabad_jaali_sandstone_unfurl",
+  "ganja_turquoise_octagram_iris",
+  "kutahya_cobalt_qandil_veil",
+  "brunei_merbau_sanctuary_unfurl",
   "nain_stucco_octagram_iris",
   "jaunpur_atala_sandstone_veil",
   "kastamonu_walnut_lattice_unfurl",

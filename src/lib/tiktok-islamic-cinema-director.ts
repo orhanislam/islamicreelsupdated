@@ -1949,6 +1949,18 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "hoist_jaunpur_atala_qandil_sanctuary"
                         : /(кастамону.*мусхаф|махмут.*мусхаф|кастамону.*орех)/iu.test(cl.text)
                           ? "illuminate_kastamonu_walnut_scriptorium"
+                          : /(гяндж.*астролаб|гяндж.*тюркоаз|гяндж.*тухл)/iu.test(cl.text)
+                      ? "calibrate_ganja_turquoise_observatory"
+                      : /(кютахи.*кандил|кютахи.*керами|кютахи.*полилей)/iu.test(cl.text)
+                        ? "hoist_kutahya_ceramic_qandil_sanctuary"
+                        : /(бруне.*мусхаф|бруне.*даруссалам|бруне.*аналой)/iu.test(cl.text)
+                          ? "illuminate_brunei_darussalam_scriptorium"
+                          : /(разград.*слънчев|ибрахим.*слънчев|разград.*часовник)/iu.test(cl.text)
+                      ? "calibrate_razgrad_ibrahim_observatory"
+                      : /(ачех.*кандил|ачех.*камфор|суматра.*кандил)/iu.test(cl.text)
+                        ? "hoist_aceh_camphor_qandil_sanctuary"
+                        : /(шефшауен.*мусхаф|шефшауен.*кедър|риф.*мусхаф)/iu.test(cl.text)
+                          ? "illuminate_chefchaouen_cedar_scriptorium"
                           : /(алула.*астролаб|ал-ула.*астролаб|алула.*пясъч)/iu.test(cl.text)
                       ? "calibrate_alula_sandstone_observatory"
                       : /(турпан.*кандил|турпан.*фенер|емин.*кандил)/iu.test(cl.text)
@@ -2361,6 +2373,10 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(битоля.*софр|битоля.*ибрик|исхак.*халв|bitola.*sofra)/iu.test(cl.text)
                         ? "share_bitola_sesame_halva_hospitality"
+                        : /(шкодр.*софр|шкодр.*кахв|шкодр.*локум|shkodra.*sofra)/iu.test(cl.text)
+                        ? "share_shkodra_walnut_lokum_hospitality"
+                        : /(разград.*софр|разград.*халв|разград.*орех|razgrad.*sofra)/iu.test(cl.text)
+                        ? "share_razgrad_walnut_halva_hospitality"
                         : /(скопие.*софр|скопие.*ибрик|мустафа.*халв|skopje.*sofra)/iu.test(cl.text)
                         ? "share_skopje_walnut_halva_hospitality"
                         : /(охрид.*софр|охрид.*кахв|охрид.*локум|ohrid.*sofra)/iu.test(cl.text)

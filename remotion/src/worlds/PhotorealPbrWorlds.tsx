@@ -1269,12 +1269,31 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {/* Pass 85: Symmetrical PBR Razgrad Ibrahim Pasha carved travertine & gilded bronze solar sundial pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 27 && [-2.90, 2.90].map((rx85, ri85) => (
+              <group key={`pass85-razgrad-sundial-${ri85}`} position={[rx85, 0, isStudy ? -4.80 : -6.12]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
+                  <meshStandardMaterial color="#D4C0A1" roughness={0.36} metalness={0.22} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.38 + ri85), Math.sin(tSec * 0.68 + ri85) * 0.46, 0]}>
+                  <torusGeometry args={[0.144, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F5C76B"
+                    emissive="#38BDF8"
+                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.04 + ri85)) * warmFlicker}
+                    metalness={0.88}
+                    roughness={0.16}
+                  />
+                </mesh>
+              </group>
+            ))}
                 </>
               );
             })()}
             {(() => {
               const pedKey = `${beat.world3d || ""}:${beat.realAction || ""}`;
-              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 28;
+              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 30;
               return (
                 <>
             {/* Pass 58: Symmetrical PBR Maragheh basalt & gilded brass mural quadrant pedestals framing sanctuary aisle */}
@@ -1752,6 +1771,44 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {/* Pass 87: Symmetrical PBR Nain carved gypsum stucco & gilded brass astrolabe ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 29 && [-2.90, 2.90].map((nx87, ni87) => (
+              <group key={`pass87-nain-astrolabe-${ni87}`} position={[nx87, 0, isStudy ? -4.80 : -6.12]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
+                  <meshStandardMaterial color="#D6C4A5" roughness={0.34} metalness={0.18} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.40 + ni87), Math.sin(tSec * 0.70 + ni87) * 0.46, 0]}>
+                  <torusGeometry args={[0.144, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F5C76B"
+                    emissive="#0D9488"
+                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.06 + ni87)) * warmFlicker}
+                    metalness={0.88}
+                    roughness={0.16}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 86: Symmetrical PBR Ganja Seljuk turquoise-brick & gilded bronze astrolabe pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 28 && [-2.86, 2.86].map((ax86, ai86) => (
+              <group key={`pass86-ganja-astrolabe-${ai86}`} position={[ax86, 0, isStudy ? -4.76 : -6.08]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
+                  <meshStandardMaterial color="#9A3412" roughness={0.34} metalness={0.22} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.38 + ai86), Math.sin(tSec * 0.68 + ai86) * 0.46, 0]}>
+                  <torusGeometry args={[0.142, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#14B8A6"
+                    emissive="#F5C76B"
+                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.04 + ai86)) * warmFlicker}
+                    metalness={0.88}
+                    roughness={0.16}
+                  />
+                </mesh>
+              </group>
+            ))}
             {/* Pass 84: Symmetrical PBR Al-Ula Hejazi sandstone & gilded brass astrolabe ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
             {outerPedestalSlot === 26 && [-2.88, 2.88].map((ax84, ai84) => (
               <group key={`pass84-alula-astrolabe-${ai84}`} position={[ax84, 0, isStudy ? -4.78 : -6.10]}>
@@ -1765,25 +1822,6 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     color="#F59E0B"
                     emissive="#FDE047"
                     emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.04 + ai84)) * warmFlicker}
-                    metalness={0.88}
-                    roughness={0.16}
-                  />
-                </mesh>
-              </group>
-            ))}
-            {/* Pass 85: Symmetrical PBR Nain carved gypsum stucco & gilded brass astrolabe ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
-            {outerPedestalSlot === 27 && [-2.90, 2.90].map((nx85, ni85) => (
-              <group key={`pass85-nain-astrolabe-${ni85}`} position={[nx85, 0, isStudy ? -4.80 : -6.12]}>
-                <mesh position={[0, 0.28, 0]}>
-                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
-                  <meshStandardMaterial color="#D6C4A5" roughness={0.34} metalness={0.18} />
-                </mesh>
-                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.40 + ni85), Math.sin(tSec * 0.70 + ni85) * 0.46, 0]}>
-                  <torusGeometry args={[0.144, 0.018, 6, 12]} />
-                  <meshStandardMaterial
-                    color="#F5C76B"
-                    emissive="#0D9488"
-                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.06 + ni85)) * warmFlicker}
                     metalness={0.88}
                     roughness={0.16}
                   />

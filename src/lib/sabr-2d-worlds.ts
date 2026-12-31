@@ -199,7 +199,19 @@ export function resolveTransitionDurationSec(
     transition === "jaunpur_atala_sandstone_veil" ||
     transition === "kastamonu_walnut_lattice_unfurl"
   ) {
-    base = 2.167; // 130 intermediate frames @ 60fps for Pass 85 Nain stucco octagram iris, Jaunpur Atala sandstone veil & Kastamonu walnut lattice unfurl
+    base = 2.233; // 134 intermediate frames @ 60fps for Pass 87 Nain stucco octagram iris, Jaunpur Atala sandstone veil & Kastamonu walnut lattice unfurl
+  } else if (
+    transition === "ganja_turquoise_octagram_iris" ||
+    transition === "kutahya_cobalt_qandil_veil" ||
+    transition === "brunei_merbau_sanctuary_unfurl"
+  ) {
+    base = 2.200; // 132 intermediate frames @ 60fps for Pass 86 Ganja turquoise octagram iris, Kutahya cobalt qandil veil & Brunei merbau sanctuary unfurl
+  } else if (
+    transition === "razgrad_ibrahim_solar_iris" ||
+    transition === "aceh_camphor_emerald_veil" ||
+    transition === "ahmedabad_jaali_sandstone_unfurl"
+  ) {
+    base = 2.167; // 130 intermediate frames @ 60fps for Pass 85 Razgrad Ibrahim solar iris, Aceh camphor-emerald veil & Ahmedabad jaali sandstone unfurl
   } else if (
     transition === "alula_sandstone_octagram_iris" ||
     transition === "turpan_emin_ochre_veil" ||
