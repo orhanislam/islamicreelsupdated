@@ -1943,7 +1943,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(пловдив.*слънчев|джумая.*слънчев|пловдив.*часовник)/iu.test(cl.text)
+                    ? /(ардабил.*астролаб|ардабил.*кобалт|ардабил.*тюркоаз)/iu.test(cl.text)
+                      ? "calibrate_ardabil_cobalt_observatory"
+                      : /(ахмадабад.*кандил|ахмадабад.*джали|ахмадабад.*полилей)/iu.test(cl.text)
+                        ? "hoist_ahmadabad_brass_qandil_sanctuary"
+                        : /(беджая.*мусхаф|беджая.*рибат|беджая.*аналой)/iu.test(cl.text)
+                          ? "illuminate_bejaia_ribat_scriptorium"
+                          : /(пловдив.*слънчев|джумая.*слънчев|пловдив.*часовник)/iu.test(cl.text)
                       ? "calibrate_plovdiv_dzhumaya_observatory"
                       : /(малака.*кандил|малака.*тик|малайск.*кандил)/iu.test(cl.text)
                         ? "hoist_malacca_teak_qandil_sanctuary"
@@ -2341,7 +2347,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(пловдив.*софр|пловдив.*баклав|пловдив.*орех|plovdiv.*sofra)/iu.test(cl.text)
+                      ? /(охрид.*софр|охрид.*кахв|охрид.*локум|ohrid.*sofra)/iu.test(cl.text)
+                        ? "share_ohrid_saffron_lokum_hospitality"
+                        : /(пловдив.*софр|пловдив.*баклав|пловдив.*орех|plovdiv.*sofra)/iu.test(cl.text)
                         ? "share_plovdiv_walnut_baklava_hospitality"
                         : /(сафранболу.*софр|сафранболу.*джезв|сафранболу.*локум|safranbolu.*sofra)/iu.test(cl.text)
                         ? "share_safranbolu_saffron_lokum_hospitality"

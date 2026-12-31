@@ -440,8 +440,8 @@ async function run() {
   ).join(" ");
   const dense224Plan = buildSabr2DStoryPlan({ scriptText: longScript448s, totalDurationSec: 448, titleText: "Светлината на Нахчиван, Газиантеп, Таза и Монастир" });
   assert.ok(
-    dense224Plan.beats.length >= 221 && dense224Plan.beats.length <= 232,
-    `Expected Pass 80 denser 448s beat count in [221..232], got ${dense224Plan.beats.length}`,
+    dense224Plan.beats.length >= 221 && dense224Plan.beats.length <= 236,
+    `Expected Pass 80 denser 448s beat count in [221..236], got ${dense224Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

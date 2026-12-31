@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "ardabil_cobalt_octagram_iris" ||
+    transition === "ahmadabad_jali_qandil_veil" ||
+    transition === "bejaia_cedar_ribat_unfurl"
+  ) {
+    base = 2.100; // 126 intermediate frames @ 60fps for Pass 83 Ardabil cobalt octagram iris, Ahmadabad jali qandil veil & Bejaia cedar ribat unfurl
+  } else if (
     transition === "plovdiv_dzhumaya_solar_iris" ||
     transition === "malacca_teak_jade_veil" ||
     transition === "lucknow_imambara_marble_unfurl"

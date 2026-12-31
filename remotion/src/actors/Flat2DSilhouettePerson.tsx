@@ -2830,6 +2830,43 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               </g>
             );
           })()}
+          {/* Pass 83: Symbolic Ardabil Cobalt Astrolabe — Safavid cobalt-turquoise glazed plinth with rotating gilded bronze rings */}
+          {realAction === "symbolic_ardabil_cobalt_astrolabe" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.78));
+            const rotDeg = bloomP * 88 + Math.sin(tSec * 1.62) * 5;
+            const pulse = 0.82 + 0.18 * Math.sin(tSec * 2.64);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-176} r={58 + bloomP * 74} fill="#38BDF8" opacity={(0.14 + bloomP * 0.22) * pulse} />
+                <rect x={-44} y={-92} width={88} height={92} rx={6} fill="#1E3A8A" stroke="#F5C76B" strokeWidth={2.6} />
+                <rect x={-44} y={-68} width={88} height={14} fill="#14B8A6" />
+                <rect x={-44} y={-34} width={88} height={14} fill="#38BDF8" />
+                <g transform={`translate(0, -176) rotate(${rotDeg.toFixed(2)})`}>
+                  <circle cx={0} cy={0} r={42} fill="none" stroke="#F5C76B" strokeWidth={4} />
+                  <circle cx={0} cy={0} r={28} fill="none" stroke="#38BDF8" strokeWidth={2.4} />
+                  <line x1={-42} y1={0} x2={42} y2={0} stroke="#FEF3C7" strokeWidth={2.6} />
+                  <line x1={0} y1={-42} x2={0} y2={42} stroke="#FEF3C7" strokeWidth={2.6} />
+                  <circle cx={0} cy={0} r={9} fill="#38BDF8" stroke="#FEF3C7" strokeWidth={2} />
+                </g>
+              </g>
+            );
+          })()}
+          {/* Pass 83: Symbolic Ahmadabad Brass Qandil — carved Gujarat sandstone jali plinth with brass-teal frieze & tiered chandelier */}
+          {realAction === "symbolic_ahmadabad_brass_qandil" && (() => {
+            const bloomP = easeInOut(clamp01(p / 0.78));
+            const pulse = 0.82 + 0.18 * Math.sin(tSec * 3.04);
+            return (
+              <g transform={`translate(${cx}, ${groundY - 8})`}>
+                <circle cx={0} cy={-174} r={58 + bloomP * 76} fill="#F5C76B" opacity={(0.16 + bloomP * 0.22) * pulse} />
+                <rect x={-42} y={-90} width={84} height={90} rx={6} fill="#B47D4C" stroke={rim} strokeWidth={2.6} />
+                <rect x={-42} y={-54} width={42} height={16} fill="#D9A441" />
+                <rect x={0} y={-54} width={42} height={16} fill="#0F766E" />
+                <rect x={-11} y={-148} width={22} height={60} rx={4} fill="#D9A441" stroke={rim} strokeWidth={2.2} />
+                <polygon points="0,-206 32,-152 -32,-152" fill="#B45309" stroke={rim} strokeWidth={2.6} />
+                <ellipse cx={0} cy={-174} rx={11} ry={14} fill="#FEF08A" opacity={(0.54 + 0.44 * bloomP) * pulse} />
+              </g>
+            );
+          })()}
           {/* Pass 44: Symbolic Cordoba Alabaster Archway — floor-grounded cedar easel & glowing horseshoe arch relief */}
           {realAction === "symbolic_cordoba_alabaster_archway" && (() => {
             const bloomP = easeInOut(clamp01(p / 0.80));
@@ -3015,7 +3052,9 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             realAction !== "symbolic_shakhrisabz_majolica_astrolabe" &&
             realAction !== "symbolic_essaouira_atlantic_qandil" &&
             realAction !== "symbolic_plovdiv_dzhumaya_sundial" &&
-            realAction !== "symbolic_malacca_teak_qandil" && (
+            realAction !== "symbolic_malacca_teak_qandil" &&
+            realAction !== "symbolic_ardabil_cobalt_astrolabe" &&
+            realAction !== "symbolic_ahmadabad_brass_qandil" && (
 
             <g>
               {[0, 1, 2, 3].map((i) => {
@@ -3140,6 +3179,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_gaziantep_kahwa_brother" ||
           realAction === "share_safranbolu_kahwa_brother" ||
           realAction === "share_plovdiv_baklava_brother" ||
+          realAction === "share_ohrid_kahwa_brother" ||
     realAction === "share_baklava_sofra_brother" ||
     realAction === "share_damascus_maamoul_brother" ||
             realAction === "share_damascus_fig_maamoul_brother" ||
@@ -3836,6 +3876,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_gaziantep_kahwa_brother" ||
           realAction === "share_safranbolu_kahwa_brother" ||
           realAction === "share_plovdiv_baklava_brother" ||
+          realAction === "share_ohrid_kahwa_brother" ||
           realAction === "share_baklava_sofra_brother" ||
           realAction === "share_damascus_maamoul_brother" ||
             realAction === "share_damascus_fig_maamoul_brother" ||
@@ -3900,6 +3941,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_gaziantep_kahwa_brother" ||
           realAction === "share_safranbolu_kahwa_brother" ||
           realAction === "share_plovdiv_baklava_brother" ||
+          realAction === "share_ohrid_kahwa_brother" ||
             realAction === "share_baklava_sofra_brother" ||
             realAction === "share_damascus_maamoul_brother" ||
             realAction === "share_damascus_fig_maamoul_brother" ||
@@ -3960,6 +4002,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           realAction === "share_gaziantep_kahwa_brother" ||
           realAction === "share_safranbolu_kahwa_brother" ||
           realAction === "share_plovdiv_baklava_brother" ||
+          realAction === "share_ohrid_kahwa_brother" ||
             realAction === "share_baklava_sofra_brother" ||
             realAction === "share_damascus_maamoul_brother" ||
             realAction === "share_damascus_fig_maamoul_brother" ||
@@ -5844,6 +5887,34 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             </g>
           );
         })()}
+        {/* Pass 83: Hoist Ahmadabad Pierced-Brass Qandil — carved sandstone jali pier, brass-teal frieze, braided pulley rope & tiered chandelier */}
+        {realAction === "hoist_ahmadabad_brass_qandil" && (() => {
+          const hoistU = easeInOut(clamp01((p - 0.24) / 0.54));
+          const postX = cx + curFacing * 106;
+          const hookY = groundY - 218;
+          const qx = postX - curFacing * 26;
+          const qy = lerp(groundY - 138, hookY + 32, hoistU);
+          const glowBreath = 0.84 + 0.16 * Math.sin(tSec * 3.04);
+          return (
+            <g>
+              <ellipse cx={qx} cy={groundY + 3} rx={72 + hoistU * 56} ry={15 + hoistU * 7} fill="#F5C76B" opacity={0.14 + hoistU * 0.22 * glowBreath} />
+              <rect x={postX - 18} y={groundY - 16} width={36} height={16} rx={3} fill="#92400E" stroke={rim} strokeWidth={2.2} />
+              <rect x={postX - 9} y={hookY} width={18} height={groundY - 16 - hookY} rx={3} fill="#B47D4C" stroke={rim} strokeWidth={2.2} />
+              <rect x={postX - 10} y={hookY + 26} width={20} height={10} fill="#D9A441" />
+              <rect x={postX - 10} y={hookY + 42} width={20} height={10} fill="#0F766E" />
+              <path
+                d={`M ${skMain.rHand.x} ${skMain.rHand.y} L ${postX} ${hookY + 6} Q ${postX - curFacing * 14} ${hookY - 12} ${qx} ${hookY + 4} L ${qx} ${qy - 16}`}
+                fill="none"
+                stroke="#F7CE68"
+                strokeWidth={3}
+              />
+              <polygon points={`${qx},${qy - 18} ${qx + 18},${qy + 8} ${qx - 18},${qy + 8}`} fill="#B45309" stroke={rim} strokeWidth={2.2} />
+              <rect x={qx - 20} y={qy + 6} width={40} height={4.5} rx={1.5} fill="#F5C76B" stroke={rim} strokeWidth={1.6} />
+              <ellipse cx={qx} cy={qy - 2} rx={6} ry={8} fill="#FEF08A" opacity={(0.56 + 0.42 * hoistU) * glowBreath} />
+            </g>
+          );
+        })()}
+
 
         {/* Pass 17: C∞ warm brotherhood floor-bounce halo during reconcile_two_brothers & read_open_quran */}
         {(realAction === "reconcile_two_brothers" || realAction === "read_open_quran") && (() => {
