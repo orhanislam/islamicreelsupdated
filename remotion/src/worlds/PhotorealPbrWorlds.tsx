@@ -1274,7 +1274,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
             })()}
             {(() => {
               const pedKey = `${beat.world3d || ""}:${beat.realAction || ""}`;
-              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 27;
+              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 28;
               return (
                 <>
             {/* Pass 58: Symmetrical PBR Maragheh basalt & gilded brass mural quadrant pedestals framing sanctuary aisle */}
@@ -1765,6 +1765,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     color="#F59E0B"
                     emissive="#FDE047"
                     emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.04 + ai84)) * warmFlicker}
+                    metalness={0.88}
+                    roughness={0.16}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 85: Symmetrical PBR Nain carved gypsum stucco & gilded brass astrolabe ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 27 && [-2.90, 2.90].map((nx85, ni85) => (
+              <group key={`pass85-nain-astrolabe-${ni85}`} position={[nx85, 0, isStudy ? -4.80 : -6.12]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
+                  <meshStandardMaterial color="#D6C4A5" roughness={0.34} metalness={0.18} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.40 + ni85), Math.sin(tSec * 0.70 + ni85) * 0.46, 0]}>
+                  <torusGeometry args={[0.144, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F5C76B"
+                    emissive="#0D9488"
+                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.06 + ni85)) * warmFlicker}
                     metalness={0.88}
                     roughness={0.16}
                   />
