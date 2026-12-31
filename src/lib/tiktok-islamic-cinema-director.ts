@@ -1943,8 +1943,14 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(мардин.*часовник|воден.*часовник|артукид.*часовник)/iu.test(cl.text)
-                      ? "calibrate_mardin_water_clock_observatory"
+                    ? /(сивас.*слънч|сивас.*часовник|селджук.*меридиан)/iu.test(cl.text)
+                      ? "calibrate_sivas_sundial_observatory"
+                      : /(сивас.*кандил|гьок.*медресе|сивас.*тюркоаз)/iu.test(cl.text)
+                        ? "hoist_sivas_turquoise_qandil_sanctuary"
+                        : /(гардая.*мусхаф|гардая.*ръкопис|мзаб.*ръкопис)/iu.test(cl.text)
+                          ? "illuminate_ghardaia_manuscript_scriptorium"
+                          : /(мардин.*часовник|воден.*часовник|артукид.*часовник)/iu.test(cl.text)
+                            ? "calibrate_mardin_water_clock_observatory"
                       : /(мултан.*кандил|кашигар.*кандил|мултан.*кобалт)/iu.test(cl.text)
                         ? "hoist_multan_kashigari_qandil_sanctuary"
                         : /(харар.*мусхаф|харар.*ръкопис|акаци.*харар)/iu.test(cl.text)
@@ -2239,8 +2245,10 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(харар.*софр|харар.*кишр|харар.*гост|harar.*sofra)/iu.test(cl.text)
-                        ? "share_harar_qishr_dates_hospitality"
+                      ? /(ламу.*софр|ламу.*кахав|ламу.*гост|lamu.*sofra)/iu.test(cl.text)
+                        ? "share_lamu_clove_kahawa_hospitality"
+                        : /(харар.*софр|харар.*кишр|харар.*гост|harar.*sofra)/iu.test(cl.text)
+                          ? "share_harar_qishr_dates_hospitality"
                         : /(шингет.*софр|сахар.*чай|ментов.*чай.*шингет|шингет.*гост)/iu.test(cl.text)
                           ? "share_chinguetti_mint_tea_hospitality"
                         : /(маскат.*кахв|маскат.*лубан|оман.*фурм|халас.*фурм|кахв.*софр)/iu.test(cl.text)

@@ -1378,6 +1378,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {/* Pass 66: Symmetrical PBR Sivas Seljuk honey-limestone & gilded brass sundial pedestals framing sanctuary aisle */}
+            {[-2.78, 2.78].map((sx66, si66) => (
+              <group key={`pass66-sivas-sundial-${si66}`} position={[sx66, 0, isStudy ? -4.68 : -6.04]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
+                  <meshStandardMaterial color="#D6AE7B" roughness={0.38} metalness={0.14} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.07 * Math.sin(tSec * 1.36 + si66), Math.sin(tSec * 0.62 + si66) * 0.44, 0]}>
+                  <torusGeometry args={[0.138, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F7CE68"
+                    emissive="#14B8A6"
+                    emissiveIntensity={(0.36 + 0.12 * Math.sin(tSec * 2.00 + si66)) * warmFlicker}
+                    metalness={0.88}
+                    roughness={0.18}
+                  />
+                </mesh>
+              </group>
+            ))}
             {/* Pass 60: Symmetrical PBR Palermo cobalt-marble & gilded brass astrolabe pedestals framing sanctuary aisle */}
             {[-2.62, 2.62].map((tx60, ti60) => (
               <group key={`pass60-palermo-astrolabe-${ti60}`} position={[tx60, 0, isStudy ? -4.55 : -5.85]}>

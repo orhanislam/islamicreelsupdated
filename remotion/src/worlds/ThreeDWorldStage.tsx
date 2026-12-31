@@ -883,6 +883,30 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 66: Symmetrical low-poly Sivas pierced-brass & Gok Medrese turquoise-glass sanctuary qandil lanterns with C∞ pendulum sway */}
+        {[-2.74, 2.74].map((sx66, si66) => {
+          const qSway = Math.sin(tSec * 0.82 + si66 * 2.15) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.02 + si66 * 1.55);
+          return (
+            <group key={`pass66-sivas-qandil-${si66}`} position={[sx66, 2.28, -6.68]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.040, 0.090, 0.11, 6]} />
+                <meshStandardMaterial color="#D9A441" metalness={0.76} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.126, 0]} />
+                <meshStandardMaterial
+                  color="#2DD4BF"
+                  emissive="#0D9488"
+                  emissiveIntensity={0.98 * qGlow}
+                  metalness={0.26}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>

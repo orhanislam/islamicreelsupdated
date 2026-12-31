@@ -258,6 +258,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "illuminate_chinguetti_sahara_mushaf", "hoist_yazd_badgir_turquoise_qandil", "offer_chinguetti_mint_tea_dates_sofra",
   "calibrate_mardin_artuqid_water_clock", "pour_mardin_saffron_cardamom_dallah", "inlay_khiva_majolica_turquoise_tile",
   "illuminate_harar_acacia_manuscript", "hoist_multan_kashigari_cobalt_qandil", "offer_harar_spiced_qishr_dates_sofra",
+  "calibrate_sivas_seljuk_meridian_sundial", "pour_kashgar_jade_cardamom_samovar", "carve_lamu_coral_teak_lintel",
+  "illuminate_ghardaia_oasis_manuscript", "hoist_sivas_gok_medrese_qandil", "offer_lamu_clove_kahawa_dates_sofra",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [
