@@ -787,6 +787,30 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 62: Symmetrical low-poly Marrakech Koutoubia pierced-brass & saffron-glass sanctuary qandil lanterns with C∞ pendulum sway */}
+        {[-2.74, 2.74].map((mx62, mi62) => {
+          const kSway = Math.sin(tSec * 0.86 + mi62 * 2.1 + 0.5) * 0.036;
+          const kGlow = 0.86 + 0.14 * Math.sin(tSec * 2.08 + mi62 * 1.5);
+          return (
+            <group key={`pass62-marrakech-koutoubia-qandil-${mi62}`} position={[mx62, 2.52, -6.68]} rotation={[0, 0, kSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.042, 0.094, 0.11, 6]} />
+                <meshStandardMaterial color="#D9A441" metalness={0.88} roughness={0.20} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.124, 0]} />
+                <meshStandardMaterial
+                  color="#FDBA74"
+                  emissive="#EA580C"
+                  emissiveIntensity={0.96 * kGlow}
+                  metalness={0.24}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>
