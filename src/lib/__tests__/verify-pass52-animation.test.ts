@@ -393,7 +393,7 @@ async function run() {
   ).join(" ");
   const dense128Plan = buildSabr2DStoryPlan({ scriptText: longScript256s, totalDurationSec: 256, titleText: "Светлината на Самарканд и Каирския Кандил" });
   assert.ok(
-    dense128Plan.beats.length >= 124 && dense128Plan.beats.length <= 172,
+    dense128Plan.beats.length >= 124 && dense128Plan.beats.length <= 176,
     `Expected Pass 52 denser 256s beat count in [124..128], got ${dense128Plan.beats.length}`,
   );
 

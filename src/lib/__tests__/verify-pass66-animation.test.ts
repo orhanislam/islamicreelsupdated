@@ -432,7 +432,7 @@ async function run() {
   ).join(" ");
   const dense168Plan = buildSabr2DStoryPlan({ scriptText: longScript336s, totalDurationSec: 336, titleText: "Светлината на Хива, Тарим, Севиля и Лахор" });
   assert.ok(
-    dense168Plan.beats.length >= 165 && dense168Plan.beats.length <= 172,
+    dense168Plan.beats.length >= 165 && dense168Plan.beats.length <= 176,
     `Expected Pass 66 denser 336s beat count in [165..172], got ${dense168Plan.beats.length}`,
   );
 

@@ -386,7 +386,7 @@ async function run() {
   ).join(" ");
   const dense120Plan = buildSabr2DStoryPlan({ scriptText: longScript240s, totalDurationSec: 240, titleText: "Светлината на Феския Октаграм" });
   assert.ok(
-    dense120Plan.beats.length >= 114 && dense120Plan.beats.length <= 172,
+    dense120Plan.beats.length >= 114 && dense120Plan.beats.length <= 176,
     `Expected Pass 50 denser 240s beat count in [114..132], got ${dense120Plan.beats.length}`,
   );
 

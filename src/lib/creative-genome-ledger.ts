@@ -180,7 +180,9 @@ export type DawahLightingMoodId =
   | "khiva_majolica_turquoise_twilight"
   | "tarim_hadrami_amber_fajr"
   | "sivas_gok_medrese_turquoise_fajr"
-  | "zabid_lime_plaster_maghrib_gold";
+  | "zabid_lime_plaster_maghrib_gold"
+  | "samarra_malwiya_alabaster_dusk"
+  | "kilwa_coral_emerald_twilight";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -385,6 +387,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "tarim_hadrami_amber_fajr",
   "sivas_gok_medrese_turquoise_fajr",
   "zabid_lime_plaster_maghrib_gold",
+  "samarra_malwiya_alabaster_dusk",
+  "kilwa_coral_emerald_twilight",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -3020,6 +3024,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.26,
     warmthShift: 0.25,
   },
+  samarra_malwiya_alabaster_dusk: {
+    id: "samarra_malwiya_alabaster_dusk",
+    labelBg: "Самара Малвия Алабастров Здрач",
+    skyTopTint: "#081226",
+    skyBottomTint: "#1E3A8A",
+    accentGlow: "#F7CE68",
+    shadowTint: "#040814",
+    fogColor: "rgba(56, 189, 248, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.24,
+    warmthShift: 0.18,
+  },
+  kilwa_coral_emerald_twilight: {
+    id: "kilwa_coral_emerald_twilight",
+    labelBg: "Килуа Коралов Изумруден Сумрак",
+    skyTopTint: "#06141C",
+    skyBottomTint: "#047857",
+    accentGlow: "#FDE68A",
+    shadowTint: "#030B10",
+    fogColor: "rgba(16, 185, 129, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.24,
+    warmthShift: 0.22,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -3345,7 +3375,10 @@ export type CinemaTransitionId =
   | "tarim_hadrami_folio_unfurl"
   | "rayy_sextant_meridian_iris"
   | "zanzibar_coral_arch_emerald_veil"
-  | "sivas_gok_medrese_star_unfurl";
+  | "sivas_gok_medrese_star_unfurl"
+  | "samarra_malwiya_spiral_iris"
+  | "kilwa_coral_dome_emerald_veil"
+  | "balkh_lapis_octagon_unfurl";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -3602,6 +3635,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "rayy_sextant_meridian_iris",
   "zanzibar_coral_arch_emerald_veil",
   "sivas_gok_medrese_star_unfurl",
+  "samarra_malwiya_spiral_iris",
+  "kilwa_coral_dome_emerald_veil",
+  "balkh_lapis_octagon_unfurl",
 ] as const;
 
 export interface ShotVisualDNA {

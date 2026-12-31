@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "samarra_malwiya_spiral_iris" ||
+    transition === "kilwa_coral_dome_emerald_veil" ||
+    transition === "balkh_lapis_octagon_unfurl"
+  ) {
+    base = 1.600; // 96 intermediate frames @ 60fps for Pass 68 Samarra Malwiya spiral iris, Kilwa coral dome emerald veil & Balkh lapis octagon unfurl
+  } else if (
     transition === "rayy_sextant_meridian_iris" ||
     transition === "zanzibar_coral_arch_emerald_veil" ||
     transition === "sivas_gok_medrese_star_unfurl"

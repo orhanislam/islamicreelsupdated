@@ -432,7 +432,7 @@ async function run() {
   ).join(" ");
   const dense164Plan = buildSabr2DStoryPlan({ scriptText: longScript328s, totalDurationSec: 328, titleText: "Светлината на Хива, Мардин, Мултан и Харар" });
   assert.ok(
-    dense164Plan.beats.length >= 161 && dense164Plan.beats.length <= 172,
+    dense164Plan.beats.length >= 161 && dense164Plan.beats.length <= 176,
     `Expected Pass 65 denser 328s beat count in [161..164], got ${dense164Plan.beats.length}`,
   );
 

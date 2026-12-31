@@ -433,7 +433,7 @@ async function run() {
   ).join(" ");
   const dense172Plan = buildSabr2DStoryPlan({ scriptText: longScript344s, totalDurationSec: 344, titleText: "Светлината на Рей, Сивас, Забид и Занзибар" });
   assert.ok(
-    dense172Plan.beats.length >= 169 && dense172Plan.beats.length <= 172,
+    dense172Plan.beats.length >= 169 && dense172Plan.beats.length <= 176,
     `Expected Pass 67 denser 344s beat count in [169..172], got ${dense172Plan.beats.length}`,
   );
 
