@@ -1274,7 +1274,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
             })()}
             {(() => {
               const pedKey = `${beat.world3d || ""}:${beat.realAction || ""}`;
-              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 22;
+              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 23;
               return (
                 <>
             {/* Pass 58: Symmetrical PBR Maragheh basalt & gilded brass mural quadrant pedestals framing sanctuary aisle */}
@@ -1689,6 +1689,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     color="#38BDF8"
                     emissive="#F5C76B"
                     emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.00 + bi79)) * warmFlicker}
+                    metalness={0.88}
+                    roughness={0.16}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 80: Symmetrical PBR Plovdiv Dzhumaya carved limestone & gilded bronze solar sundial ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 22 && [-2.88, 2.88].map((px80, pi80) => (
+              <group key={`pass80-plovdiv-sundial-${pi80}`} position={[px80, 0, isStudy ? -4.78 : -6.10]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
+                  <meshStandardMaterial color="#D6C5A9" roughness={0.36} metalness={0.20} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.36 + pi80), Math.sin(tSec * 0.66 + pi80) * 0.46, 0]}>
+                  <torusGeometry args={[0.142, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F5C76B"
+                    emissive="#10B981"
+                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.02 + pi80)) * warmFlicker}
                     metalness={0.88}
                     roughness={0.16}
                   />

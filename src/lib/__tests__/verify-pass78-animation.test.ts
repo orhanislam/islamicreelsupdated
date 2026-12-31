@@ -441,8 +441,8 @@ async function run() {
   ).join(" ");
   const dense216Plan = buildSabr2DStoryPlan({ scriptText: longScript432s, totalDurationSec: 432, titleText: "Светлината на Туркестан, Казан, Джене и Голконда" });
   assert.ok(
-    dense216Plan.beats.length >= 213 && dense216Plan.beats.length <= 220,
-    `Expected Pass 78 denser 432s beat count in [213..220], got ${dense216Plan.beats.length}`,
+    dense216Plan.beats.length >= 213 && dense216Plan.beats.length <= 224,
+    `Expected Pass 78 denser 432s beat count in [213..224], got ${dense216Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
