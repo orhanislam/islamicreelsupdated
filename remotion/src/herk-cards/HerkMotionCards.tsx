@@ -1106,6 +1106,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               {/* Pass 91: C∞ Tetovo painted-amber & Mandu terracotta-gold shamsa filigree diamond crest harmonized with palette accent */}
               {/* Pass 92: C∞ Ruse copper-hazelnut & Sinop turquoise shamsa filigree diamond crest harmonized with palette accent */}
               {/* Pass 93: C∞ Samokov Bayrakli copper-amber & Gulbarga sandstone-gold shamsa filigree diamond crest harmonized with palette accent */}
+              {/* Pass 94: C∞ Kyustendil copper-walnut & Urfa turquoise shamsa filigree diamond crest harmonized with palette accent */}
               <div
                 aria-hidden="true"
                 style={{

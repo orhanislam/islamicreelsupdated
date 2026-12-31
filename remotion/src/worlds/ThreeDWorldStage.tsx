@@ -702,7 +702,7 @@ const SceneContents: React.FC<{
 
         {(() => {
           const outerLanternKey = `${world}:${cameraMove}:${palette.accent || ""}`;
-          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 36;
+          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 37;
           return (
             <>
         {/* Pass 58: Symmetrical low-poly Al-Quds pierced-brass & olive-glass sanctuary qandil lanterns with C∞ pendulum sway */}
@@ -1543,6 +1543,29 @@ const SceneContents: React.FC<{
               <mesh position={[0, 0.15, 0]}>
                 <cylinderGeometry args={[0.042, 0.092, 0.11, 6]} />
                 <meshStandardMaterial color="#B45309" metalness={0.82} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.135, 0]} />
+                <meshStandardMaterial
+                  color="#059669"
+                  emissive="#34D399"
+                  emissiveIntensity={0.98 * qGlow}
+                  metalness={0.32}
+                  roughness={0.16}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+        {/* Pass 94: Symmetrical low-poly Tozeur pierced-brass & ochre-emerald oasis qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 36 && [-2.90, 2.90].map((tx94, ti94) => {
+          const qSway = Math.sin(tSec * 0.89 + ti94 * 2.48) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.18 + ti94 * 1.76);
+          return (
+            <group key={`pass94-tozeur-qandil-${ti94}`} position={[tx94, 2.44, -6.88]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.042, 0.092, 0.11, 6]} />
+                <meshStandardMaterial color="#CA8A4A" metalness={0.82} roughness={0.22} />
               </mesh>
               <mesh>
                 <octahedronGeometry args={[0.135, 0]} />
