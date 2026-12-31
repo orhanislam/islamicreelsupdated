@@ -266,6 +266,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "illuminate_ghardaia_oasis_manuscript", "hoist_sivas_gok_medrese_qandil", "offer_lamu_clove_kahawa_dates_sofra",
   "calibrate_samarra_malwiya_azimuth_dial", "pour_amasya_tin_copper_sage_samovar", "inlay_balkh_lapis_octagon_tile",
   "illuminate_balkh_kufic_mushaf", "hoist_kilwa_coral_dome_qandil", "offer_kilwa_spiced_clove_qahwa_sofra",
+  "calibrate_qazvin_celestial_meridian_ring", "pour_mostar_hammered_copper_linden_ibrik", "inlay_tunis_zaytuna_cobalt_star_tile",
+  "illuminate_ghadames_oasis_parchment_mushaf", "hoist_tunis_zaytuna_courtyard_qandil", "offer_mostar_walnut_baklava_tea_sofra",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [

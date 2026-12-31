@@ -1082,19 +1082,21 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               {/* Pass 67: C∞ Zanzibar coral-emerald & Rayy sapphire-gold shamsa filigree diamond accent */}
               {/* Pass 68: C∞ Lamu clove-gold & Ghardaia oasis-sand shamsa filigree diamond accent */}
               {/* Pass 69: C∞ Kilwa emerald-gold & Samarra alabaster-sapphire shamsa filigree diamond accent */}
+              {/* Pass 70: C∞ Tunis emerald-gold & Ghadames pearl-amber shamsa filigree diamond accent */}
               <div
                 aria-hidden="true"
                 style={{
                   position: "absolute",
                   bottom: 3.5,
                   left: "50%",
-                  width: 7.5,
-                  height: 7.5,
+                  width: 8,
+                  height: 8,
                   borderRadius: 1.5,
-                  background: `linear-gradient(135deg, #14B8A6 0%, ${palette.accent || "#FEF08A"} 50%, #D97706 100%)`,
-                  boxShadow: `0 0 13px rgba(245, 199, 107, ${(0.58 * statSheenEnv).toFixed(3)})`,
+                  border: "1px solid rgba(254, 249, 195, 0.52)",
+                  background: `linear-gradient(135deg, #0D9488 0%, ${palette.accent || "#FEF08A"} 50%, #D97706 100%)`,
+                  boxShadow: `0 0 14px rgba(245, 199, 107, ${(0.60 * statSheenEnv).toFixed(3)})`,
                   transform: `translateX(-50%) rotate(45deg) scale(${(0.74 + 0.26 * statSheenEnv).toFixed(3)})`,
-                  opacity: (0.54 + 0.30 * statSheenEnv).toFixed(3),
+                  opacity: (0.56 + 0.30 * statSheenEnv).toFixed(3),
                   pointerEvents: "none",
                 }}
               />

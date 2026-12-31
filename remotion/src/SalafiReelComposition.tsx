@@ -188,6 +188,8 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
               `radial-gradient(ellipse 70% 20% at 50% 36%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "16, 185, 129" : "217, 119, 6"}, ${(0.044 + 0.013 * Math.sin(tSec * 0.99 + 0.5)).toFixed(3)}) 0%, rgba(254, 240, 138, ${(0.022 + 0.007 * Math.cos(tSec * 0.87 + 0.4)).toFixed(3)}) 48%, transparent 76%)`,
               /* Pass 69: World-aware C∞ Samarra alabaster-sapphire & Kilwa sea-emerald sanctuary vault rim elevating 3D/2D contrast (single-active anti-washout selector) */
               `radial-gradient(ellipse 70% 20% at 50% 36%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "56, 189, 248" : "16, 185, 129"}, ${(0.044 + 0.013 * Math.sin(tSec * 1.00 + 0.7)).toFixed(3)}) 0%, rgba(253, 224, 132, ${(0.022 + 0.007 * Math.cos(tSec * 0.88 + 0.5)).toFixed(3)}) 48%, transparent 76%)`,
+              /* Pass 70: World-aware C∞ Qazvin cobalt-gold & Mostar emerald-amber sanctuary vault rim elevating 3D/2D contrast (single-active anti-washout selector) */
+              `radial-gradient(ellipse 70% 20% at 50% 36%, rgba(${activeBeat.world3d === "starlit_pillars_3d" ? "59, 130, 246" : "13, 148, 136"}, ${(0.045 + 0.013 * Math.sin(tSec * 1.01 + 0.6)).toFixed(3)}) 0%, rgba(245, 199, 107, ${(0.023 + 0.007 * Math.cos(tSec * 0.89 + 0.4)).toFixed(3)}) 48%, transparent 76%)`,
             ];
             const activeHeritageRim = heritageVaultRims[activeBeatIdx % heritageVaultRims.length];
             return [
