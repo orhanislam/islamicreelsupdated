@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 0.71s) or exceed max 192 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 0.70s) or exceed max 196 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -856,8 +856,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 192;
-    const isTooShort = shortestDur < 0.71;
+    const needTrim = slices.length > 196;
+    const isTooShort = shortestDur < 0.70;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
 
@@ -1857,6 +1857,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "illuminate_kano_indigo_manuscript", prop: "kano_acacia_sahel_lectern" },
     { action: "hoist_meknes_bab_mansour_qandil", prop: "meknes_emerald_arch_qandil_winch" },
     { action: "offer_kano_ginger_dates_sofra", prop: "kano_woven_acacia_hospitality_sofra" },
+    { action: "calibrate_divrigi_carved_sandstone_sundial", prop: "divrigi_carved_sandstone_sundial_plinth" },
+    { action: "pour_shibam_earthen_spiced_qishr_dallah", prop: "shibam_lime_plaster_qishr_dallah_stand" },
+    { action: "inlay_djerba_turquoise_courtyard_arch_tile", prop: "djerba_whitewashed_turquoise_tile_bench" },
+    { action: "illuminate_djerba_whitewashed_mushaf_lectern", prop: "djerba_olivewood_courtyard_lectern" },
+    { action: "hoist_nablus_olive_glass_sanctuary_qandil", prop: "nablus_limestone_olive_qandil_winch" },
+    { action: "offer_shibam_date_honey_qishr_sofra", prop: "shibam_tamarisk_date_honey_sofra" },
     { action: "calibrate_ghazni_marble_celestial_astrolabe", prop: "ghazni_carved_marble_astrolabe_plinth" },
     { action: "pour_diriyah_brass_cardamom_dallah", prop: "diriyah_najdi_brass_dallah_stand" },
     { action: "inlay_tetouan_turquoise_zellij_panel", prop: "tetouan_carved_cedar_zellij_bench" },
@@ -3835,6 +3841,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "hoist_meknes_bab_mansour_qandil", prop: "meknes_emerald_arch_qandil_winch" };
   } else if (/(кано.*софр|кано.*джинджиф|кано.*фурм|kano.*sofra)/iu.test(low)) {
     semanticCandidate = { action: "offer_kano_ginger_dates_sofra", prop: "kano_woven_acacia_hospitality_sofra" };
+  } else if (/(дивриги.*часов|дивриги.*пясъч|дивриги.*слънч|divrigi.*sundial)/iu.test(low)) {
+    semanticCandidate = { action: "calibrate_divrigi_carved_sandstone_sundial", prop: "divrigi_carved_sandstone_sundial_plinth" };
+  } else if (/(шибам.*далла|шибам.*кишр.*чай|шибам.*налив|shibam.*dallah)/iu.test(low)) {
+    semanticCandidate = { action: "pour_shibam_earthen_spiced_qishr_dallah", prop: "shibam_lime_plaster_qishr_dallah_stand" };
+  } else if (/(джерб.*плоч|джерб.*тюркоаз|джерб.*арк|djerba.*tile)/iu.test(low)) {
+    semanticCandidate = { action: "inlay_djerba_turquoise_courtyard_arch_tile", prop: "djerba_whitewashed_turquoise_tile_bench" };
+  } else if (/(джерб.*мусхаф|джерб.*ръкопис|джерб.*аналой|djerba.*mushaf)/iu.test(low)) {
+    semanticCandidate = { action: "illuminate_djerba_whitewashed_mushaf_lectern", prop: "djerba_olivewood_courtyard_lectern" };
+  } else if (/(наблус.*кандил|маслинов.*кандил.*наблус|nablus.*qandil)/iu.test(low)) {
+    semanticCandidate = { action: "hoist_nablus_olive_glass_sanctuary_qandil", prop: "nablus_limestone_olive_qandil_winch" };
+  } else if (/(шибам.*софр|шибам.*фурм|шибам.*мед|shibam.*sofra)/iu.test(low)) {
+    semanticCandidate = { action: "offer_shibam_date_honey_qishr_sofra", prop: "shibam_tamarisk_date_honey_sofra" };
   } else if (/(газни.*астролаб|газни.*мрамор|газни.*меридиан|ghazni.*astrolabe)/iu.test(low)) {
     semanticCandidate = { action: "calibrate_ghazni_marble_celestial_astrolabe", prop: "ghazni_carved_marble_astrolabe_plinth" };
   } else if (/(дирия.*дала|дирия.*кафе|дирия.*кардамон|diriyah.*dallah)/iu.test(low)) {
@@ -5302,6 +5320,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "illuminate_kano_indigo_manuscript",
   "hoist_meknes_bab_mansour_qandil",
   "offer_kano_ginger_dates_sofra",
+  "calibrate_divrigi_carved_sandstone_sundial",
+  "pour_shibam_earthen_spiced_qishr_dallah",
+  "inlay_djerba_turquoise_courtyard_arch_tile",
+  "illuminate_djerba_whitewashed_mushaf_lectern",
+  "hoist_nablus_olive_glass_sanctuary_qandil",
+  "offer_shibam_date_honey_qishr_sofra",
   "calibrate_ghazni_marble_celestial_astrolabe",
   "pour_diriyah_brass_cardamom_dallah",
   "inlay_tetouan_turquoise_zellij_panel",
@@ -6110,6 +6134,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "balkh_lapis_astrolabe_iris",
     "meknes_zellij_arch_veil",
     "amasya_timber_lattice_unfurl",
+    "divrigi_sandstone_portal_iris",
+    "nablus_olive_arch_veil",
+    "djerba_turquoise_lattice_unfurl",
     "ghazni_marble_octagram_iris",
     "tetouan_zellij_horseshoe_veil",
     "diriyah_najdi_crenellation_unfurl",

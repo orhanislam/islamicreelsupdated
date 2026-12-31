@@ -1949,6 +1949,12 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "hoist_tetouan_turquoise_qandil_sanctuary"
                         : /(сохар.*мусхаф|сохар.*ръкопис|сохар.*аналой)/iu.test(cl.text)
                           ? "illuminate_sohar_maritime_scriptorium"
+                          : /(дивриги.*часов|дивриги.*пясъч|дивриги.*слънч)/iu.test(cl.text)
+                      ? "calibrate_divrigi_sunportal_observatory"
+                      : /(наблус.*кандил|маслинов.*кандил.*наблус|наблус.*арк)/iu.test(cl.text)
+                        ? "hoist_nablus_olive_qandil_sanctuary"
+                        : /(джерб.*мусхаф|джерб.*ръкопис|джерб.*аналой)/iu.test(cl.text)
+                          ? "illuminate_djerba_courtyard_scriptorium"
                           : /(балх.*астролаб|балх.*лапис|балх.*меридиан)/iu.test(cl.text)
                       ? "calibrate_balkh_astrolabe_observatory"
                       : /(мекнес.*кандил|баб.*мансур.*кандил|мекнес.*зелидж)/iu.test(cl.text)
@@ -2283,6 +2289,8 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(сохар.*софр|сохар.*халв|сохар.*гост|sohar.*sofra)/iu.test(cl.text)
                         ? "share_sohar_halwa_kahwa_hospitality"
+                        : /(шибам.*софр|шибам.*кишр|шибам.*гост|shibam.*sofra)/iu.test(cl.text)
+                        ? "share_shibam_qishr_dates_hospitality"
                         : /(кано.*софр|кано.*джинджиф|кано.*гост|kano.*sofra)/iu.test(cl.text)
                         ? "share_kano_ginger_dates_hospitality"
                         : /(мостар.*софр|мостар.*баклав|мостар.*гост|mostar.*sofra)/iu.test(cl.text)

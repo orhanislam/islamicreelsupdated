@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "tetouan_zellij_horseshoe_veil" ||
     transition === "diriyah_najdi_crenellation_unfurl"
   ) {
-    base = 1.733; // 104 intermediate frames @ 60fps for Pass 72 Ghazni marble octagram iris, Tetouan zellij horseshoe veil & Diriyah Najdi crenellation unfurl
+    base = 1.767; // 106 intermediate frames @ 60fps for Pass 73 Ghazni marble octagram iris, Tetouan zellij horseshoe veil & Diriyah Najdi crenellation unfurl
+  } else if (
+    transition === "divrigi_sandstone_portal_iris" ||
+    transition === "nablus_olive_arch_veil" ||
+    transition === "djerba_turquoise_lattice_unfurl"
+  ) {
+    base = 1.733; // 104 intermediate frames @ 60fps for Pass 72 Divriği sandstone portal iris, Nablus olive arch veil & Djerba turquoise lattice unfurl
   } else if (
     transition === "balkh_lapis_astrolabe_iris" ||
     transition === "meknes_zellij_arch_veil" ||

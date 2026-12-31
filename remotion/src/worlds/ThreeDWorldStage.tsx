@@ -416,7 +416,8 @@ const SceneContents: React.FC<{
         })}
 
         {(() => {
-          const midLanternSlot = Math.abs(world.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 47)) % 11;
+          const midLanternKey = `${world}:${cameraMove}:${palette.accent || ""}`;
+          const midLanternSlot = Math.abs(midLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 47)) % 11;
           return (
             <>
         {/* Pass 47: Low-poly suspended Cordoba alabaster-and-bronze horseshoe sanctuary sconces with C∞ pendulum breath */}
@@ -699,7 +700,8 @@ const SceneContents: React.FC<{
         })()}
 
         {(() => {
-          const outerLanternSlot = Math.abs(world.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 15;
+          const outerLanternKey = `${world}:${cameraMove}:${palette.accent || ""}`;
+          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 16;
           return (
             <>
         {/* Pass 58: Symmetrical low-poly Al-Quds pierced-brass & olive-glass sanctuary qandil lanterns with C∞ pendulum sway */}
@@ -1037,12 +1039,36 @@ const SceneContents: React.FC<{
           );
         })}
 
-        {/* Pass 72: Symmetrical low-poly Tetouan Andalusian pierced-brass & turquoise-zellij sanctuary qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
-        {outerLanternSlot === 14 && [-2.74, 2.74].map((tx72, ti72) => {
-          const qSway = Math.sin(tSec * 0.82 + ti72 * 2.20) * 0.036;
-          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.00 + ti72 * 1.54);
+        {/* Pass 72: Symmetrical low-poly Nablus pierced-brass & olive-emerald glass sanctuary qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 14 && [-2.70, 2.70].map((nx72, ni72) => {
+          const qSway = Math.sin(tSec * 0.82 + ni72 * 2.16) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.00 + ni72 * 1.54);
           return (
-            <group key={`pass72-tetouan-qandil-${ti72}`} position={[tx72, 2.32, -6.66]} rotation={[0, 0, qSway]}>
+            <group key={`pass72-nablus-olive-qandil-${ni72}`} position={[nx72, 2.30, -6.62]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.041, 0.092, 0.11, 6]} />
+                <meshStandardMaterial color="#D9A441" metalness={0.78} roughness={0.20} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.126, 0]} />
+                <meshStandardMaterial
+                  color="#A3E635"
+                  emissive="#4D7C0F"
+                  emissiveIntensity={0.98 * qGlow}
+                  metalness={0.26}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
+        {/* Pass 73: Symmetrical low-poly Tetouan Andalusian pierced-brass & turquoise-zellij sanctuary qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 15 && [-2.74, 2.74].map((tx73, ti73) => {
+          const qSway = Math.sin(tSec * 0.82 + ti73 * 2.20) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.00 + ti73 * 1.54);
+          return (
+            <group key={`pass73-tetouan-qandil-${ti73}`} position={[tx73, 2.32, -6.66]} rotation={[0, 0, qSway]}>
               <mesh position={[0, 0.15, 0]}>
                 <cylinderGeometry args={[0.041, 0.091, 0.11, 6]} />
                 <meshStandardMaterial color="#D9A441" metalness={0.80} roughness={0.20} />
