@@ -1943,7 +1943,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(пловдив.*слънчев|джумая.*слънчев|пловдив.*часовник)/iu.test(cl.text)
+                    ? /(разград.*слънчев|ибрахим.*слънчев|разград.*часовник)/iu.test(cl.text)
+                      ? "calibrate_razgrad_ibrahim_observatory"
+                      : /(ачех.*кандил|ачех.*камфор|суматра.*кандил)/iu.test(cl.text)
+                        ? "hoist_aceh_camphor_qandil_sanctuary"
+                        : /(шефшауен.*мусхаф|шефшауен.*кедър|риф.*мусхаф)/iu.test(cl.text)
+                          ? "illuminate_chefchaouen_cedar_scriptorium"
+                          : /(пловдив.*слънчев|джумая.*слънчев|пловдив.*часовник)/iu.test(cl.text)
                       ? "calibrate_plovdiv_dzhumaya_observatory"
                       : /(малака.*кандил|малака.*тик|малайск.*кандил)/iu.test(cl.text)
                         ? "hoist_malacca_teak_qandil_sanctuary"
@@ -2341,7 +2347,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(пловдив.*софр|пловдив.*баклав|пловдив.*орех|plovdiv.*sofra)/iu.test(cl.text)
+                      ? /(разград.*софр|разград.*халв|разград.*орех|razgrad.*sofra)/iu.test(cl.text)
+                        ? "share_razgrad_walnut_halva_hospitality"
+                        : /(пловдив.*софр|пловдив.*баклав|пловдив.*орех|plovdiv.*sofra)/iu.test(cl.text)
                         ? "share_plovdiv_walnut_baklava_hospitality"
                         : /(сафранболу.*софр|сафранболу.*джезв|сафранболу.*локум|safranbolu.*sofra)/iu.test(cl.text)
                         ? "share_safranbolu_saffron_lokum_hospitality"

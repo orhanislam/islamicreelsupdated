@@ -210,7 +210,9 @@ export type DawahLightingMoodId =
   | "shakhrisabz_majolica_gold_twilight"
   | "jeddah_coral_roshan_sanctuary"
   | "plovdiv_dzhumaya_balkan_amber_dusk"
-  | "malacca_strait_jade_monsoon_fajr";
+  | "malacca_strait_jade_monsoon_fajr"
+  | "razgrad_travertine_amber_dawn"
+  | "chefchaouen_rif_indigo_twilight";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -445,6 +447,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "jeddah_coral_roshan_sanctuary",
   "plovdiv_dzhumaya_balkan_amber_dusk",
   "malacca_strait_jade_monsoon_fajr",
+  "razgrad_travertine_amber_dawn",
+  "chefchaouen_rif_indigo_twilight",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -3470,6 +3474,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.18,
     warmthShift: 0.17,
   },
+  razgrad_travertine_amber_dawn: {
+    id: "razgrad_travertine_amber_dawn",
+    labelBg: "Разград Травертинова Кехлибарена Зора",
+    skyTopTint: "#101828",
+    skyBottomTint: "#34423C",
+    accentGlow: "#F5C76B",
+    shadowTint: "#070C14",
+    fogColor: "rgba(245, 199, 107, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.20,
+    warmthShift: 0.22,
+  },
+  chefchaouen_rif_indigo_twilight: {
+    id: "chefchaouen_rif_indigo_twilight",
+    labelBg: "Шефшауен Риф Индигов Здрач",
+    skyTopTint: "#07142B",
+    skyBottomTint: "#173D74",
+    accentGlow: "#38BDF8",
+    shadowTint: "#030916",
+    fogColor: "rgba(56, 189, 248, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.20,
+    warmthShift: 0.14,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -3840,7 +3870,10 @@ export type CinemaTransitionId =
   | "jeddah_roshan_teak_lattice_unfurl"
   | "plovdiv_dzhumaya_solar_iris"
   | "malacca_teak_jade_veil"
-  | "lucknow_imambara_marble_unfurl";
+  | "lucknow_imambara_marble_unfurl"
+  | "razgrad_ibrahim_solar_iris"
+  | "aceh_camphor_emerald_veil"
+  | "ahmedabad_jaali_sandstone_unfurl";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -4142,6 +4175,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "plovdiv_dzhumaya_solar_iris",
   "malacca_teak_jade_veil",
   "lucknow_imambara_marble_unfurl",
+  "razgrad_ibrahim_solar_iris",
+  "aceh_camphor_emerald_veil",
+  "ahmedabad_jaali_sandstone_unfurl",
 ] as const;
 
 export interface ShotVisualDNA {

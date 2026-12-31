@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "razgrad_ibrahim_solar_iris" ||
+    transition === "aceh_camphor_emerald_veil" ||
+    transition === "ahmedabad_jaali_sandstone_unfurl"
+  ) {
+    base = 2.1; // 126 intermediate frames @ 60fps for Pass 83 Razgrad Ibrahim solar iris, Aceh camphor-emerald veil & Ahmedabad jaali sandstone unfurl
+  } else if (
     transition === "plovdiv_dzhumaya_solar_iris" ||
     transition === "malacca_teak_jade_veil" ||
     transition === "lucknow_imambara_marble_unfurl"
