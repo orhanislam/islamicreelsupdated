@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "kayseri_seljuk_octagram_iris" ||
+    transition === "bijapur_basalt_dome_veil" ||
+    transition === "sousse_ribat_limestone_unfurl"
+  ) {
+    base = 1.900; // 114 intermediate frames @ 60fps for Pass 77 Kayseri Seljuk octagram iris, Bijapur basalt dome veil & Sousse ribat limestone unfurl
+  } else if (
     transition === "diyarbakir_ablaq_octagram_iris" ||
     transition === "thatta_kashi_cobalt_veil" ||
     transition === "agadez_sahel_lattice_unfurl"
