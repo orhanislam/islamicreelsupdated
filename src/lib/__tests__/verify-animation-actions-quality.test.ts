@@ -308,6 +308,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "illuminate_vidin_library_mushaf", "hoist_xian_celadon_sanctuary_qandil", "offer_vidin_walnut_baklava_sofra",
   "calibrate_silistra_danube_sundial", "pour_tokat_copper_kahwa_ibrik", "inlay_tokat_gok_medrese_tile",
   "illuminate_semnan_jameh_mushaf", "hoist_mahdia_sanctuary_qandil", "offer_silistra_walnut_halva_sofra",
+  "calibrate_ruse_danube_sundial", "pour_sinop_pervane_copper_ibrik", "inlay_sinop_alaeddin_tile",
+  "illuminate_termez_hadith_mushaf", "hoist_taroudant_sanctuary_qandil", "offer_ruse_hazelnut_baklava_sofra",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [

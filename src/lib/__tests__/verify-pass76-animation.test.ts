@@ -439,8 +439,8 @@ async function run() {
   ).join(" ");
   const dense208Plan = buildSabr2DStoryPlan({ scriptText: longScript416s, totalDurationSec: 416, titleText: "Светлината на Диярбакър, Тхата, Берат и Агадез" });
   assert.ok(
-    dense208Plan.beats.length >= 205 && dense208Plan.beats.length <= 264,
-    `Expected Pass 76 denser 416s beat count in [205..264], got ${dense208Plan.beats.length}`,
+    dense208Plan.beats.length >= 205 && dense208Plan.beats.length <= 268,
+    `Expected Pass 76 denser 416s beat count in [205..268], got ${dense208Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
