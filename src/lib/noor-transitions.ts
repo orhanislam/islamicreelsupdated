@@ -179,11 +179,13 @@ export type NoorTransitionKind =
   | "rabat_hassan_arch_curtain"
   | "ahmadabad_jali_chandelier_bloom"
   | "ohrid_saffron_arch_curtain"
+  | "turpan_ochre_qandil_bloom"
+  | "skopje_mustafa_arch_curtain"
   | "aceh_emerald_qandil_bloom"
   | "chefchaouen_indigo_arch_curtain";
 
 /**
- * Resolves silky 28-134 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-136 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -196,7 +198,12 @@ export function resolveNoorTransitionDurationSec(
     kind === "aceh_emerald_qandil_bloom" ||
     kind === "chefchaouen_indigo_arch_curtain"
   ) {
-    base = 2.233; // 134 intermediate frames @ 60fps for Pass 84 Aceh emerald qandil bloom & Chefchaouen indigo arch curtain
+    base = 2.267; // 136 intermediate frames @ 60fps for Pass 85 Aceh emerald qandil bloom & Chefchaouen indigo arch curtain
+  } else if (
+    kind === "turpan_ochre_qandil_bloom" ||
+    kind === "skopje_mustafa_arch_curtain"
+  ) {
+    base = 2.233; // 134 intermediate frames @ 60fps for Pass 84 Turpan ochre qandil bloom & Skopje Mustafa Pasha arch curtain
   } else if (
     kind === "ahmadabad_jali_chandelier_bloom" ||
     kind === "ohrid_saffron_arch_curtain"
@@ -651,6 +658,8 @@ export function pickTransitionKind(
   "rabat_hassan_arch_curtain",
   "ahmadabad_jali_chandelier_bloom",
   "ohrid_saffron_arch_curtain",
+  "turpan_ochre_qandil_bloom",
+  "skopje_mustafa_arch_curtain",
   "aceh_emerald_qandil_bloom",
   "chefchaouen_indigo_arch_curtain",
       "alhambra_cobalt_qandil_bloom",
@@ -8772,6 +8781,102 @@ export function renderShotTransition(params: {
     return;
   }
 
+
+  if (kind === "turpan_ochre_qandil_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.64;
+    const rad = maxR * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceTurpanStar = (r: number) => {
+      const pts = 24;
+      ctx.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2 - Math.PI * 0.5 + ease * 0.30;
+        const rr = i % 2 === 0 ? r : r * 0.78;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceTurpanStar(rad);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#0D9488", pulse * 0.54);
+      ctx.lineWidth = 18;
+      traceTurpanStar(rad);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#D97706", pulse * 0.44);
+      ctx.lineWidth = 10;
+      traceTurpanStar(rad * 0.94);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FDE047", pulse * 0.76);
+      ctx.lineWidth = 5.5;
+      traceTurpanStar(rad * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "skopje_mustafa_arch_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.66 * ease;
+    const halfH = H * 0.66 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceSkopjeArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.07);
+      ctx.bezierCurveTo(cx + hw * 0.96, cy - hh * 0.50, cx + hw * 1.05, cy + hh * 0.35, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.05, cy + hh * 0.35, cx - hw * 0.96, cy - hh * 0.50, cx, cy - hh * 1.07);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceSkopjeArch(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#C2410C", pulse * 0.54);
+      ctx.lineWidth = 18;
+      traceSkopjeArch(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FDE68A", pulse * 0.72);
+      ctx.lineWidth = 6.0;
+      traceSkopjeArch(halfW * 0.88, halfH * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
 
   if (kind === "aceh_emerald_qandil_bloom") {
     const cx = W * 0.5;

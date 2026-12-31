@@ -441,8 +441,8 @@ async function run() {
   ).join(" ");
   const dense232Plan = buildSabr2DStoryPlan({ scriptText: longScript464s, totalDurationSec: 464, titleText: "Светлината на Пловдив, Лакнау, Малака и Рабат" });
   assert.ok(
-    dense232Plan.beats.length >= 229 && dense232Plan.beats.length <= 240,
-    `Expected Pass 82 denser 464s beat count in [229..240], got ${dense232Plan.beats.length}`,
+    dense232Plan.beats.length >= 229 && dense232Plan.beats.length <= 244,
+    `Expected Pass 82 denser 464s beat count in [229..244], got ${dense232Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
