@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 0.68s) or exceed max 208 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 0.68s) or exceed max 212 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -856,7 +856,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 208;
+    const needTrim = slices.length > 212;
     const isTooShort = shortestDur < 0.68;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
@@ -1887,6 +1887,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "illuminate_agadez_sahel_mushaf", prop: "agadez_acacia_mushaf_lectern" },
     { action: "hoist_thatta_kashi_sanctuary_qandil", prop: "thatta_kashi_arch_qandil_winch" },
     { action: "offer_berat_walnut_fig_sofra", prop: "berat_copper_fig_sofra" },
+    { action: "calibrate_turkistan_timurid_astrolabe", prop: "turkistan_turquoise_astrolabe_plinth" },
+    { action: "pour_kazan_silver_samovar_tea", prop: "kazan_carved_birch_samovar_stand" },
+    { action: "inlay_golconda_emerald_star_tile", prop: "golconda_granite_inlay_bench" },
+    { action: "illuminate_djenne_toron_mushaf", prop: "djenne_adobe_cedar_mushaf_lectern" },
+    { action: "hoist_golconda_deccan_sanctuary_qandil", prop: "golconda_granite_arch_qandil_winch" },
+    { action: "offer_kazan_honey_walnut_sofra", prop: "kazan_silver_honey_sofra" },
     { action: "carve_qayrawan_teak_minbar_panel", prop: "carved_teak_qayrawan_minbar_bench" },
     { action: "pour_damascus_cardamom_rose_samovar", prop: "engraved_silver_damascus_samovar_stand" },
     { action: "calibrate_samarkand_mural_sextant", prop: "marble_samarkand_sextant_plinth" },
@@ -3919,6 +3925,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "hoist_thatta_kashi_sanctuary_qandil", prop: "thatta_kashi_arch_qandil_winch" };
   } else if (/(берат.*софр|берат.*смокин|берат.*орех|berat.*sofra)/iu.test(low)) {
     semanticCandidate = { action: "offer_berat_walnut_fig_sofra", prop: "berat_copper_fig_sofra" };
+  } else if (/(туркестан.*астролаб|туркестан.*тимурид|туркестан.*тюркоаз|turkistan.*astrolabe)/iu.test(low)) {
+    semanticCandidate = { action: "calibrate_turkistan_timurid_astrolabe", prop: "turkistan_turquoise_astrolabe_plinth" };
+  } else if (/(казан.*самовар|казан.*чай|казан.*сребър|kazan.*samovar)/iu.test(low)) {
+    semanticCandidate = { action: "pour_kazan_silver_samovar_tea", prop: "kazan_carved_birch_samovar_stand" };
+  } else if (/(голконда.*звезд|голконда.*изумруд|голконда.*плоч|golconda.*star)/iu.test(low)) {
+    semanticCandidate = { action: "inlay_golconda_emerald_star_tile", prop: "golconda_granite_inlay_bench" };
+  } else if (/(джене.*мусхаф|джене.*торон|джене.*аналой|djenne.*mushaf)/iu.test(low)) {
+    semanticCandidate = { action: "illuminate_djenne_toron_mushaf", prop: "djenne_adobe_cedar_mushaf_lectern" };
+  } else if (/(голконда.*кандил|голконда.*фенер|декан.*кандил|golconda.*qandil)/iu.test(low)) {
+    semanticCandidate = { action: "hoist_golconda_deccan_sanctuary_qandil", prop: "golconda_granite_arch_qandil_winch" };
+  } else if (/(казан.*софр|казан.*мед|казан.*чак|kazan.*sofra)/iu.test(low)) {
+    semanticCandidate = { action: "offer_kazan_honey_walnut_sofra", prop: "kazan_silver_honey_sofra" };
   } else if (/(кайруан.*минбар|тиков.*минбар|резб.*минбар|qayrawan.*minbar)/iu.test(low)) {
     semanticCandidate = { action: "carve_qayrawan_teak_minbar_panel", prop: "carved_teak_qayrawan_minbar_bench" };
   } else if (/(дамаск.*самовар|кардамон.*роз.*чай|сребър.*самовар|damascus.*cardamom.*samovar)/iu.test(low)) {
@@ -5404,6 +5422,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "illuminate_agadez_sahel_mushaf",
   "hoist_thatta_kashi_sanctuary_qandil",
   "offer_berat_walnut_fig_sofra",
+  "calibrate_turkistan_timurid_astrolabe",
+  "pour_kazan_silver_samovar_tea",
+  "inlay_golconda_emerald_star_tile",
+  "illuminate_djenne_toron_mushaf",
+  "hoist_golconda_deccan_sanctuary_qandil",
+  "offer_kazan_honey_walnut_sofra",
   "carve_qayrawan_teak_minbar_panel",
   "pour_damascus_cardamom_rose_samovar",
   "calibrate_samarkand_mural_sextant",
@@ -6221,6 +6245,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "diyarbakir_ablaq_octagram_iris",
     "thatta_kashi_cobalt_veil",
     "agadez_sahel_lattice_unfurl",
+    "turkistan_timurid_octagram_iris",
+    "golconda_deccan_emerald_veil",
+    "djenne_toron_terracotta_unfurl",
 
     "dissolve",
     "whip_slide",

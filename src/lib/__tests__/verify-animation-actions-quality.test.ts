@@ -280,6 +280,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "illuminate_derbent_caspian_mushaf", "hoist_sheki_jewel_sanctuary_qandil", "offer_srinagar_walnut_kahwa_sofra",
   "calibrate_diyarbakir_basalt_solar_dial", "pour_berat_copper_ibrik_kahwa", "inlay_thatta_cobalt_kashi_star",
   "illuminate_agadez_sahel_mushaf", "hoist_thatta_kashi_sanctuary_qandil", "offer_berat_walnut_fig_sofra",
+  "calibrate_turkistan_timurid_astrolabe", "pour_kazan_silver_samovar_tea", "inlay_golconda_emerald_star_tile",
+  "illuminate_djenne_toron_mushaf", "hoist_golconda_deccan_sanctuary_qandil", "offer_kazan_honey_walnut_sofra",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [

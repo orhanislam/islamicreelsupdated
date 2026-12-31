@@ -1274,7 +1274,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
             })()}
             {(() => {
               const pedKey = `${beat.world3d || ""}:${beat.realAction || ""}`;
-              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 19;
+              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 20;
               return (
                 <>
             {/* Pass 58: Symmetrical PBR Maragheh basalt & gilded brass mural quadrant pedestals framing sanctuary aisle */}
@@ -1633,6 +1633,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     emissive="#D97706"
                     emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 1.96 + di76)) * warmFlicker}
                     metalness={0.90}
+                    roughness={0.16}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 77: Symmetrical PBR Turkistan Timurid turquoise-glazed & gilded bronze astrolabe ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 19 && [-2.84, 2.84].map((tx77, ti77) => (
+              <group key={`pass77-turkistan-astrolabe-${ti77}`} position={[tx77, 0, isStudy ? -4.74 : -6.06]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
+                  <meshStandardMaterial color="#0F4C5C" roughness={0.30} metalness={0.32} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.32 + ti77), Math.sin(tSec * 0.62 + ti77) * 0.46, 0]}>
+                  <torusGeometry args={[0.142, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#2DD4BF"
+                    emissive="#F5C76B"
+                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 1.98 + ti77)) * warmFlicker}
+                    metalness={0.88}
                     roughness={0.16}
                   />
                 </mesh>

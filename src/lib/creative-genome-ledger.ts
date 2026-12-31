@@ -198,7 +198,9 @@ export type DawahLightingMoodId =
   | "bidar_silver_bidri_twilight"
   | "sheki_jewel_shebeke_sanctuary"
   | "diyarbakir_basalt_amber_twilight"
-  | "thatta_cobalt_kashi_sanctuary";
+  | "thatta_cobalt_kashi_sanctuary"
+  | "turkistan_timurid_turquoise_twilight"
+  | "golconda_emerald_deccan_sanctuary";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -421,6 +423,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "sheki_jewel_shebeke_sanctuary",
   "diyarbakir_basalt_amber_twilight",
   "thatta_cobalt_kashi_sanctuary",
+  "turkistan_timurid_turquoise_twilight",
+  "golconda_emerald_deccan_sanctuary",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -3290,6 +3294,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.21,
     warmthShift: 0.15,
   },
+  turkistan_timurid_turquoise_twilight: {
+    id: "turkistan_timurid_turquoise_twilight",
+    labelBg: "Туркестан Тимуридски Тюркоазен Здрач",
+    skyTopTint: "#061523",
+    skyBottomTint: "#0F4C5C",
+    accentGlow: "#2DD4BF",
+    shadowTint: "#030B14",
+    fogColor: "rgba(45, 212, 191, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.22,
+    warmthShift: 0.18,
+  },
+  golconda_emerald_deccan_sanctuary: {
+    id: "golconda_emerald_deccan_sanctuary",
+    labelBg: "Голконда Изумруден Декански Храм",
+    skyTopTint: "#071A17",
+    skyBottomTint: "#134E4A",
+    accentGlow: "#34D399",
+    shadowTint: "#040E0D",
+    fogColor: "rgba(16, 185, 129, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.20,
+    warmthShift: 0.19,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -3642,7 +3672,10 @@ export type CinemaTransitionId =
   | "srinagar_walnut_khatamband_unfurl"
   | "diyarbakir_ablaq_octagram_iris"
   | "thatta_kashi_cobalt_veil"
-  | "agadez_sahel_lattice_unfurl";
+  | "agadez_sahel_lattice_unfurl"
+  | "turkistan_timurid_octagram_iris"
+  | "golconda_deccan_emerald_veil"
+  | "djenne_toron_terracotta_unfurl";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -3926,6 +3959,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "diyarbakir_ablaq_octagram_iris",
   "thatta_kashi_cobalt_veil",
   "agadez_sahel_lattice_unfurl",
+  "turkistan_timurid_octagram_iris",
+  "golconda_deccan_emerald_veil",
+  "djenne_toron_terracotta_unfurl",
 ] as const;
 
 export interface ShotVisualDNA {

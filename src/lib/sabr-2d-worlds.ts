@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "turkistan_timurid_octagram_iris" ||
+    transition === "golconda_deccan_emerald_veil" ||
+    transition === "djenne_toron_terracotta_unfurl"
+  ) {
+    base = 1.900; // 114 intermediate frames @ 60fps for Pass 77 Turkistan timurids octagram iris, Golconda Deccan emerald veil & Djenne toron terracotta unfurl
+  } else if (
     transition === "diyarbakir_ablaq_octagram_iris" ||
     transition === "thatta_kashi_cobalt_veil" ||
     transition === "agadez_sahel_lattice_unfurl"
