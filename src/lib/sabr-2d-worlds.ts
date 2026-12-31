@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "nakhchivan_kufic_octagram_iris" ||
+    transition === "taza_bronze_qandil_veil" ||
+    transition === "monastir_ribat_limestone_unfurl"
+  ) {
+    base = 1.967; // 118 intermediate frames @ 60fps for Pass 79 Nakhchivan Kufic octagram iris, Taza bronze qandil veil & Monastir ribat limestone unfurl
+  } else if (
     transition === "turkistan_timurid_octagram_iris" ||
     transition === "golconda_deccan_emerald_veil" ||
     transition === "djenne_toron_terracotta_unfurl"
