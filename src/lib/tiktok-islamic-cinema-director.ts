@@ -1943,7 +1943,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(хива.*слънч.*часов|хива.*майолик|ичан.*кала)/iu.test(cl.text)
+                    ? /(рей.*секстант|худжанд.*секстант|рей.*обсерват)/iu.test(cl.text)
+                      ? "calibrate_rayy_mural_sextant_observatory"
+                      : /(занзибар.*кандил|корал.*кандил|занзибар.*арк)/iu.test(cl.text)
+                        ? "hoist_zanzibar_coral_qandil_arch"
+                        : /(забид.*мусхаф|ашаир.*ръкопис|забид.*аналой)/iu.test(cl.text)
+                          ? "illuminate_zabid_ashair_scriptorium"
+                          : /(хива.*слънч.*часов|хива.*майолик|ичан.*кала)/iu.test(cl.text)
                       ? "calibrate_khiva_majolica_sundial_courtyard"
                       : /(севил.*кандил|хиралд.*кандил|севил.*арк)/iu.test(cl.text)
                         ? "hoist_seville_giralda_qandil_arch"
@@ -2245,8 +2251,10 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(тарим.*софр|хадрам.*мед|тарим.*сидр|тарим.*гост)/iu.test(cl.text)
-                        ? "share_tarim_sidr_honey_hospitality"
+                      ? /(забид.*софр|забид.*кахв|забид.*гост|zabid.*sofra)/iu.test(cl.text)
+                        ? "share_zabid_qahwa_dates_hospitality"
+                        : /(тарим.*софр|хадрам.*мед|тарим.*сидр|тарим.*гост)/iu.test(cl.text)
+                          ? "share_tarim_sidr_honey_hospitality"
                         : /(харар.*софр|харар.*кишр|харар.*гост|harar.*sofra)/iu.test(cl.text)
                         ? "share_harar_qishr_dates_hospitality"
                         : /(шингет.*софр|сахар.*чай|ментов.*чай.*шингет|шингет.*гост)/iu.test(cl.text)

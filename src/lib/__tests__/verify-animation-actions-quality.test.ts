@@ -260,6 +260,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "illuminate_harar_acacia_manuscript", "hoist_multan_kashigari_cobalt_qandil", "offer_harar_spiced_qishr_dates_sofra",
   "calibrate_khiva_majolica_sundial_pillar", "pour_lahore_brass_kahwa_samovar", "inlay_lahore_wazir_kashi_mosaic",
   "illuminate_tarim_hadrami_mushaf", "hoist_seville_giralda_bronze_qandil", "offer_tarim_sidr_honey_dates_sofra",
+  "calibrate_rayy_khujandi_mural_sextant", "pour_sivas_copper_linden_samovar", "inlay_sivas_gok_medrese_turquoise_tile",
+  "illuminate_zabid_ashair_mushaf", "hoist_zanzibar_coral_arch_qandil", "offer_zabid_spiced_qahwa_dates_sofra",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [

@@ -1266,7 +1266,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
             ))}
             {(() => {
               const pedKey = `${beat.world3d || ""}:${beat.realAction || ""}`;
-              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 9;
+              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 10;
               return (
                 <>
             {/* Pass 58: Symmetrical PBR Maragheh basalt & gilded brass mural quadrant pedestals framing sanctuary aisle */}
@@ -1434,6 +1434,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     color="#F7CE68"
                     emissive="#14B8A6"
                     emissiveIntensity={(0.38 + 0.12 * Math.sin(tSec * 2.06 + ki65)) * warmFlicker}
+                    metalness={0.88}
+                    roughness={0.18}
+                  />
+                </mesh>
+              </group>
+            ))}
+            {/* Pass 67: Symmetrical PBR Rayy white-marble & gilded brass Al-Khujandi mural sextant pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 9 && [-2.68, 2.68].map((rx67, ri67) => (
+              <group key={`pass67-rayy-sextant-${ri67}`} position={[rx67, 0, isStudy ? -4.58 : -5.88]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
+                  <meshStandardMaterial color="#CBD5E1" roughness={0.34} metalness={0.18} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.32, Math.sin(tSec * 0.68 + ri67) * 0.44, 0]}>
+                  <torusGeometry args={[0.138, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F7CE68"
+                    emissive="#38BDF8"
+                    emissiveIntensity={(0.38 + 0.12 * Math.sin(tSec * 2.04 + ri67)) * warmFlicker}
                     metalness={0.88}
                     roughness={0.18}
                   />

@@ -432,8 +432,8 @@ async function run() {
   ).join(" ");
   const dense168Plan = buildSabr2DStoryPlan({ scriptText: longScript336s, totalDurationSec: 336, titleText: "Светлината на Хива, Тарим, Севиля и Лахор" });
   assert.ok(
-    dense168Plan.beats.length >= 165 && dense168Plan.beats.length <= 168,
-    `Expected Pass 66 denser 328s beat count in [165..168], got ${dense168Plan.beats.length}`,
+    dense168Plan.beats.length >= 165 && dense168Plan.beats.length <= 172,
+    `Expected Pass 66 denser 336s beat count in [165..172], got ${dense168Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");
