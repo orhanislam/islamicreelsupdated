@@ -227,6 +227,8 @@ export type DawahLightingMoodId =
   | "xian_celadon_sanctuary_glow"
   | "silistra_danube_amber_dawn"
   | "mahdia_sapphire_sanctuary_glow"
+  | "zavareh_seljuk_stucco_gold"
+  | "mandu_malwa_sandstone_crimson"
   | "ruse_danube_amber_twilight"
   | "taroudant_ochre_qandil_glow";
 
@@ -479,6 +481,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "xian_celadon_sanctuary_glow",
   "silistra_danube_amber_dawn",
   "mahdia_sapphire_sanctuary_glow",
+  "zavareh_seljuk_stucco_gold",
+  "mandu_malwa_sandstone_crimson",
   "ruse_danube_amber_twilight",
   "taroudant_ochre_qandil_glow",
 ] as const;
@@ -3660,6 +3664,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     overlayBlend: "soft-light",
     overlayAlpha: 0.22,
     sunAngleRad: -0.18,
+    warmthShift: 0.21,
+  },
+  zavareh_seljuk_stucco_gold: {
+    id: "zavareh_seljuk_stucco_gold",
+    labelBg: "Заварех Селджукски Гипс Злато",
+    skyTopTint: "#140E06",
+    skyBottomTint: "#4E2A0B",
+    accentGlow: "#F5C76B",
+    shadowTint: "#0A0703",
+    fogColor: "rgba(217, 152, 54, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.26,
+    warmthShift: 0.22,
+  },
+  mandu_malwa_sandstone_crimson: {
+    id: "mandu_malwa_sandstone_crimson",
+    labelBg: "Манду Малва Пясъчник Рубин",
+    skyTopTint: "#1A0A0D",
+    skyBottomTint: "#4C1D24",
+    accentGlow: "#FDE047",
+    shadowTint: "#0B0406",
+    fogColor: "rgba(185, 28, 28, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.22,
     warmthShift: 0.20,
   },
   hama_ablaq_amber_dawn: {
@@ -4135,6 +4165,9 @@ export type CinemaTransitionId =
   | "silistra_danube_solar_iris"
   | "mahdia_sapphire_qandil_veil"
   | "tokat_gok_turquoise_unfurl"
+  | "zavareh_stucco_octagram_iris"
+  | "mandu_sandstone_arch_veil"
+  | "tokat_turquoise_lattice_unfurl"
   | "ruse_danube_solar_iris"
   | "taroudant_ochre_qandil_veil"
   | "sinop_alaeddin_turquoise_unfurl";
@@ -4463,6 +4496,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "silistra_danube_solar_iris",
   "mahdia_sapphire_qandil_veil",
   "tokat_gok_turquoise_unfurl",
+  "zavareh_stucco_octagram_iris",
+  "mandu_sandstone_arch_veil",
+  "tokat_turquoise_lattice_unfurl",
   "ruse_danube_solar_iris",
   "taroudant_ochre_qandil_veil",
   "sinop_alaeddin_turquoise_unfurl",

@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 0.68s) or exceed max 268 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 0.68s) or exceed max 272 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -856,7 +856,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 268;
+    const needTrim = slices.length > 272;
     const isTooShort = shortestDur < 0.68;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
@@ -1971,6 +1971,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "illuminate_semnan_jameh_mushaf", prop: "semnan_walnut_mushaf_lectern" },
     { action: "hoist_mahdia_sanctuary_qandil", prop: "mahdia_sandstone_qandil_winch" },
     { action: "offer_silistra_walnut_halva_sofra", prop: "silistra_copper_halva_sofra" },
+    { action: "calibrate_zavareh_stucco_astrolabe", prop: "zavareh_stucco_astrolabe_plinth" },
+    { action: "pour_tetovo_painted_copper_ibrik", prop: "tetovo_painted_walnut_ibrik_stand" },
+    { action: "inlay_tokat_gok_turquoise_tile", prop: "tokat_turquoise_tile_bench" },
+    { action: "illuminate_tokat_gold_mushaf", prop: "tokat_carved_walnut_mushaf_lectern" },
+    { action: "hoist_mandu_sandstone_sanctuary_qandil", prop: "mandu_sandstone_arch_qandil_winch" },
+    { action: "offer_tetovo_walnut_baklava_sofra", prop: "tetovo_copper_baklava_sofra" },
     { action: "calibrate_ruse_danube_sundial", prop: "ruse_danube_sandstone_sundial_plinth" },
     { action: "pour_sinop_pervane_copper_ibrik", prop: "sinop_pervane_copper_ibrik_stand" },
     { action: "inlay_sinop_alaeddin_tile", prop: "sinop_alaeddin_turquoise_tile_bench" },
@@ -4177,6 +4183,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "hoist_mahdia_sanctuary_qandil", prop: "mahdia_sandstone_qandil_winch" };
   } else if (/(силистр.*софр|силистр.*халв|силистр.*орех|silistra.*sofra)/iu.test(low)) {
     semanticCandidate = { action: "offer_silistra_walnut_halva_sofra", prop: "silistra_copper_halva_sofra" };
+  } else if (/(заварех.*астролаб|заварех.*гипс|заварех.*слънч|zavareh.*astrolabe)/iu.test(low)) {
+    semanticCandidate = { action: "calibrate_zavareh_stucco_astrolabe", prop: "zavareh_stucco_astrolabe_plinth" };
+  } else if (/(тетов.*ибрик|шарен.*ибрик|тетов.*кахв|tetovo.*ibrik)/iu.test(low)) {
+    semanticCandidate = { action: "pour_tetovo_painted_copper_ibrik", prop: "tetovo_painted_walnut_ibrik_stand" };
+  } else if (/(токат.*плоч|токат.*тюркоаз|гьок.*мозаик|tokat.*tile)/iu.test(low)) {
+    semanticCandidate = { action: "inlay_tokat_gok_turquoise_tile", prop: "tokat_turquoise_tile_bench" };
+  } else if (/(токат.*мусхаф|токат.*аналой|токат.*ръкопис|tokat.*mushaf)/iu.test(low)) {
+    semanticCandidate = { action: "illuminate_tokat_gold_mushaf", prop: "tokat_carved_walnut_mushaf_lectern" };
+  } else if (/(манду.*кандил|малва.*кандил|манду.*фенер|mandu.*qandil)/iu.test(low)) {
+    semanticCandidate = { action: "hoist_mandu_sandstone_sanctuary_qandil", prop: "mandu_sandstone_arch_qandil_winch" };
+  } else if (/(тетов.*софр|тетов.*баклав|тетов.*орех|tetovo.*sofra)/iu.test(low)) {
+    semanticCandidate = { action: "offer_tetovo_walnut_baklava_sofra", prop: "tetovo_copper_baklava_sofra" }
   } else if (/(русе.*слънчев|русе.*часовник|русенск.*слънчев|ruse.*sundial)/iu.test(low)) {
     semanticCandidate = { action: "calibrate_ruse_danube_sundial", prop: "ruse_danube_sandstone_sundial_plinth" };
   } else if (/(синоп.*ибрик|синоп.*кахв|перване.*ибрик|sinop.*ibrik)/iu.test(low)) {
@@ -5758,6 +5776,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "illuminate_semnan_jameh_mushaf",
   "hoist_mahdia_sanctuary_qandil",
   "offer_silistra_walnut_halva_sofra",
+  "calibrate_zavareh_stucco_astrolabe",
+  "pour_tetovo_painted_copper_ibrik",
+  "inlay_tokat_gok_turquoise_tile",
+  "illuminate_tokat_gold_mushaf",
+  "hoist_mandu_sandstone_sanctuary_qandil",
+  "offer_tetovo_walnut_baklava_sofra",
   "calibrate_ruse_danube_sundial",
   "pour_sinop_pervane_copper_ibrik",
   "inlay_sinop_alaeddin_tile",
@@ -6623,6 +6647,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "silistra_danube_solar_iris",
     "mahdia_sapphire_qandil_veil",
     "tokat_gok_turquoise_unfurl",
+    "zavareh_stucco_octagram_iris",
+    "mandu_sandstone_arch_veil",
+    "tokat_turquoise_lattice_unfurl",
     "ruse_danube_solar_iris",
     "taroudant_ochre_qandil_veil",
     "sinop_alaeddin_turquoise_unfurl",

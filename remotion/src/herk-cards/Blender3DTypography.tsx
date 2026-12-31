@@ -927,7 +927,8 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             {/* Pass 88: C∞ Shumen Tombul limestone-amber & Tripoli Al-Mansouri emerald palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
             {/* Pass 89: C∞ Hama amber-gold & Xi'an celadon-jade palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
             {/* Pass 90: C∞ Silistra Danube-amber & Mahdia sapphire palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
-            {/* Pass 91: C∞ Ruse Danube-amber & Taroudant ochre-emerald palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
+            {/* Pass 91: C∞ Zavareh ochre-gold & Tokat turquoise-emerald palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
+            {/* Pass 92: C∞ Ruse Danube-amber & Taroudant ochre-emerald palette-harmonized subtitle cadence luminescence unified in single-pass DOM element */}
             <div
               aria-hidden="true"
               style={{
@@ -935,7 +936,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                 height: 2.5,
                 margin: "6px auto 2px",
                 borderRadius: 999,
-                background: `linear-gradient(90deg, rgba(16,185,129,0) 0%, rgba(52,211,153,0.68) 22%, ${palette.accent || "#FEF08A"} 50%, rgba(217,119,6,0.74) 78%, rgba(16,185,129,0) 100%)`,
+                background: `linear-gradient(90deg, rgba(13,148,136,0) 0%, rgba(20,184,166,0.68) 22%, ${palette.accent || "#FEF08A"} 50%, rgba(217,152,54,0.74) 78%, rgba(13,148,136,0) 100%)`,
                 boxShadow: `0 0 18px ${palette.accentGlow || `rgba(245, 199, 107, ${(0.42 + 0.16 * Math.sin(tSec * 2.0 + 0.6)).toFixed(3)})`}`,
                 opacity: (0.58 + 0.24 * Math.sin(tSec * 1.9 + 0.5)).toFixed(3),
                 transform: `scaleX(${(0.84 + 0.16 * Math.sin(tSec * 1.6 + 0.4)).toFixed(3)})`,

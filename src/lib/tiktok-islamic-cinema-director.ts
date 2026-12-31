@@ -1949,19 +1949,25 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "hoist_taroudant_sanctuary_qandil_hall"
                         : /(термез.*мусхаф|термез.*хадис|термез.*ръкопис)/iu.test(cl.text)
                           ? "illuminate_termez_hadith_scriptorium"
-                          : /(силистр.*слънчев|силистр.*часовник|дунав.*слънчев)/iu.test(cl.text)
-                      ? "calibrate_silistra_danube_observatory"
-                      : /(махдия.*кандил|махдия.*фенер|махдия.*сапфир)/iu.test(cl.text)
-                        ? "hoist_mahdia_sanctuary_qandil_hall"
-                        : /(семнан.*мусхаф|семнан.*ръкопис|семнан.*аналой)/iu.test(cl.text)
-                          ? "illuminate_semnan_jameh_scriptorium"
-                          : /(хама.*астролаб|хама.*аблак|хама.*варов)/iu.test(cl.text)
-                      ? "calibrate_hama_ablaq_observatory"
-                      : /(сиан.*кандил|сиан.*селадон|сиан.*кедър)/iu.test(cl.text)
-                        ? "hoist_xian_celadon_qandil_sanctuary"
-                        : /(видин.*мусхаф|пазвантогл.*мусхаф|видин.*библиотек)/iu.test(cl.text)
-                          ? "illuminate_vidin_library_scriptorium"
-                          : /(шумен.*слънчев|томбул.*слънчев|шумен.*часовник)/iu.test(cl.text)
+                          : /(заварех.*астролаб|заварех.*гипс|заварех.*слънч)/iu.test(cl.text)
+                            ? "calibrate_zavareh_stucco_observatory"
+                            : /(манду.*кандил|малва.*кандил|манду.*фенер)/iu.test(cl.text)
+                              ? "hoist_mandu_sandstone_qandil_sanctuary"
+                              : /(токат.*мусхаф|токат.*тюркоаз|токат.*аналой)/iu.test(cl.text)
+                                ? "illuminate_tokat_gok_scriptorium"
+                                : /(силистр.*слънчев|силистр.*часовник|дунав.*слънчев)/iu.test(cl.text)
+                                  ? "calibrate_silistra_danube_observatory"
+                                  : /(махдия.*кандил|махдия.*фенер|махдия.*сапфир)/iu.test(cl.text)
+                                    ? "hoist_mahdia_sanctuary_qandil_hall"
+                                    : /(семнан.*мусхаф|семнан.*ръкопис|семнан.*аналой)/iu.test(cl.text)
+                                      ? "illuminate_semnan_jameh_scriptorium"
+                                      : /(хама.*астролаб|хама.*аблак|хама.*варов)/iu.test(cl.text)
+                                        ? "calibrate_hama_ablaq_observatory"
+                                        : /(сиан.*кандил|сиан.*селадон|сиан.*кедър)/iu.test(cl.text)
+                                          ? "hoist_xian_celadon_qandil_sanctuary"
+                                          : /(видин.*мусхаф|пазвантогл.*мусхаф|видин.*библиотек)/iu.test(cl.text)
+                                            ? "illuminate_vidin_library_scriptorium"
+                                            : /(шумен.*слънчев|томбул.*слънчев|шумен.*часовник)/iu.test(cl.text)
                       ? "calibrate_shumen_tombul_observatory"
                       : /(триполи.*кандил|мансури.*кандил|триполи.*фенер)/iu.test(cl.text)
                         ? "hoist_tripoli_mansouri_qandil_sanctuary"
@@ -2397,11 +2403,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(русе.*софр|русе.*баклав|русе.*лешник|ruse.*sofra)/iu.test(cl.text)
                         ? "share_ruse_hazelnut_baklava_hospitality"
-                        : /(силистр.*софр|силистр.*халв|силистр.*орех|silistra.*sofra)/iu.test(cl.text)
-                        ? "share_silistra_walnut_halva_hospitality"
-                        : /(видин.*софр|видин.*ибрик|видин.*баклав|видин.*кахв|vidin.*sofra)/iu.test(cl.text)
-                        ? "share_vidin_walnut_baklava_hospitality"
-                        : /(шумен.*софр|шумен.*баклав|томбул.*баклав|shumen.*sofra)/iu.test(cl.text)
+                        : /(тетов.*софр|тетов.*ибрик|тетов.*баклав|tetovo.*sofra)/iu.test(cl.text)
+                          ? "share_tetovo_walnut_baklava_hospitality"
+                          : /(силистр.*софр|силистр.*халв|силистр.*орех|silistra.*sofra)/iu.test(cl.text)
+                            ? "share_silistra_walnut_halva_hospitality"
+                            : /(видин.*софр|видин.*ибрик|видин.*баклав|видин.*кахв|vidin.*sofra)/iu.test(cl.text)
+                              ? "share_vidin_walnut_baklava_hospitality"
+                              : /(шумен.*софр|шумен.*баклав|томбул.*баклав|shumen.*sofra)/iu.test(cl.text)
                         ? "share_shumen_walnut_baklava_hospitality"
                         : /(битоля.*софр|битоля.*ибрик|исхак.*халв|bitola.*sofra)/iu.test(cl.text)
                         ? "share_bitola_sesame_halva_hospitality"
