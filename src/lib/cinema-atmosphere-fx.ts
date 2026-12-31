@@ -878,6 +878,9 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "razgrad_ibrahim_solar_iris" ||
     t === "aceh_camphor_emerald_veil" ||
     t === "ahmedabad_jaali_sandstone_unfurl" ||
+    t === "shumen_tombul_solar_iris" ||
+    t === "tripoli_mansouri_emerald_veil" ||
+    t === "hamadan_alaviyan_stucco_unfurl" ||
     t === "qayrawan_teak_rosette_iris" ||
     t === "samarkand_meridian_arc_veil" ||
     t === "bukhara_lapis_gilded_cascade" ||
@@ -14085,6 +14088,153 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.stroke();
       ctx.restore();
       strokeOpticalGoldRim(() => traceAhmedabadLattice(halfW), rimA, 1.06);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "shumen_tombul_solar_iris") {
+    drawPrev();
+    const e = easeInOutQuart(t);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.64;
+    const rad = maxR * e;
+    const traceShumenStar = (r: number) => {
+      const pts = 24;
+      ctx.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2 - Math.PI * 0.5 + e * 0.34;
+        const rr = i % 2 === 0 ? r : r * 0.78;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 1) {
+      ctx.save();
+      traceShumenStar(rad);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.88;
+    if (rimA > 0.01 && rad > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(245, 199, 107, ${(rimA * 0.54).toFixed(3)})`;
+      ctx.lineWidth = 16;
+      traceShumenStar(rad);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(16, 185, 129, ${(rimA * 0.44).toFixed(3)})`;
+      ctx.lineWidth = 8;
+      traceShumenStar(rad * 0.93);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceShumenStar(rad * 0.87), rimA, 1.06);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "tripoli_mansouri_emerald_veil") {
+    drawPrev();
+    const e = easeInOutQuart(t);
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.66 * e;
+    const halfH = H * 0.66 * e;
+    const traceTripoliArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.08);
+      ctx.bezierCurveTo(cx + hw * 0.96, cy - hh * 0.50, cx + hw * 1.05, cy + hh * 0.36, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.05, cy + hh * 0.36, cx - hw * 0.96, cy - hh * 0.50, cx, cy - hh * 1.08);
+      ctx.closePath();
+    };
+    if (halfW > 1 && halfH > 1) {
+      ctx.save();
+      traceTripoliArch(halfW, halfH);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.86;
+    if (rimA > 0.01 && halfW > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(16, 185, 129, ${(rimA * 0.54).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      traceTripoliArch(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(52, 211, 153, ${(rimA * 0.42).toFixed(3)})`;
+      ctx.lineWidth = 8;
+      traceTripoliArch(halfW * 0.94, halfH * 0.94);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceTripoliArch(halfW * 0.88, halfH * 0.88), rimA, 1.06);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "hamadan_alaviyan_stucco_unfurl") {
+    drawPrev();
+    const e = easeInOutQuart(t);
+    const cx = W * 0.5;
+    const halfW = W * 0.58 * e;
+    const facet = W * 0.048 * smoothBell(t);
+    const traceHamadanStucco = (hw: number) => {
+      const segs = 16;
+      ctx.beginPath();
+      ctx.moveTo(cx - hw, 0);
+      ctx.lineTo(cx + hw, 0);
+      for (let i = 1; i <= segs; i++) {
+        const y = (i / segs) * H;
+        const dx = i % 2 === 1 ? facet : 0;
+        ctx.lineTo(cx + hw + dx, y);
+      }
+      ctx.lineTo(cx - hw, H);
+      for (let i = segs - 1; i >= 0; i--) {
+        const y = (i / segs) * H;
+        const dx = i % 2 === 1 ? facet : 0;
+        ctx.lineTo(cx - hw - dx, y);
+      }
+      ctx.closePath();
+    };
+    if (halfW > 1) {
+      ctx.save();
+      traceHamadanStucco(halfW);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.86;
+    if (rimA > 0.01 && halfW > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(217, 155, 78, ${(rimA * 0.54).toFixed(3)})`;
+      ctx.lineWidth = 14;
+      traceHamadanStucco(halfW);
+      ctx.stroke();
+      ctx.restore();
+      strokeOpticalGoldRim(() => traceHamadanStucco(halfW), rimA, 1.06);
     }
     if (t > 0.96) {
       ctx.save();

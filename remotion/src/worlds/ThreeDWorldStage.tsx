@@ -695,37 +695,13 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
-
-        {/* Pass 85: Symmetrical low-poly Aceh Baiturrahman carved camphor-wood & emerald-glazed sanctuary qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
-        {outerLanternSlot === 27 && [-2.86, 2.86].map((ax85, ai85) => {
-          const qSway = Math.sin(tSec * 0.86 + ai85 * 2.36) * 0.036;
-          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.10 + ai85 * 1.68);
-          return (
-            <group key={`pass85-aceh-qandil-${ai85}`} position={[ax85, 2.40, -6.78]} rotation={[0, 0, qSway]}>
-              <mesh position={[0, 0.15, 0]}>
-                <cylinderGeometry args={[0.041, 0.091, 0.11, 6]} />
-                <meshStandardMaterial color="#60381E" metalness={0.36} roughness={0.36} />
-              </mesh>
-              <mesh>
-                <octahedronGeometry args={[0.130, 0]} />
-                <meshStandardMaterial
-                  color="#10B981"
-                  emissive="#34D399"
-                  emissiveIntensity={0.98 * qGlow}
-                  metalness={0.28}
-                  roughness={0.16}
-                />
-              </mesh>
-            </group>
-          );
-        })}
             </>
           );
         })()}
 
         {(() => {
           const outerLanternKey = `${world}:${cameraMove}:${palette.accent || ""}`;
-          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 28;
+          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 29;
           return (
             <>
         {/* Pass 58: Symmetrical low-poly Al-Quds pierced-brass & olive-glass sanctuary qandil lanterns with C∞ pendulum sway */}
@@ -1366,6 +1342,52 @@ const SceneContents: React.FC<{
                   emissive="#F59E0B"
                   emissiveIntensity={0.98 * qGlow}
                   metalness={0.50}
+                  roughness={0.16}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+        {/* Pass 85: Symmetrical low-poly Aceh Baiturrahman carved camphor-wood & emerald-glazed sanctuary qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 27 && [-2.86, 2.86].map((ax85, ai85) => {
+          const qSway = Math.sin(tSec * 0.86 + ai85 * 2.36) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.10 + ai85 * 1.68);
+          return (
+            <group key={`pass85-aceh-qandil-${ai85}`} position={[ax85, 2.40, -6.78]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.041, 0.091, 0.11, 6]} />
+                <meshStandardMaterial color="#60381E" metalness={0.36} roughness={0.36} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.130, 0]} />
+                <meshStandardMaterial
+                  color="#10B981"
+                  emissive="#34D399"
+                  emissiveIntensity={0.98 * qGlow}
+                  metalness={0.28}
+                  roughness={0.16}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+        {/* Pass 86: Symmetrical low-poly Tripoli Al-Mansouri pierced-bronze & emerald-glass sanctuary qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 28 && [-2.88, 2.88].map((tx86, ti86) => {
+          const qSway = Math.sin(tSec * 0.85 + ti86 * 2.38) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.12 + ti86 * 1.70);
+          return (
+            <group key={`pass86-tripoli-qandil-${ti86}`} position={[tx86, 2.41, -6.80]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.042, 0.092, 0.11, 6]} />
+                <meshStandardMaterial color="#8C6239" metalness={0.82} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.132, 0]} />
+                <meshStandardMaterial
+                  color="#059669"
+                  emissive="#34D399"
+                  emissiveIntensity={0.98 * qGlow}
+                  metalness={0.30}
                   roughness={0.16}
                 />
               </mesh>
