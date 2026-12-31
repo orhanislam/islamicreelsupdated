@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "zavareh_stucco_octagram_iris" ||
+    transition === "mandu_sandstone_arch_veil" ||
+    transition === "tokat_turquoise_lattice_unfurl"
+  ) {
+    base = 2.267; // 136 intermediate frames @ 60fps for Pass 88 Zavareh stucco octagram iris, Mandu sandstone arch veil & Tokat turquoise lattice unfurl
+  } else if (
     transition === "nain_stucco_octagram_iris" ||
     transition === "jaunpur_atala_sandstone_veil" ||
     transition === "kastamonu_walnut_lattice_unfurl"
