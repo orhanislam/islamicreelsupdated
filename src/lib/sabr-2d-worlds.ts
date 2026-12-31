@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "merv_wisdom_balance_zenith_iris" ||
+    transition === "yazd_badgir_turquoise_arch_veil" ||
+    transition === "chinguetti_sahara_folio_unfurl"
+  ) {
+    base = 1.400; // 84 intermediate frames @ 60fps for Pass 62 Merv wisdom balance zenith iris, Yazd badgir turquoise arch veil & Chinguetti Sahara folio unfurl
+  } else if (
     transition === "fustat_astrolabe_azimuth_iris" ||
     transition === "tlemcen_horseshoe_lantern_veil" ||
     transition === "kashan_lusterware_star_unfurl"
