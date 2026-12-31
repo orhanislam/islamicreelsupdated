@@ -262,6 +262,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "illuminate_tarim_hadrami_mushaf", "hoist_seville_giralda_bronze_qandil", "offer_tarim_sidr_honey_dates_sofra",
   "calibrate_rayy_khujandi_mural_sextant", "pour_sivas_copper_linden_samovar", "inlay_sivas_gok_medrese_turquoise_tile",
   "illuminate_zabid_ashair_mushaf", "hoist_zanzibar_coral_arch_qandil", "offer_zabid_spiced_qahwa_dates_sofra",
+  "calibrate_sivas_seljuk_meridian_sundial", "pour_kashgar_jade_cardamom_samovar", "carve_lamu_coral_teak_lintel",
+  "illuminate_ghardaia_oasis_manuscript", "hoist_sivas_gok_medrese_qandil", "offer_lamu_clove_kahawa_dates_sofra",
   "calibrate_samarra_malwiya_azimuth_dial", "pour_amasya_tin_copper_sage_samovar", "inlay_balkh_lapis_octagon_tile",
   "illuminate_balkh_kufic_mushaf", "hoist_kilwa_coral_dome_qandil", "offer_kilwa_spiced_clove_qahwa_sofra",
 ];

@@ -416,7 +416,7 @@ const SceneContents: React.FC<{
         })}
 
         {(() => {
-          const midLanternSlot = Math.abs(world.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 47)) % 11;
+          const midLanternSlot = Math.abs(world.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 47)) % 12;
           return (
             <>
         {/* Pass 47: Low-poly suspended Cordoba alabaster-and-bronze horseshoe sanctuary sconces with C∞ pendulum breath */}
@@ -941,12 +941,36 @@ const SceneContents: React.FC<{
           );
         })}
 
-        {/* Pass 68: Symmetrical low-poly Kilwa pierced-brass & sea-emerald coral-dome qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
-        {outerLanternSlot === 10 && [-2.66, 2.66].map((kx68, ki68) => {
-          const qSway = Math.sin(tSec * 0.85 + ki68 * 2.18) * 0.036;
-          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.06 + ki68 * 1.58);
+        {/* Pass 68: Symmetrical low-poly Sivas pierced-brass & Gok Medrese turquoise-glass sanctuary qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 10 && [-2.70, 2.70].map((sx68, si68) => {
+          const qSway = Math.sin(tSec * 0.82 + si68 * 2.15) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.02 + si68 * 1.55);
           return (
-            <group key={`pass68-kilwa-coral-qandil-${ki68}`} position={[kx68, 2.28, -6.58]} rotation={[0, 0, qSway]}>
+            <group key={`pass68-sivas-qandil-${si68}`} position={[sx68, 2.28, -6.62]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.040, 0.090, 0.11, 6]} />
+                <meshStandardMaterial color="#D9A441" metalness={0.76} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.126, 0]} />
+                <meshStandardMaterial
+                  color="#2DD4BF"
+                  emissive="#0D9488"
+                  emissiveIntensity={0.98 * qGlow}
+                  metalness={0.26}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
+        {/* Pass 69: Symmetrical low-poly Kilwa pierced-brass & sea-emerald coral-dome qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 11 && [-2.66, 2.66].map((kx69, ki69) => {
+          const qSway = Math.sin(tSec * 0.85 + ki69 * 2.18) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.06 + ki69 * 1.58);
+          return (
+            <group key={`pass69-kilwa-coral-qandil-${ki69}`} position={[kx69, 2.28, -6.58]} rotation={[0, 0, qSway]}>
               <mesh position={[0, 0.15, 0]}>
                 <cylinderGeometry args={[0.041, 0.092, 0.11, 6]} />
                 <meshStandardMaterial color="#D9A441" metalness={0.78} roughness={0.22} />

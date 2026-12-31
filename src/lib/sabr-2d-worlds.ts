@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "kilwa_coral_dome_emerald_veil" ||
     transition === "balkh_lapis_octagon_unfurl"
   ) {
-    base = 1.600; // 96 intermediate frames @ 60fps for Pass 68 Samarra Malwiya spiral iris, Kilwa coral dome emerald veil & Balkh lapis octagon unfurl
+    base = 1.633; // 98 intermediate frames @ 60fps for Pass 69 Samarra Malwiya spiral iris, Kilwa coral dome emerald veil & Balkh lapis octagon unfurl
+  } else if (
+    transition === "sivas_seljuk_sundial_star_iris" ||
+    transition === "lamu_coral_arch_qandil_veil" ||
+    transition === "kashgar_jade_lattice_unfurl"
+  ) {
+    base = 1.600; // 96 intermediate frames @ 60fps for Pass 68 Sivas Seljuk sundial star iris, Lamu coral arch qandil veil & Kashgar jade lattice unfurl
   } else if (
     transition === "rayy_sextant_meridian_iris" ||
     transition === "zanzibar_coral_arch_emerald_veil" ||

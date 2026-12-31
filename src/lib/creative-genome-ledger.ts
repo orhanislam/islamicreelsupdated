@@ -181,6 +181,8 @@ export type DawahLightingMoodId =
   | "tarim_hadrami_amber_fajr"
   | "sivas_gok_medrese_turquoise_fajr"
   | "zabid_lime_plaster_maghrib_gold"
+  | "kashgar_jade_bazaar_emerald_fajr"
+  | "lamu_coral_clove_lantern_dusk"
   | "samarra_malwiya_alabaster_dusk"
   | "kilwa_coral_emerald_twilight";
 
@@ -387,6 +389,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "tarim_hadrami_amber_fajr",
   "sivas_gok_medrese_turquoise_fajr",
   "zabid_lime_plaster_maghrib_gold",
+  "kashgar_jade_bazaar_emerald_fajr",
+  "lamu_coral_clove_lantern_dusk",
   "samarra_malwiya_alabaster_dusk",
   "kilwa_coral_emerald_twilight",
 ] as const;
@@ -3024,6 +3028,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.26,
     warmthShift: 0.25,
   },
+  kashgar_jade_bazaar_emerald_fajr: {
+    id: "kashgar_jade_bazaar_emerald_fajr",
+    labelBg: "Кашгар Нефритен Изумруден Фаджр",
+    skyTopTint: "#071428",
+    skyBottomTint: "#0F766E",
+    accentGlow: "#FEF08A",
+    shadowTint: "#040A14",
+    fogColor: "rgba(16, 185, 129, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.27,
+    warmthShift: 0.20,
+  },
+  lamu_coral_clove_lantern_dusk: {
+    id: "lamu_coral_clove_lantern_dusk",
+    labelBg: "Ламу Коралов Карамфил Здрач",
+    skyTopTint: "#0D1528",
+    skyBottomTint: "#B45309",
+    accentGlow: "#F7CE68",
+    shadowTint: "#060A12",
+    fogColor: "rgba(245, 199, 107, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.24,
+    warmthShift: 0.26,
+  },
   samarra_malwiya_alabaster_dusk: {
     id: "samarra_malwiya_alabaster_dusk",
     labelBg: "Самара Малвия Алабастров Здрач",
@@ -3376,6 +3406,9 @@ export type CinemaTransitionId =
   | "rayy_sextant_meridian_iris"
   | "zanzibar_coral_arch_emerald_veil"
   | "sivas_gok_medrese_star_unfurl"
+  | "sivas_seljuk_sundial_star_iris"
+  | "lamu_coral_arch_qandil_veil"
+  | "kashgar_jade_lattice_unfurl"
   | "samarra_malwiya_spiral_iris"
   | "kilwa_coral_dome_emerald_veil"
   | "balkh_lapis_octagon_unfurl";
@@ -3635,6 +3668,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "rayy_sextant_meridian_iris",
   "zanzibar_coral_arch_emerald_veil",
   "sivas_gok_medrese_star_unfurl",
+  "sivas_seljuk_sundial_star_iris",
+  "lamu_coral_arch_qandil_veil",
+  "kashgar_jade_lattice_unfurl",
   "samarra_malwiya_spiral_iris",
   "kilwa_coral_dome_emerald_veil",
   "balkh_lapis_octagon_unfurl",

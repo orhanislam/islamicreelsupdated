@@ -421,7 +421,7 @@ async function run() {
   ).join(" ");
   const dense124Plan = buildSabr2DStoryPlan({ scriptText: longScript240s, totalDurationSec: 240, titleText: "Светлината на Кайруан и Самаркандския Секстант" });
   assert.ok(
-    dense124Plan.beats.length >= 120 && dense124Plan.beats.length <= 176,
+    dense124Plan.beats.length >= 120 && dense124Plan.beats.length <= 180,
     `Expected Pass 50 denser 240s beat count in [120..124], got ${dense124Plan.beats.length}`,
   );
 

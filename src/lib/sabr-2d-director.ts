@@ -801,8 +801,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         longestIdx = i;
       }
     }
-    if (longestIdx === -1 || (longestDur <= 1.02 && slices.length >= 4)) break;
-    if (longestDur < 0.74) break;
+    if (longestIdx === -1 || (longestDur <= 1.00 && slices.length >= 4)) break;
+    if (longestDur < 0.73) break;
 
     const target = slices[longestIdx];
     const words = target.text.split(/\s+/).filter(Boolean);
@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 0.75s) or exceed max 176 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 0.74s) or exceed max 180 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -856,8 +856,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 176;
-    const isTooShort = shortestDur < 0.75;
+    const needTrim = slices.length > 180;
+    const isTooShort = shortestDur < 0.74;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
 
@@ -1833,6 +1833,12 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "illuminate_zabid_ashair_mushaf", prop: "zabid_carved_tamarisk_lectern" },
     { action: "hoist_zanzibar_coral_arch_qandil", prop: "zanzibar_coral_arch_qandil_winch" },
     { action: "offer_zabid_spiced_qahwa_dates_sofra", prop: "zabid_woven_palm_copper_sofra" },
+    { action: "calibrate_sivas_seljuk_meridian_sundial", prop: "sivas_limestone_seljuk_sundial_plinth" },
+    { action: "pour_kashgar_jade_cardamom_samovar", prop: "kashgar_copper_carved_samovar_stand" },
+    { action: "carve_lamu_coral_teak_lintel", prop: "lamu_carved_teak_coral_workbench" },
+    { action: "illuminate_ghardaia_oasis_manuscript", prop: "ghardaia_palmwood_mzab_lectern" },
+    { action: "hoist_sivas_gok_medrese_qandil", prop: "sivas_turquoise_arch_qandil_winch" },
+    { action: "offer_lamu_clove_kahawa_dates_sofra", prop: "lamu_woven_teak_hospitality_sofra" },
     { action: "calibrate_samarra_malwiya_azimuth_dial", prop: "samarra_alabaster_azimuth_plinth" },
     { action: "pour_amasya_tin_copper_sage_samovar", prop: "amasya_carved_walnut_samovar_stand" },
     { action: "inlay_balkh_lapis_octagon_tile", prop: "balkh_carved_cedar_mosaic_bench" },
@@ -3763,6 +3769,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "hoist_zanzibar_coral_arch_qandil", prop: "zanzibar_coral_arch_qandil_winch" };
   } else if (/(забид.*софр|забид.*кахв|забид.*фурм|zabid.*sofra)/iu.test(low)) {
     semanticCandidate = { action: "offer_zabid_spiced_qahwa_dates_sofra", prop: "zabid_woven_palm_copper_sofra" };
+  } else if (/(сивас.*слънч|сивас.*часовник|селджук.*меридиан|sivas.*sundial)/iu.test(low)) {
+    semanticCandidate = { action: "calibrate_sivas_seljuk_meridian_sundial", prop: "sivas_limestone_seljuk_sundial_plinth" };
+  } else if (/(кашгар.*самовар|кашгар.*чай|нефрит.*самовар|kashgar.*samovar)/iu.test(low)) {
+    semanticCandidate = { action: "pour_kashgar_jade_cardamom_samovar", prop: "kashgar_copper_carved_samovar_stand" };
+  } else if (/(ламу.*резб|ламу.*тик|корал.*праг|lamu.*lintel)/iu.test(low)) {
+    semanticCandidate = { action: "carve_lamu_coral_teak_lintel", prop: "lamu_carved_teak_coral_workbench" };
+  } else if (/(гардая.*мусхаф|гардая.*ръкопис|мзаб.*ръкопис|ghardaia.*manuscript)/iu.test(low)) {
+    semanticCandidate = { action: "illuminate_ghardaia_oasis_manuscript", prop: "ghardaia_palmwood_mzab_lectern" };
+  } else if (/(сивас.*кандил|сивас.*тюркоаз|sivas.*qandil)/iu.test(low)) {
+    semanticCandidate = { action: "hoist_sivas_gok_medrese_qandil", prop: "sivas_turquoise_arch_qandil_winch" };
+  } else if (/(ламу.*софр|ламу.*кахав|ламу.*карамфил|lamu.*sofra)/iu.test(low)) {
+    semanticCandidate = { action: "offer_lamu_clove_kahawa_dates_sofra", prop: "lamu_woven_teak_hospitality_sofra" };
   } else if (/(самара.*азимут|малвия.*часов|самара.*обсерват|samarra.*azimuth)/iu.test(low)) {
     semanticCandidate = { action: "calibrate_samarra_malwiya_azimuth_dial", prop: "samarra_alabaster_azimuth_plinth" };
   } else if (/(амася.*самовар|амася.*чай|градински.*чай.*амася|amasya.*samovar)/iu.test(low)) {
@@ -5206,6 +5224,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "illuminate_zabid_ashair_mushaf",
   "hoist_zanzibar_coral_arch_qandil",
   "offer_zabid_spiced_qahwa_dates_sofra",
+  "calibrate_sivas_seljuk_meridian_sundial",
+  "pour_kashgar_jade_cardamom_samovar",
+  "carve_lamu_coral_teak_lintel",
+  "illuminate_ghardaia_oasis_manuscript",
+  "hoist_sivas_gok_medrese_qandil",
+  "offer_lamu_clove_kahawa_dates_sofra",
   "calibrate_samarra_malwiya_azimuth_dial",
   "pour_amasya_tin_copper_sage_samovar",
   "inlay_balkh_lapis_octagon_tile",
@@ -6002,6 +6026,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "rayy_sextant_meridian_iris",
     "zanzibar_coral_arch_emerald_veil",
     "sivas_gok_medrese_star_unfurl",
+    "sivas_seljuk_sundial_star_iris",
+    "lamu_coral_arch_qandil_veil",
+    "kashgar_jade_lattice_unfurl",
     "samarra_malwiya_spiral_iris",
     "kilwa_coral_dome_emerald_veil",
     "balkh_lapis_octagon_unfurl",
