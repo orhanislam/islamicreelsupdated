@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "merv_armillary_celestial_iris" ||
+    transition === "tabriz_cobalt_muqarnas_arch_veil" ||
+    transition === "aleppo_citadel_star_lattice_unfurl"
+  ) {
+    base = 1.333; // 80 intermediate frames @ 60fps for Pass 60 Merv armillary celestial iris, Tabriz cobalt muqarnas arch veil & Aleppo citadel star-lattice unfurl
+  } else if (
     transition === "toledo_astrolabe_rete_iris" ||
     transition === "tlemcen_horseshoe_arch_veil" ||
     transition === "shiraz_rose_gold_folio_unfurl"

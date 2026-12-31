@@ -164,7 +164,9 @@ export type DawahLightingMoodId =
   | "alquds_olive_limestone_fajr"
   | "maragheh_indigo_brass_observatory"
   | "toledo_sapphire_brass_twilight"
-  | "sanaa_alabaster_sidr_dawn";
+  | "sanaa_alabaster_sidr_dawn"
+  | "tabriz_cobalt_gold_sanctuary"
+  | "muscat_luban_amber_courtyard";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -353,6 +355,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "maragheh_indigo_brass_observatory",
   "toledo_sapphire_brass_twilight",
   "sanaa_alabaster_sidr_dawn",
+  "tabriz_cobalt_gold_sanctuary",
+  "muscat_luban_amber_courtyard",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -2780,6 +2784,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.21,
     warmthShift: 0.25,
   },
+  tabriz_cobalt_gold_sanctuary: {
+    id: "tabriz_cobalt_gold_sanctuary",
+    labelBg: "Тебриз Кобалтово-Златен Храм",
+    skyTopTint: "#07142B",
+    skyBottomTint: "#1D4ED8",
+    accentGlow: "#F5C76B",
+    shadowTint: "#040917",
+    fogColor: "rgba(37, 99, 235, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.23,
+    warmthShift: 0.18,
+  },
+  muscat_luban_amber_courtyard: {
+    id: "muscat_luban_amber_courtyard",
+    labelBg: "Маскат Тамянено-Кехлибарен Двор",
+    skyTopTint: "#1A120A",
+    skyBottomTint: "#92400E",
+    accentGlow: "#FDE68A",
+    shadowTint: "#0E0905",
+    fogColor: "rgba(217, 119, 6, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.22,
+    warmthShift: 0.26,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -3081,7 +3111,10 @@ export type CinemaTransitionId =
   | "mosul_inlaid_octagram_unfurl"
   | "toledo_astrolabe_rete_iris"
   | "tlemcen_horseshoe_arch_veil"
-  | "shiraz_rose_gold_folio_unfurl";
+  | "shiraz_rose_gold_folio_unfurl"
+  | "merv_armillary_celestial_iris"
+  | "tabriz_cobalt_muqarnas_arch_veil"
+  | "aleppo_citadel_star_lattice_unfurl";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -3314,6 +3347,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "toledo_astrolabe_rete_iris",
   "tlemcen_horseshoe_arch_veil",
   "shiraz_rose_gold_folio_unfurl",
+  "merv_armillary_celestial_iris",
+  "tabriz_cobalt_muqarnas_arch_veil",
+  "aleppo_citadel_star_lattice_unfurl",
 ] as const;
 
 export interface ShotVisualDNA {

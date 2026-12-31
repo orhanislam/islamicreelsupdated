@@ -246,6 +246,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "illuminate_kufa_parchment_mushaf", "hoist_alquds_olive_oil_qandil", "offer_alquds_sesame_kaak_sofra",
   "calibrate_toledo_brass_astrolabe_stand", "pour_sanaa_sidr_qishr_dallah", "carve_tlemcen_cedar_muqarnas_arch",
   "illuminate_shiraz_rose_gold_mushaf", "hoist_tlemcen_pierced_bronze_qandil", "offer_sanaa_sidr_honey_dates_sofra",
+  "align_merv_sanjar_armillary_sphere", "pour_muscat_copper_luban_dallah", "carve_aleppo_limestone_muqarnas_arch",
+  "illuminate_tabriz_cobalt_gold_mushaf", "hoist_tabriz_cobalt_bronze_qandil", "offer_muscat_kahwa_khalas_sofra",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [

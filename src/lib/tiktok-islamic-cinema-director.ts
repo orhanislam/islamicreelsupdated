@@ -1943,7 +1943,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(толед.*астролаб|андалус.*астролаб|месингов.*астролаб)/iu.test(cl.text)
+                    ? /(мерв.*армилар|санджар.*армилар|армилар.*сфера)/iu.test(cl.text)
+                      ? "align_merv_armillary_observatory"
+                      : /(тебриз.*кандил|кобалтов.*кандил|синя.*джамия.*кандил)/iu.test(cl.text)
+                        ? "hoist_tabriz_cobalt_qandil_sanctuary"
+                        : /(тебриз.*мусхаф|тебриз.*кобалт.*аналой|тебриз.*шамс)/iu.test(cl.text)
+                          ? "illuminate_tabriz_cobalt_scriptorium"
+                          : /(толед.*астролаб|андалус.*астролаб|месингов.*астролаб)/iu.test(cl.text)
                       ? "calibrate_toledo_astrolabe_observatory"
                       : /(тлемсен.*кандил|бронзов.*тлемсен|тюркоаз.*кандил)/iu.test(cl.text)
                         ? "hoist_tlemcen_bronze_qandil_sanctuary"
@@ -2203,7 +2209,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(санаа.*сидр|йемен.*сидр|сидр.*мед|кишр.*далла|сидр.*софр)/iu.test(cl.text)
+                      ? /(маскат.*кахв|маскат.*лубан|оман.*фурм|халас.*фурм|кахв.*софр)/iu.test(cl.text)
+                        ? "share_muscat_kahwa_khalas_hospitality"
+                        : /(санаа.*сидр|йемен.*сидр|сидр.*мед|кишр.*далла|сидр.*софр)/iu.test(cl.text)
                         ? "share_sanaa_sidr_honey_hospitality"
                         : /(ал-?кудс.*каак|йерусалим.*каак|заатар.*софр|сусам.*каак)/iu.test(cl.text)
                         ? "share_alquds_kaak_olive_hospitality"

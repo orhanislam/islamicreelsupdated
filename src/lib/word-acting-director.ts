@@ -189,7 +189,10 @@ export type ActorBeatKind =
   | "offer_alquds_sofra_act"
   | "calibrate_toledo_astrolabe_act"
   | "hoist_tlemcen_qandil_act"
-  | "offer_sanaa_sidr_sofra_act";
+  | "offer_sanaa_sidr_sofra_act"
+  | "align_merv_armillary_act"
+  | "hoist_tabriz_qandil_act"
+  | "offer_muscat_kahwa_sofra_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -368,7 +371,10 @@ export type StageEventKind =
   | "mosul_rosewater_mist_ribbons"
   | "toledo_astrolabe_celestial_rings"
   | "tlemcen_turquoise_qandil_rays"
-  | "sanaa_sidr_amber_vapor_ribbons";
+  | "sanaa_sidr_amber_vapor_ribbons"
+  | "merv_armillary_celestial_arcs"
+  | "tabriz_cobalt_qandil_rays"
+  | "muscat_luban_amber_vapor_ribbons";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -1461,6 +1467,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(мерв.*армилар|санджар.*армилар|армилар.*сфера)/iu,
+    actorKind: "align_merv_armillary_act",
+    stageKind: "merv_armillary_celestial_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(тебриз.*кандил|кобалтов.*кандил|синя.*джамия.*кандил)/iu,
+    actorKind: "hoist_tabriz_qandil_act",
+    stageKind: "tabriz_cobalt_qandil_rays",
+    priority: 11,
+  },
+  {
+    re: /^(маскат.*кахв|маскат.*лубан|оман.*фурм|халас.*фурм|кахв.*софр)/iu,
+    actorKind: "offer_muscat_kahwa_sofra_act",
+    stageKind: "muscat_luban_amber_vapor_ribbons",
+    priority: 10,
+  },
+  {
     re: /^(кайруан.*минбар|тиков.*минбар|резб.*минбар)/iu,
     actorKind: "carve_qayrawan_minbar_act",
     stageKind: "qayrawan_minbar_cedar_light_motes",
@@ -1778,6 +1802,9 @@ function computeTargetsForBeat(
     case "calibrate_toledo_astrolabe_act":
     case "hoist_tlemcen_qandil_act":
     case "offer_sanaa_sidr_sofra_act":
+    case "align_merv_armillary_act":
+    case "hoist_tabriz_qandil_act":
+    case "offer_muscat_kahwa_sofra_act":
     case "sight_qayrawan_ring_act":
     case "align_qibla_dial":
     case "place_mushaf_rahle":

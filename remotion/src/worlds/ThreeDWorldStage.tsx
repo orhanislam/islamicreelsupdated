@@ -739,6 +739,30 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 60: Symmetrical low-poly Tabriz pierced-bronze & cobalt-sapphire sanctuary qandil lanterns with C∞ pendulum sway */}
+        {[-2.58, 2.58].map((tx60, ti60) => {
+          const qSway = Math.sin(tSec * 0.92 + ti60 * 2.3) * 0.040;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.18 + ti60 * 1.7);
+          return (
+            <group key={`pass60-tabriz-qandil-${ti60}`} position={[tx60, 2.40, -6.54]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.042, 0.095, 0.11, 6]} />
+                <meshStandardMaterial color="#C9963B" metalness={0.88} roughness={0.20} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.128, 0]} />
+                <meshStandardMaterial
+                  color="#60A5FA"
+                  emissive="#1D4ED8"
+                  emissiveIntensity={0.96 * qGlow}
+                  metalness={0.30}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>
