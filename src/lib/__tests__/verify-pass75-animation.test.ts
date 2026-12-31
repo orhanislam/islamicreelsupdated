@@ -439,8 +439,8 @@ async function run() {
   ).join(" ");
   const dense204Plan = buildSabr2DStoryPlan({ scriptText: longScript408s, totalDurationSec: 408, titleText: "Светлината на Бидар, Сринагар, Шеки и Дербент" });
   assert.ok(
-    dense204Plan.beats.length >= 201 && dense204Plan.beats.length <= 228,
-    `Expected Pass 75 denser 408s beat count in [201..228], got ${dense204Plan.beats.length}`,
+    dense204Plan.beats.length >= 201 && dense204Plan.beats.length <= 232,
+    `Expected Pass 75 denser 408s beat count in [201..232], got ${dense204Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

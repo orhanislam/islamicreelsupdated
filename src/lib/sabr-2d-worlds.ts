@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "malacca_teak_jade_veil" ||
     transition === "lucknow_imambara_marble_unfurl"
   ) {
-    base = 2.033; // 122 intermediate frames @ 60fps for Pass 81 Plovdiv Dzhumaya solar iris, Malacca teak-jade veil & Lucknow Imambara marble unfurl
+    base = 2.067; // 124 intermediate frames @ 60fps for Pass 82 Plovdiv Dzhumaya solar iris, Malacca teak-jade veil & Lucknow Imambara marble unfurl
+  } else if (
+    transition === "shakhrisabz_majolica_octagram_iris" ||
+    transition === "essaouira_atlantic_sapphire_veil" ||
+    transition === "jeddah_roshan_teak_lattice_unfurl"
+  ) {
+    base = 2.033; // 122 intermediate frames @ 60fps for Pass 81 Shakhrisabz majolica octagram iris, Essaouira Atlantic sapphire veil & Jeddah roshan teak lattice unfurl
   } else if (
     transition === "nakhchivan_kufic_octagram_iris" ||
     transition === "taza_bronze_qandil_veil" ||

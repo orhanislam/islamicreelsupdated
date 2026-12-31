@@ -207,6 +207,8 @@ export type DawahLightingMoodId =
   | "mombasa_coral_sea_emerald_fajr"
   | "nakhchivan_turquoise_brick_twilight"
   | "taza_bronze_qandil_sanctuary"
+  | "shakhrisabz_majolica_gold_twilight"
+  | "jeddah_coral_roshan_sanctuary"
   | "plovdiv_dzhumaya_balkan_amber_dusk"
   | "malacca_strait_jade_monsoon_fajr";
 
@@ -439,6 +441,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "mombasa_coral_sea_emerald_fajr",
   "nakhchivan_turquoise_brick_twilight",
   "taza_bronze_qandil_sanctuary",
+  "shakhrisabz_majolica_gold_twilight",
+  "jeddah_coral_roshan_sanctuary",
   "plovdiv_dzhumaya_balkan_amber_dusk",
   "malacca_strait_jade_monsoon_fajr",
 ] as const;
@@ -3401,6 +3405,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.21,
     warmthShift: 0.18,
   },
+  shakhrisabz_majolica_gold_twilight: {
+    id: "shakhrisabz_majolica_gold_twilight",
+    labelBg: "Шахрисабз Майоликов Златен Здрач",
+    skyTopTint: "#07142B",
+    skyBottomTint: "#163F6B",
+    accentGlow: "#06B6D4",
+    shadowTint: "#040A16",
+    fogColor: "rgba(6, 182, 212, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.22,
+    warmthShift: 0.19,
+  },
+  jeddah_coral_roshan_sanctuary: {
+    id: "jeddah_coral_roshan_sanctuary",
+    labelBg: "Джеда Коралов Рошан Храм",
+    skyTopTint: "#061A1E",
+    skyBottomTint: "#134E4A",
+    accentGlow: "#F5C76B",
+    shadowTint: "#030D10",
+    fogColor: "rgba(13, 148, 136, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.20,
+    warmthShift: 0.20,
+  },
   taza_bronze_qandil_sanctuary: {
     id: "taza_bronze_qandil_sanctuary",
     labelBg: "Таза Ажурен Бронзов Храм",
@@ -3805,6 +3835,9 @@ export type CinemaTransitionId =
   | "nakhchivan_kufic_octagram_iris"
   | "taza_bronze_qandil_veil"
   | "monastir_ribat_limestone_unfurl"
+  | "shakhrisabz_majolica_octagram_iris"
+  | "essaouira_atlantic_sapphire_veil"
+  | "jeddah_roshan_teak_lattice_unfurl"
   | "plovdiv_dzhumaya_solar_iris"
   | "malacca_teak_jade_veil"
   | "lucknow_imambara_marble_unfurl";
@@ -4103,6 +4136,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "nakhchivan_kufic_octagram_iris",
   "taza_bronze_qandil_veil",
   "monastir_ribat_limestone_unfurl",
+  "shakhrisabz_majolica_octagram_iris",
+  "essaouira_atlantic_sapphire_veil",
+  "jeddah_roshan_teak_lattice_unfurl",
   "plovdiv_dzhumaya_solar_iris",
   "malacca_teak_jade_veil",
   "lucknow_imambara_marble_unfurl",
