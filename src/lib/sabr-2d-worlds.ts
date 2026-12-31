@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "tripoli_mansouri_emerald_veil" ||
     transition === "hamadan_alaviyan_stucco_unfurl"
   ) {
-    base = 2.233; // 134 intermediate frames @ 60fps for Pass 87 Shumen Tombul solar iris, Tripoli Al-Mansouri emerald veil & Hamadan Alaviyan stucco unfurl
+    base = 2.267; // 136 intermediate frames @ 60fps for Pass 88 Shumen Tombul solar iris, Tripoli Al-Mansouri emerald veil & Hamadan Alaviyan stucco unfurl
+  } else if (
+    transition === "nain_stucco_octagram_iris" ||
+    transition === "jaunpur_atala_sandstone_veil" ||
+    transition === "kastamonu_walnut_lattice_unfurl"
+  ) {
+    base = 2.233; // 134 intermediate frames @ 60fps for Pass 87 Nain stucco octagram iris, Jaunpur Atala sandstone veil & Kastamonu walnut lattice unfurl
   } else if (
     transition === "ganja_turquoise_octagram_iris" ||
     transition === "kutahya_cobalt_qandil_veil" ||

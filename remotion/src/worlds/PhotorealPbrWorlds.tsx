@@ -1274,7 +1274,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
             })()}
             {(() => {
               const pedKey = `${beat.world3d || ""}:${beat.realAction || ""}`;
-              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 30;
+              const outerPedestalSlot = Math.abs(pedKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 31;
               return (
                 <>
             {/* Pass 58: Symmetrical PBR Maragheh basalt & gilded brass mural quadrant pedestals framing sanctuary aisle */}
@@ -1752,6 +1752,25 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
+            {/* Pass 87: Symmetrical PBR Nain carved gypsum stucco & gilded brass astrolabe ring pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 29 && [-2.90, 2.90].map((nx87, ni87) => (
+              <group key={`pass87-nain-astrolabe-${ni87}`} position={[nx87, 0, isStudy ? -4.80 : -6.12]}>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
+                  <meshStandardMaterial color="#D6C4A5" roughness={0.34} metalness={0.18} />
+                </mesh>
+                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.40 + ni87), Math.sin(tSec * 0.70 + ni87) * 0.46, 0]}>
+                  <torusGeometry args={[0.144, 0.018, 6, 12]} />
+                  <meshStandardMaterial
+                    color="#F5C76B"
+                    emissive="#0D9488"
+                    emissiveIntensity={(0.40 + 0.12 * Math.sin(tSec * 2.06 + ni87)) * warmFlicker}
+                    metalness={0.88}
+                    roughness={0.16}
+                  />
+                </mesh>
+              </group>
+            ))}
             {/* Pass 86: Symmetrical PBR Ganja Seljuk turquoise-brick & gilded bronze astrolabe pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
             {outerPedestalSlot === 28 && [-2.86, 2.86].map((ax86, ai86) => (
               <group key={`pass86-ganja-astrolabe-${ai86}`} position={[ax86, 0, isStudy ? -4.76 : -6.08]}>
@@ -1828,19 +1847,19 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               </group>
             ))}
-            {/* Pass 87: Symmetrical PBR Shumen Tombul dressed-limestone & gilded bronze solar sundial pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
-            {outerPedestalSlot === 29 && [-2.92, 2.92].map((sx87, si87) => (
-              <group key={`pass87-shumen-sundial-${si87}`} position={[sx87, 0, isStudy ? -4.82 : -6.14]}>
+            {/* Pass 88: Symmetrical PBR Shumen Tombul dressed-limestone & gilded bronze solar sundial pedestals framing sanctuary aisle (anti-Z-fighting slot) */}
+            {outerPedestalSlot === 30 && [-2.92, 2.92].map((sx88, si88) => (
+              <group key={`pass88-shumen-sundial-${si88}`} position={[sx88, 0, isStudy ? -4.82 : -6.14]}>
                 <mesh position={[0, 0.28, 0]}>
                   <cylinderGeometry args={[0.084, 0.114, 0.56, 8]} />
                   <meshStandardMaterial color="#E5D3B3" roughness={0.34} metalness={0.24} />
                 </mesh>
-                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.40 + si87), Math.sin(tSec * 0.70 + si87) * 0.46, 0]}>
+                <mesh position={[0, 0.72, 0]} rotation={[0.08 * Math.sin(tSec * 1.40 + si88), Math.sin(tSec * 0.70 + si88) * 0.46, 0]}>
                   <torusGeometry args={[0.146, 0.018, 6, 12]} />
                   <meshStandardMaterial
                     color="#F5C76B"
                     emissive="#10B981"
-                    emissiveIntensity={(0.41 + 0.12 * Math.sin(tSec * 2.06 + si87)) * warmFlicker}
+                    emissiveIntensity={(0.41 + 0.12 * Math.sin(tSec * 2.06 + si88)) * warmFlicker}
                     metalness={0.88}
                     roughness={0.16}
                   />

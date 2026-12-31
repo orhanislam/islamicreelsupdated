@@ -695,13 +695,14 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
+
             </>
           );
         })()}
 
         {(() => {
           const outerLanternKey = `${world}:${cameraMove}:${palette.accent || ""}`;
-          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 30;
+          const outerLanternSlot = Math.abs(outerLanternKey.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 65)) % 31;
           return (
             <>
         {/* Pass 58: Symmetrical low-poly Al-Quds pierced-brass & olive-glass sanctuary qandil lanterns with C∞ pendulum sway */}
@@ -1302,6 +1303,29 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
+        {/* Pass 87: Symmetrical low-poly Jaunpur Atala carved-sandstone & gilded-brass sanctuary qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 29 && [-2.90, 2.90].map((jx87, ji87) => {
+          const qSway = Math.sin(tSec * 0.86 + ji87 * 2.36) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.12 + ji87 * 1.68);
+          return (
+            <group key={`pass87-jaunpur-qandil-${ji87}`} position={[jx87, 2.40, -6.80]} rotation={[0, 0, qSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.041, 0.091, 0.11, 6]} />
+                <meshStandardMaterial color="#B47E52" metalness={0.44} roughness={0.34} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.132, 0]} />
+                <meshStandardMaterial
+                  color="#F59E0B"
+                  emissive="#D97706"
+                  emissiveIntensity={0.98 * qGlow}
+                  metalness={0.32}
+                  roughness={0.16}
+                />
+              </mesh>
+            </group>
+          );
+        })}
         {/* Pass 86: Symmetrical low-poly Kutahya cobalt-ceramic & brass sanctuary qandil chandeliers with C∞ pendulum sway (anti-Z-fighting slot) */}
         {outerLanternSlot === 28 && [-2.82, 2.82].map((ax86, ai86) => {
           const qSway = Math.sin(tSec * 0.80 + ai86 * 2.38) * 0.036;
@@ -1371,6 +1395,7 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
+
         {/* Pass 85: Symmetrical low-poly Aceh Baiturrahman carved camphor-wood & emerald-glazed sanctuary qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
         {outerLanternSlot === 27 && [-2.86, 2.86].map((ax85, ai85) => {
           const qSway = Math.sin(tSec * 0.86 + ai85 * 2.36) * 0.036;
@@ -1394,12 +1419,12 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
-        {/* Pass 87: Symmetrical low-poly Tripoli Al-Mansouri pierced-bronze & emerald-glass sanctuary qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
-        {outerLanternSlot === 29 && [-2.88, 2.88].map((tx87, ti87) => {
-          const qSway = Math.sin(tSec * 0.85 + ti87 * 2.38) * 0.036;
-          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.12 + ti87 * 1.70);
+        {/* Pass 88: Symmetrical low-poly Tripoli Al-Mansouri pierced-bronze & emerald-glass sanctuary qandil lanterns with C∞ pendulum sway (anti-Z-fighting slot) */}
+        {outerLanternSlot === 30 && [-2.88, 2.88].map((tx88, ti88) => {
+          const qSway = Math.sin(tSec * 0.85 + ti88 * 2.38) * 0.036;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.12 + ti88 * 1.70);
           return (
-            <group key={`pass87-tripoli-qandil-${ti87}`} position={[tx87, 2.41, -6.80]} rotation={[0, 0, qSway]}>
+            <group key={`pass88-tripoli-qandil-${ti88}`} position={[tx88, 2.41, -6.80]} rotation={[0, 0, qSway]}>
               <mesh position={[0, 0.15, 0]}>
                 <cylinderGeometry args={[0.042, 0.092, 0.11, 6]} />
                 <meshStandardMaterial color="#8C6239" metalness={0.82} roughness={0.22} />
@@ -1417,7 +1442,6 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
-
             </>
           );
         })()}
