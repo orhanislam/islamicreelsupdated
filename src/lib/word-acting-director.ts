@@ -277,6 +277,9 @@ export type ActorBeatKind =
   | "calibrate_shumen_sundial_act"
   | "hoist_tripoli_qandil_act"
   | "offer_shumen_sofra_act"
+  | "calibrate_hama_astrolabe_act"
+  | "hoist_xian_qandil_act"
+  | "offer_vidin_sofra_act"
   | "calibrate_zavareh_astrolabe_act"
   | "hoist_mandu_qandil_act"
   | "offer_tetovo_sofra_act";
@@ -546,6 +549,9 @@ export type StageEventKind =
   | "shumen_tombul_solar_rings"
   | "tripoli_mansouri_qandil_rays"
   | "shumen_walnut_baklava_steam_motes"
+  | "hama_ablaq_meridian_rings"
+  | "xian_celadon_qandil_rays"
+  | "vidin_walnut_kahwa_steam_motes"
   | "zavareh_stucco_meridian_rings"
   | "mandu_sandstone_qandil_rays"
   | "tetovo_floral_steam_motes";
@@ -2145,6 +2151,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(хама.*астролаб|хама.*аблак|хама.*варов|hama.*astrolabe)/iu,
+    actorKind: "calibrate_hama_astrolabe_act",
+    stageKind: "hama_ablaq_meridian_rings",
+    priority: 10,
+  },
+  {
+    re: /^(сиан.*кандил|сиан.*селадон|сиан.*кедър|триполи.*плоч|xian.*qandil)/iu,
+    actorKind: "hoist_xian_qandil_act",
+    stageKind: "xian_celadon_qandil_rays",
+    priority: 11,
+  },
+  {
+    re: /^(видин.*софр|видин.*кахв|видин.*баклав|видин.*мусхаф|vidin.*sofra)/iu,
+    actorKind: "offer_vidin_sofra_act",
+    stageKind: "vidin_walnut_kahwa_steam_motes",
+    priority: 10,
+  },
+  {
     re: /^(заварех.*астролаб|заварех.*гипс|заварех.*слънч|zavareh.*astrolabe)/iu,
     actorKind: "calibrate_zavareh_astrolabe_act",
     stageKind: "zavareh_stucco_meridian_rings",
@@ -2497,6 +2521,7 @@ function computeTargetsForBeat(
     case "offer_shkodra_sofra_act":
     case "offer_bitola_sofra_act":
     case "offer_shumen_sofra_act":
+    case "offer_vidin_sofra_act":
     case "offer_tetovo_sofra_act":
       return {
         gazeTarget: { x: actorX + facing * 124, y: shoulderY + 12 },
@@ -2557,6 +2582,7 @@ function computeTargetsForBeat(
     case "calibrate_ganja_astrolabe_act":
     case "calibrate_nain_astrolabe_act":
     case "calibrate_shumen_sundial_act":
+    case "calibrate_hama_astrolabe_act":
     case "calibrate_zavareh_astrolabe_act":
     case "hoist_edirne_qandil_act":
     case "offer_edirne_sofra_act":
@@ -2654,6 +2680,7 @@ function computeTargetsForBeat(
     case "hoist_kutahya_qandil_act":
     case "hoist_jaunpur_qandil_act":
     case "hoist_tripoli_qandil_act":
+    case "hoist_xian_qandil_act":
     case "hoist_mandu_qandil_act":
     case "pass_lantern_brother":
     case "kindle_mabkhara_act":

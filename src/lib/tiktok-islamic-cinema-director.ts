@@ -1949,7 +1949,13 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "hoist_mandu_sandstone_qandil_sanctuary"
                         : /(токат.*мусхаф|токат.*тюркоаз|токат.*аналой)/iu.test(cl.text)
                           ? "illuminate_tokat_gok_scriptorium"
-                          : /(шумен.*слънчев|томбул.*слънчев|шумен.*часовник)/iu.test(cl.text)
+                          : /(хама.*астролаб|хама.*аблак|хама.*варов)/iu.test(cl.text)
+                            ? "calibrate_hama_ablaq_observatory"
+                            : /(сиан.*кандил|сиан.*селадон|сиан.*кедър)/iu.test(cl.text)
+                              ? "hoist_xian_celadon_qandil_sanctuary"
+                              : /(видин.*мусхаф|пазвантогл.*мусхаф|видин.*библиотек)/iu.test(cl.text)
+                                ? "illuminate_vidin_library_scriptorium"
+                                : /(шумен.*слънчев|томбул.*слънчев|шумен.*часовник)/iu.test(cl.text)
                       ? "calibrate_shumen_tombul_observatory"
                       : /(триполи.*кандил|мансури.*кандил|триполи.*фенер)/iu.test(cl.text)
                         ? "hoist_tripoli_mansouri_qandil_sanctuary"
@@ -2385,7 +2391,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(тетов.*софр|тетов.*ибрик|тетов.*баклав|tetovo.*sofra)/iu.test(cl.text)
                         ? "share_tetovo_walnut_baklava_hospitality"
-                        : /(шумен.*софр|шумен.*баклав|томбул.*баклав|shumen.*sofra)/iu.test(cl.text)
+                        : /(видин.*софр|видин.*ибрик|видин.*баклав|видин.*кахв|vidin.*sofra)/iu.test(cl.text)
+                          ? "share_vidin_walnut_baklava_hospitality"
+                          : /(шумен.*софр|шумен.*баклав|томбул.*баклав|shumen.*sofra)/iu.test(cl.text)
                         ? "share_shumen_walnut_baklava_hospitality"
                         : /(битоля.*софр|битоля.*ибрик|исхак.*халв|bitola.*sofra)/iu.test(cl.text)
                         ? "share_bitola_sesame_halva_hospitality"

@@ -1101,7 +1101,8 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               {/* Pass 86: C∞ Shkodra walnut-copper & Brunei merbau-gold shamsa filigree diamond crest harmonized with palette accent */}
               {/* Pass 87: C∞ Bitola Ishak copper-gold & Kastamonu Mahmut walnut-amber shamsa filigree diamond crest harmonized with palette accent */}
               {/* Pass 88: C∞ Shumen copper-walnut & Oualata Sahara-amber shamsa filigree diamond crest harmonized with palette accent */}
-              {/* Pass 89: C∞ Tetovo painted-amber & Mandu terracotta-gold shamsa filigree diamond crest harmonized with palette accent */}
+              {/* Pass 89: C∞ Vidin walnut-copper & Tripoli limestone-gold shamsa filigree diamond crest harmonized with palette accent */}
+              {/* Pass 90: C∞ Tetovo painted-amber & Mandu terracotta-gold shamsa filigree diamond crest harmonized with palette accent */}
               <div
                 aria-hidden="true"
                 style={{
