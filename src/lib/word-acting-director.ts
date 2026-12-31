@@ -190,6 +190,12 @@ export type ActorBeatKind =
   | "calibrate_toledo_astrolabe_act"
   | "hoist_tlemcen_qandil_act"
   | "offer_sanaa_sidr_sofra_act"
+  | "calibrate_palermo_astrolabe_act"
+  | "hoist_edirne_qandil_act"
+  | "offer_edirne_sofra_act"
+  | "calibrate_fustat_astrolabe_act"
+  | "hoist_tlemcen_amber_qandil_act"
+  | "offer_tlemcen_sofra_act"
   | "align_merv_armillary_act"
   | "hoist_tabriz_qandil_act"
   | "offer_muscat_kahwa_sofra_act";
@@ -372,6 +378,12 @@ export type StageEventKind =
   | "toledo_astrolabe_celestial_rings"
   | "tlemcen_turquoise_qandil_rays"
   | "sanaa_sidr_amber_vapor_ribbons"
+  | "palermo_astrolabe_azimuth_rings"
+  | "edirne_tulip_qandil_rays"
+  | "sanaa_qishr_amber_steam_ribbons"
+  | "fustat_astrolabe_starlight_rings"
+  | "tlemcen_amber_qandil_rays"
+  | "kashan_lusterware_gold_shimmer"
   | "merv_armillary_celestial_arcs"
   | "tabriz_cobalt_qandil_rays"
   | "muscat_luban_amber_vapor_ribbons";
@@ -1467,6 +1479,42 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(палерм.*астролаб|сицил.*астролаб|месингов.*астролаб)/iu,
+    actorKind: "calibrate_palermo_astrolabe_act",
+    stageKind: "palermo_astrolabe_azimuth_rings",
+    priority: 10,
+  },
+  {
+    re: /^(одрин.*кандил|селимие.*кандил|лале.*кандил)/iu,
+    actorKind: "hoist_edirne_qandil_act",
+    stageKind: "edirne_tulip_qandil_rays",
+    priority: 11,
+  },
+  {
+    re: /^(одрин.*халв|бадем.*халв|санаа.*кишр|йемен.*дал+а)/iu,
+    actorKind: "offer_edirne_sofra_act",
+    stageKind: "sanaa_qishr_amber_steam_ribbons",
+    priority: 10,
+  },
+  {
+    re: /^(фустат.*астролаб|египет.*астролаб|нилск.*астролаб|fustat.*astrolabe)/iu,
+    actorKind: "calibrate_fustat_astrolabe_act",
+    stageKind: "fustat_astrolabe_starlight_rings",
+    priority: 10,
+  },
+  {
+    re: /^(тлемсен.*кехлибар.*кандил|подковообраз.*кедров.*кандил|кедров.*кандил|tlemcen.*amber.*qandil)/iu,
+    actorKind: "hoist_tlemcen_amber_qandil_act",
+    stageKind: "tlemcen_amber_qandil_rays",
+    priority: 11,
+  },
+  {
+    re: /^(тлемсен.*софр|бадем.*мед.*софр|кашан.*плоч|шираз.*ибрик|tlemcen.*sofra)/iu,
+    actorKind: "offer_tlemcen_sofra_act",
+    stageKind: "kashan_lusterware_gold_shimmer",
+    priority: 10,
+  },
+  {
     re: /^(мерв.*армилар|санджар.*армилар|армилар.*сфера)/iu,
     actorKind: "align_merv_armillary_act",
     stageKind: "merv_armillary_celestial_arcs",
@@ -1771,6 +1819,7 @@ function computeTargetsForBeat(
     case "draw_sabil_cup_act":
     case "pour_cardamom_qahwa_act":
     case "nurture_cypress_act":
+    case "offer_tlemcen_sofra_act":
       return {
         gazeTarget: { x: actorX + facing * 124, y: shoulderY + 12 },
         ikHandTarget: {
@@ -1802,17 +1851,19 @@ function computeTargetsForBeat(
     case "calibrate_toledo_astrolabe_act":
     case "hoist_tlemcen_qandil_act":
     case "offer_sanaa_sidr_sofra_act":
+    case "calibrate_palermo_astrolabe_act":
+    case "calibrate_fustat_astrolabe_act":
     case "align_merv_armillary_act":
     case "hoist_tabriz_qandil_act":
     case "offer_muscat_kahwa_sofra_act":
+    case "hoist_edirne_qandil_act":
+    case "offer_edirne_sofra_act":
     case "sight_qayrawan_ring_act":
     case "align_qibla_dial":
     case "place_mushaf_rahle":
     case "kindle_oud_mabkhara_act":
     case "inscribe_kufic_wisdom_act":
     case "inlay_alhambra_muqarnas_act":
-    case "shatter_chains":
-    case "carry_heavy_burden":
     case "carve_qayrawan_minbar_act":
     case "calibrate_samarkand_sextant_act":
     case "calibrate_nishapur_torquetum_act":
@@ -1874,6 +1925,7 @@ function computeTargetsForBeat(
     case "hoist_sultan_hassan_qandil_act":
     case "hoist_cordoba_chandelier_act":
     case "hoist_qayrawan_qandil_act":
+    case "hoist_tlemcen_amber_qandil_act":
     case "pass_lantern_brother":
     case "kindle_mabkhara_act":
     case "kindle_fanous_act":

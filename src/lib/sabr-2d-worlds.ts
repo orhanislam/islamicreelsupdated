@@ -195,11 +195,20 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "fustat_astrolabe_azimuth_iris" ||
+    transition === "tlemcen_horseshoe_lantern_veil" ||
+    transition === "kashan_lusterware_star_unfurl"
+  ) {
+    base = 1.367; // 82 intermediate frames @ 60fps for Pass 61 Fustat astrolabe azimuth iris, Tlemcen horseshoe lantern veil & Kashan lusterware star unfurl
+  } else if (
     transition === "merv_armillary_celestial_iris" ||
     transition === "tabriz_cobalt_muqarnas_arch_veil" ||
-    transition === "aleppo_citadel_star_lattice_unfurl"
+    transition === "aleppo_citadel_star_lattice_unfurl" ||
+    transition === "palermo_astrolabe_celestial_iris" ||
+    transition === "sanaa_qamariya_stained_arch_veil" ||
+    transition === "timbuktu_sankore_parchment_unfurl"
   ) {
-    base = 1.333; // 80 intermediate frames @ 60fps for Pass 60 Merv armillary celestial iris, Tabriz cobalt muqarnas arch veil & Aleppo citadel star-lattice unfurl
+    base = 1.333; // 80 intermediate frames @ 60fps for Pass 60 Palermo astrolabe celestial iris, Sanaa qamariya stained arch veil & Timbuktu Sankore parchment unfurl
   } else if (
     transition === "toledo_astrolabe_rete_iris" ||
     transition === "tlemcen_horseshoe_arch_veil" ||
