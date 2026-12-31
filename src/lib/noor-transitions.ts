@@ -195,11 +195,13 @@ export type NoorTransitionKind =
   | "semnan_jameh_arch_curtain"
   | "mandu_sandstone_qandil_bloom"
   | "tetovo_painted_arch_curtain"
+  | "taroudant_ochre_qandil_bloom"
+  | "termez_hadith_arch_curtain"
   | "gulbarga_sanctuary_qandil_bloom"
   | "samokov_bayrakli_arch_curtain";
 
 /**
- * Resolves silky 28-150 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-152 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -212,7 +214,12 @@ export function resolveNoorTransitionDurationSec(
     kind === "gulbarga_sanctuary_qandil_bloom" ||
     kind === "samokov_bayrakli_arch_curtain"
   ) {
-    base = 2.500; // 150 intermediate frames @ 60fps for Pass 92 Gulbarga sanctuary qandil bloom & Samokov Bayrakli arch curtain
+    base = 2.533; // 152 intermediate frames @ 60fps for Pass 93 Gulbarga sanctuary qandil bloom & Samokov Bayrakli arch curtain
+  } else if (
+    kind === "taroudant_ochre_qandil_bloom" ||
+    kind === "termez_hadith_arch_curtain"
+  ) {
+    base = 2.500; // 150 intermediate frames @ 60fps for Pass 92 Taroudant ochre qandil bloom & Termez Hadith arch curtain
   } else if (
     kind === "mandu_sandstone_qandil_bloom" ||
     kind === "tetovo_painted_arch_curtain"
@@ -723,6 +730,8 @@ export function pickTransitionKind(
   "semnan_jameh_arch_curtain",
   "mandu_sandstone_qandil_bloom",
   "tetovo_painted_arch_curtain",
+  "taroudant_ochre_qandil_bloom",
+  "termez_hadith_arch_curtain",
   "gulbarga_sanctuary_qandil_bloom",
   "samokov_bayrakli_arch_curtain",
       "alhambra_cobalt_qandil_bloom",
@@ -9697,6 +9706,102 @@ export function renderShotTransition(params: {
       ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.68);
       ctx.lineWidth = 6.0;
       traceSemnanArch(halfW * 0.88, halfH * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "taroudant_ochre_qandil_bloom") {
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W, H) * 0.64;
+    const rad = maxR * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceTaroudantStar = (r: number) => {
+      const pts = 24;
+      ctx.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2 - Math.PI * 0.5 + ease * 0.32;
+        const rr = i % 2 === 0 ? r : r * 0.78;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 2) {
+      ctx.save();
+      traceTaroudantStar(rad);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && rad > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#D97706", pulse * 0.54);
+      ctx.lineWidth = 18;
+      traceTaroudantStar(rad);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#10B981", pulse * 0.48);
+      ctx.lineWidth = 10;
+      traceTaroudantStar(rad * 0.94);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FDE047", pulse * 0.76);
+      ctx.lineWidth = 5.5;
+      traceTaroudantStar(rad * 0.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "termez_hadith_arch_curtain") {
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const halfW = W * 0.66 * ease;
+    const halfH = H * 0.66 * ease;
+    const pulse = Math.sin(u * Math.PI);
+    const traceTermezArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh * 1.07);
+      ctx.bezierCurveTo(cx + hw * 0.96, cy - hh * 0.50, cx + hw * 1.05, cy + hh * 0.35, cx, cy + hh);
+      ctx.bezierCurveTo(cx - hw * 1.05, cy + hh * 0.35, cx - hw * 0.96, cy - hh * 0.50, cx, cy - hh * 1.07);
+      ctx.closePath();
+    };
+    if (halfW > 2 && halfH > 2) {
+      ctx.save();
+      traceTermezArch(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004 && halfW > 6) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#0284C7", pulse * 0.52);
+      ctx.lineWidth = 18;
+      traceTermezArch(halfW, halfH);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.70);
+      ctx.lineWidth = 6.0;
+      traceTermezArch(halfW * 0.88, halfH * 0.88);
       ctx.stroke();
       ctx.restore();
     }

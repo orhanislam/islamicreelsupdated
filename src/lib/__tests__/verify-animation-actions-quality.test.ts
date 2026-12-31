@@ -310,6 +310,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "illuminate_semnan_jameh_mushaf", "hoist_mahdia_sanctuary_qandil", "offer_silistra_walnut_halva_sofra",
   "calibrate_zavareh_stucco_astrolabe", "pour_tetovo_painted_copper_ibrik", "inlay_tokat_gok_turquoise_tile",
   "illuminate_tokat_gold_mushaf", "hoist_mandu_sandstone_sanctuary_qandil", "offer_tetovo_walnut_baklava_sofra",
+  "calibrate_ruse_danube_sundial", "pour_sinop_pervane_copper_ibrik", "inlay_sinop_alaeddin_tile",
+  "illuminate_termez_hadith_mushaf", "hoist_taroudant_sanctuary_qandil", "offer_ruse_hazelnut_baklava_sofra",
   "calibrate_bulgar_limestone_astrolabe", "pour_samokov_bayrakli_copper_ibrik", "inlay_bakhchisarai_jade_star_tile",
   "illuminate_bakhchisarai_gold_mushaf", "hoist_gulbarga_vault_sanctuary_qandil", "offer_samokov_walnut_halva_sofra",
 ];

@@ -441,8 +441,8 @@ async function run() {
   ).join(" ");
   const dense248Plan = buildSabr2DStoryPlan({ scriptText: longScript496s, totalDurationSec: 496, titleText: "Светлината на Гянджа, Шкодра, Кютахия и Бруней" });
   assert.ok(
-    dense248Plan.beats.length >= 245 && dense248Plan.beats.length <= 272,
-    `Expected Pass 86 denser 496s beat count in [245..272], got ${dense248Plan.beats.length}`,
+    dense248Plan.beats.length >= 245 && dense248Plan.beats.length <= 276,
+    `Expected Pass 86 denser 496s beat count in [245..276], got ${dense248Plan.beats.length}`,
   );
 
   const compSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/SalafiReelComposition.tsx"), "utf8");

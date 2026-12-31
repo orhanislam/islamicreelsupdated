@@ -229,6 +229,8 @@ export type DawahLightingMoodId =
   | "mahdia_sapphire_sanctuary_glow"
   | "zavareh_seljuk_stucco_gold"
   | "mandu_malwa_sandstone_crimson"
+  | "ruse_danube_amber_twilight"
+  | "taroudant_ochre_qandil_glow"
   | "bulgar_volga_limestone_dawn"
   | "gulbarga_deccan_vault_amber";
 
@@ -483,6 +485,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "mahdia_sapphire_sanctuary_glow",
   "zavareh_seljuk_stucco_gold",
   "mandu_malwa_sandstone_crimson",
+  "ruse_danube_amber_twilight",
+  "taroudant_ochre_qandil_glow",
   "bulgar_volga_limestone_dawn",
   "gulbarga_deccan_vault_amber",
 ] as const;
@@ -3770,6 +3774,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.17,
     warmthShift: 0.18,
   },
+  ruse_danube_amber_twilight: {
+    id: "ruse_danube_amber_twilight",
+    labelBg: "Русе Дунавски Кехлибарен Здрач",
+    skyTopTint: "#0D1B2E",
+    skyBottomTint: "#1A4D4C",
+    accentGlow: "#F59E0B",
+    shadowTint: "#050B14",
+    fogColor: "rgba(45, 212, 191, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.22,
+    warmthShift: 0.22,
+  },
+  taroudant_ochre_qandil_glow: {
+    id: "taroudant_ochre_qandil_glow",
+    labelBg: "Тарудант Охрено Кандилно Сияние",
+    skyTopTint: "#1A120B",
+    skyBottomTint: "#5C2D12",
+    accentGlow: "#34D399",
+    shadowTint: "#0B0704",
+    fogColor: "rgba(217, 119, 6, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.19,
+    warmthShift: 0.24,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -4168,6 +4198,9 @@ export type CinemaTransitionId =
   | "zavareh_stucco_octagram_iris"
   | "mandu_sandstone_arch_veil"
   | "tokat_turquoise_lattice_unfurl"
+  | "ruse_danube_solar_iris"
+  | "taroudant_ochre_qandil_veil"
+  | "sinop_alaeddin_turquoise_unfurl"
   | "bulgar_limestone_octagram_iris"
   | "gulbarga_dome_arcade_veil"
   | "bakhchisarai_marble_lattice_unfurl";
@@ -4499,6 +4532,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "zavareh_stucco_octagram_iris",
   "mandu_sandstone_arch_veil",
   "tokat_turquoise_lattice_unfurl",
+  "ruse_danube_solar_iris",
+  "taroudant_ochre_qandil_veil",
+  "sinop_alaeddin_turquoise_unfurl",
   "bulgar_limestone_octagram_iris",
   "gulbarga_dome_arcade_veil",
   "bakhchisarai_marble_lattice_unfurl",

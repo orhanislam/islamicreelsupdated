@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "gulbarga_dome_arcade_veil" ||
     transition === "bakhchisarai_marble_lattice_unfurl"
   ) {
-    base = 2.400; // 144 intermediate frames @ 60fps for Pass 92 Bulgar limestone octagram iris, Gulbarga dome arcade veil & Bakhchisarai marble lattice unfurl
+    base = 2.433; // 146 intermediate frames @ 60fps for Pass 93 Bulgar limestone octagram iris, Gulbarga dome arcade veil & Bakhchisarai marble lattice unfurl
+  } else if (
+    transition === "ruse_danube_solar_iris" ||
+    transition === "taroudant_ochre_qandil_veil" ||
+    transition === "sinop_alaeddin_turquoise_unfurl"
+  ) {
+    base = 2.400; // 144 intermediate frames @ 60fps for Pass 92 Ruse Danube solar iris, Taroudant ochre qandil veil & Sinop Alaeddin turquoise unfurl
   } else if (
     transition === "zavareh_stucco_octagram_iris" ||
     transition === "mandu_sandstone_arch_veil" ||
