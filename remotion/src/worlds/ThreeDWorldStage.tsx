@@ -738,13 +738,37 @@ const SceneContents: React.FC<{
             </group>
           );
         })}
-
-        {/* Pass 60: Symmetrical low-poly Tlemcen horseshoe-brass & honey-glass sanctuary qandil lanterns with C∞ pendulum sway */}
-        {[-2.58, 2.58].map((tx60, ti60) => {
-          const qSway = Math.sin(tSec * 0.88 + ti60 * 2.2) * 0.038;
-          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.05 + ti60 * 1.4);
+        {/* Pass 60: Symmetrical low-poly Edirne Selimiye pierced-brass & turquoise-glass tulip qandil lanterns with C∞ pendulum sway */}
+        {[-2.56, 2.56].map((ex60, ei60) => {
+          const eSway = Math.sin(tSec * 0.90 + ei60 * 2.0 + 0.3) * 0.038;
+          const eGlow = 0.86 + 0.14 * Math.sin(tSec * 2.12 + ei60 * 1.6);
           return (
-            <group key={`pass60-tlemcen-qandil-${ti60}`} position={[tx60, 2.28, -6.48]} rotation={[0, 0, qSway]}>
+            <group key={`pass60-edirne-tulip-qandil-${ei60}`} position={[ex60, 2.40, -6.45]} rotation={[0, 0, eSway]}>
+              <mesh position={[0, 0.15, 0]}>
+                <cylinderGeometry args={[0.044, 0.098, 0.11, 6]} />
+                <meshStandardMaterial color="#D9A441" metalness={0.88} roughness={0.20} />
+              </mesh>
+              <mesh>
+                <octahedronGeometry args={[0.128, 0]} />
+                <meshStandardMaterial
+                  color="#5EEAD4"
+                  emissive="#14B8A6"
+                  emissiveIntensity={0.95 * eGlow}
+                  metalness={0.26}
+                  roughness={0.18}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
+
+        {/* Pass 61: Symmetrical low-poly Tlemcen horseshoe-brass & honey-glass sanctuary qandil lanterns with C∞ pendulum sway */}
+        {[-2.58, 2.58].map((tx61, ti61) => {
+          const qSway = Math.sin(tSec * 0.88 + ti61 * 2.2) * 0.038;
+          const qGlow = 0.86 + 0.14 * Math.sin(tSec * 2.05 + ti61 * 1.4);
+          return (
+            <group key={`pass61-tlemcen-qandil-${ti61}`} position={[tx61, 2.28, -6.48]} rotation={[0, 0, qSway]}>
               <mesh position={[0, 0.15, 0]}>
                 <cylinderGeometry args={[0.040, 0.092, 0.11, 6]} />
                 <meshStandardMaterial color="#D9A441" metalness={0.88} roughness={0.20} />

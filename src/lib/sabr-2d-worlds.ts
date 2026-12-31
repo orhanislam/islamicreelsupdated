@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "tlemcen_horseshoe_lantern_veil" ||
     transition === "kashan_lusterware_star_unfurl"
   ) {
-    base = 1.333; // 80 intermediate frames @ 60fps for Pass 60 Fustat astrolabe azimuth iris, Tlemcen horseshoe lantern veil & Kashan lusterware star unfurl
+    base = 1.367; // 82 intermediate frames @ 60fps for Pass 61 Fustat astrolabe azimuth iris, Tlemcen horseshoe lantern veil & Kashan lusterware star unfurl
+  } else if (
+    transition === "palermo_astrolabe_celestial_iris" ||
+    transition === "sanaa_qamariya_stained_arch_veil" ||
+    transition === "timbuktu_sankore_parchment_unfurl"
+  ) {
+    base = 1.333; // 80 intermediate frames @ 60fps for Pass 60 Palermo astrolabe celestial iris, Sanaa qamariya stained arch veil & Timbuktu Sankore parchment unfurl
   } else if (
     transition === "toledo_astrolabe_rete_iris" ||
     transition === "tlemcen_horseshoe_arch_veil" ||

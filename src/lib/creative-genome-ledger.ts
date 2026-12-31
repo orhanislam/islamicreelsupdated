@@ -165,6 +165,8 @@ export type DawahLightingMoodId =
   | "maragheh_indigo_brass_observatory"
   | "toledo_sapphire_brass_twilight"
   | "sanaa_alabaster_sidr_dawn"
+  | "sanaa_qamariya_amber_dawn"
+  | "palermo_sapphire_astrolabe_night"
   | "fustat_nile_sapphire_brass_dusk"
   | "kashan_cobalt_luster_amber_dawn";
 
@@ -355,6 +357,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "maragheh_indigo_brass_observatory",
   "toledo_sapphire_brass_twilight",
   "sanaa_alabaster_sidr_dawn",
+  "sanaa_qamariya_amber_dawn",
+  "palermo_sapphire_astrolabe_night",
   "fustat_nile_sapphire_brass_dusk",
   "kashan_cobalt_luster_amber_dawn",
 ] as const;
@@ -2784,6 +2788,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.21,
     warmthShift: 0.25,
   },
+  sanaa_qamariya_amber_dawn: {
+    id: "sanaa_qamariya_amber_dawn",
+    labelBg: "Санаа Камария Кехлибарена Зора",
+    skyTopTint: "#1C1010",
+    skyBottomTint: "#9A3412",
+    accentGlow: "#FDE68A",
+    shadowTint: "#0D0707",
+    fogColor: "rgba(245, 158, 11, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: -0.22,
+    warmthShift: 0.25,
+  },
+  palermo_sapphire_astrolabe_night: {
+    id: "palermo_sapphire_astrolabe_night",
+    labelBg: "Палермо Сапфирено-Месингова Нощ",
+    skyTopTint: "#071026",
+    skyBottomTint: "#1E3A8A",
+    accentGlow: "#F5C76B",
+    shadowTint: "#040814",
+    fogColor: "rgba(56, 189, 248, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.21,
+    warmthShift: 0.16,
+  },
   fustat_nile_sapphire_brass_dusk: {
     id: "fustat_nile_sapphire_brass_dusk",
     labelBg: "Фустат Сапфирено-Месингов Здрач",
@@ -3112,6 +3142,9 @@ export type CinemaTransitionId =
   | "toledo_astrolabe_rete_iris"
   | "tlemcen_horseshoe_arch_veil"
   | "shiraz_rose_gold_folio_unfurl"
+  | "palermo_astrolabe_celestial_iris"
+  | "sanaa_qamariya_stained_arch_veil"
+  | "timbuktu_sankore_parchment_unfurl"
   | "fustat_astrolabe_azimuth_iris"
   | "tlemcen_horseshoe_lantern_veil"
   | "kashan_lusterware_star_unfurl";
@@ -3347,6 +3380,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "toledo_astrolabe_rete_iris",
   "tlemcen_horseshoe_arch_veil",
   "shiraz_rose_gold_folio_unfurl",
+  "palermo_astrolabe_celestial_iris",
+  "sanaa_qamariya_stained_arch_veil",
+  "timbuktu_sankore_parchment_unfurl",
   "fustat_astrolabe_azimuth_iris",
   "tlemcen_horseshoe_lantern_veil",
   "kashan_lusterware_star_unfurl",

@@ -190,6 +190,9 @@ export type ActorBeatKind =
   | "calibrate_toledo_astrolabe_act"
   | "hoist_tlemcen_qandil_act"
   | "offer_sanaa_sidr_sofra_act"
+  | "calibrate_palermo_astrolabe_act"
+  | "hoist_edirne_qandil_act"
+  | "offer_edirne_sofra_act"
   | "calibrate_fustat_astrolabe_act"
   | "hoist_tlemcen_amber_qandil_act"
   | "offer_tlemcen_sofra_act";
@@ -372,6 +375,9 @@ export type StageEventKind =
   | "toledo_astrolabe_celestial_rings"
   | "tlemcen_turquoise_qandil_rays"
   | "sanaa_sidr_amber_vapor_ribbons"
+  | "palermo_astrolabe_azimuth_rings"
+  | "edirne_tulip_qandil_rays"
+  | "sanaa_qishr_amber_steam_ribbons"
   | "fustat_astrolabe_starlight_rings"
   | "tlemcen_amber_qandil_rays"
   | "kashan_lusterware_gold_shimmer";
@@ -1467,6 +1473,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(палерм.*астролаб|сицил.*астролаб|месингов.*астролаб)/iu,
+    actorKind: "calibrate_palermo_astrolabe_act",
+    stageKind: "palermo_astrolabe_azimuth_rings",
+    priority: 10,
+  },
+  {
+    re: /^(одрин.*кандил|селимие.*кандил|лале.*кандил)/iu,
+    actorKind: "hoist_edirne_qandil_act",
+    stageKind: "edirne_tulip_qandil_rays",
+    priority: 11,
+  },
+  {
+    re: /^(одрин.*халв|бадем.*халв|санаа.*кишр|йемен.*дал+а)/iu,
+    actorKind: "offer_edirne_sofra_act",
+    stageKind: "sanaa_qishr_amber_steam_ribbons",
+    priority: 10,
+  },
+  {
     re: /^(фустат.*астролаб|египет.*астролаб|нилск.*астролаб|fustat.*astrolabe)/iu,
     actorKind: "calibrate_fustat_astrolabe_act",
     stageKind: "fustat_astrolabe_starlight_rings",
@@ -1801,9 +1825,12 @@ function computeTargetsForBeat(
     case "hoist_alquds_qandil_act":
     case "offer_alquds_sofra_act":
     case "calibrate_toledo_astrolabe_act":
-    case "calibrate_fustat_astrolabe_act":
     case "hoist_tlemcen_qandil_act":
     case "offer_sanaa_sidr_sofra_act":
+    case "calibrate_palermo_astrolabe_act":
+    case "calibrate_fustat_astrolabe_act":
+    case "hoist_edirne_qandil_act":
+    case "offer_edirne_sofra_act":
     case "sight_qayrawan_ring_act":
     case "align_qibla_dial":
     case "place_mushaf_rahle":
