@@ -1939,7 +1939,9 @@
           const playUrl = s.streamUrl
             ? `${s.streamUrl}${s.streamUrl.includes("?") ? "&" : "?"}v=${cacheBust}`
             : rawMp4Url;
-          const downloadUrl = playUrl || rawMp4Url;
+          // CRITICAL for iPhone Safari: GitHub Release URL sends `Content-Disposition: attachment`
+          // which triggers iOS native Download dialog, whereas HF Space streamUrl is `inline` for <video> playback!
+          const downloadUrl = rawMp4Url || playUrl;
           const safeTitle = escapeHtml(s.title || "HyperFrames видео");
           const jsTitle = String(s.title || "Видео").replace(/['\\]/g, "");
 
@@ -1982,7 +1984,7 @@
                   ${
                     playUrl
                       ? `<button type="button" class="btn btn-emerald" style="flex:1;" onclick="window.__hfPlayMp4('${escapeHtml(s.id)}', '${escapeHtml(playUrl)}')">▶️ Гледай</button>
-                         <a class="btn btn-outline" href="${escapeHtml(downloadUrl)}" target="_blank" rel="noopener">📥 MP4</a>`
+                         <a class="btn btn-outline" href="${escapeHtml(downloadUrl)}" download="video.mp4" rel="noopener">📥 Свали MP4</a>`
                       : ""
                   }
                   <button type="button" class="btn btn-outline" onclick="window.__hfToggleTtGuide('${escapeHtml(s.id)}', this)">📱 TikTok Рамка</button>
