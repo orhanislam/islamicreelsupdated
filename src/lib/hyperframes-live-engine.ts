@@ -427,8 +427,9 @@ ${buildCharacterEnginePromptBlock(characterEngine, mode)}
 
 ${complianceBlock}
 
-VISUAL QUALITY BAR:
-- Studio-grade obsidian-emerald-midnight layered gradients, warm volumetric light rays, crisp multi-layered inline SVGs with gold metallic linearGradients, glowing dust motes animated via GSAP fromTo, architectural marble floor at y=1440px, smooth power3.out entrances, continuous floating/breathing mid-scene motion, and clean fade transitions between scenes.`;
+VISUAL QUALITY BAR & MULTI-SCENE SCALABILITY (UNLIMITED SCENES):
+- Studio-grade obsidian-emerald-midnight layered gradients, warm volumetric light rays, crisp multi-layered inline SVGs with gold metallic linearGradients, glowing dust motes animated via GSAP fromTo, architectural marble floor at y=1440px, smooth power3.out entrances, continuous floating/breathing mid-scene motion, and clean fade transitions between scenes.
+- When there are many scenes (e.g. 6 to 25+ scenes for a full in-depth explanation), keep the HTML/JS clean, modular, and concise: put shared SVG <defs> gradients in a single hidden <svg width="0" height="0"> once, use clean CSS utility classes for captions/badges, and animate all scenes cleanly in a loop or structured timeline so EVERY single scene is distinct, visually rich, and never truncated!`;
 }
 
 function buildUserPrompt(params: {
@@ -744,7 +745,7 @@ async function auditRepairAndRenderHtml(params: {
       ],
       false,
       false,
-      { temperature: 0.3, timeoutMs: 95_000, serviceTier: "standard" },
+      { temperature: 0.3, timeoutMs: 150_000, serviceTier: "standard" },
     );
     llmMs += Date.now() - repairStart;
     currentHtml = extractHtmlFromLlmOutput(fixedRaw);
@@ -768,7 +769,7 @@ async function auditRepairAndRenderHtml(params: {
       params.quality,
     ],
     cwd: params.engineDir,
-    timeoutMs: 8 * 60 * 1000,
+    timeoutMs: 15 * 60 * 1000,
   });
   const renderMs = Date.now() - renderStart;
   logs.push(
@@ -906,7 +907,7 @@ export async function generateAndRenderHyperFramesLiveVideo(
     ],
     false,
     false,
-    { temperature: 0.6, timeoutMs: 95_000, serviceTier: "standard" },
+    { temperature: 0.6, timeoutMs: 150_000, serviceTier: "standard" },
   );
   const llmMs = Date.now() - llmStart;
   const initialHtml = extractHtmlFromLlmOutput(rawHtml);
@@ -993,7 +994,7 @@ ${req.currentHtml}`,
   const llmStart = Date.now();
   const rawHtml = await geminiChat(model, messages, false, false, {
     temperature: 0.45,
-    timeoutMs: 95_000,
+    timeoutMs: 150_000,
     serviceTier: "standard",
   });
   const llmMs = Date.now() - llmStart;

@@ -414,12 +414,39 @@ interface PlannedVideoBlueprint {
   }>;
 }
 
+function resolveDurationSpec(input: string | number | undefined): string {
+  if (typeof input === "number" && Number.isFinite(input) && input > 0) {
+    return String(Math.min(180, Math.max(8, input)));
+  }
+  const raw = String(input ?? "auto").trim().toLowerCase();
+  if (raw === "" || raw === "auto") return "auto";
+  if (raw === "short") return "20";
+  if (raw === "medium") return "38";
+  if (raw === "deep") return "65";
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? String(Math.min(180, Math.max(8, parsed))) : "auto";
+}
+
 async function planVideosFromBulgarianChatPrompt(params: {
   prompt: string;
   mode: SalafiInspectionMode;
   characterEngine: HyperFramesCharacterEngine;
-  defaultDurationSec: number;
+  defaultDurationSec: string | number;
 }): Promise<{ assistantReplyBg: string; videos: PlannedVideoBlueprint[] }> {
+  const durationSpec = resolveDurationSpec(params.defaultDurationSec);
+  const pacingGuidance =
+    durationSpec === "auto"
+      ? `SCENE COUNT & LENGTH — NO ARTIFICIAL LIMIT (AUTO MAX CLARITY & RETENTION):
+- DO NOT squeeze or cut off the explanation into 3 tiny scenes! Use AS MANY SCENES AS NEEDED (typically 7 to 18 dynamic scenes, ~3.0–4.5s per beat, total ~25–75s, or even more if the topic needs it) so the message is explained thoroughly, deeply, and captivatingly from start to finish!
+- Follow a high-retention storytelling arc so the viewer stays glued to the screen:
+  1. Strong 0–3s Viral Hook (relatable question or gripping insight)
+  2. Everyday Story / Relatable Context in natural Bulgarian
+  3. Step-by-Step Deep Explanation (authentic Tafsir as-Sa'di / Sharh / clear real-world meaning — take as many scenes as needed so nothing feels rushed!)
+  4. Authentic Proof / Dalil (Quran Ayah or Sahih Hadith — with allowCharacter: false Sacred Lock!)
+  5. Practical Actionable Takeaway + Memorable Emotional Closing
+- Give EVERY scene a DIFFERENT visual metaphor & Sabr 2D IK action so the viewer never gets bored.`
+      : `TARGET DURATION GUIDANCE: Aim around ${durationSpec}s total (using as many dynamic 3.0–4.2s scenes as needed so each idea breathes naturally and stays engaging).`;
+
   const sys = `You are a Bulgarian Salafi Halal Creative Video Director for Nur Studio (HyperFrames Live Engine).
 The user tells you in Bulgarian what video(s) they want (1 video OR multiple videos — e.g. "направи 3 видеа за сабър, дуа и благодарност").
 Return STRICT JSON ONLY with this exact schema:
@@ -430,14 +457,13 @@ Return STRICT JSON ONLY with this exact schema:
       "title": "Short compelling Bulgarian title (4-8 words)",
       "mode": "dawah" | "commercial_ad",
       "characterEngine": "sabr_ik_canvas" | "svg_rig" | "none",
-      "totalDurationSec": 10.5,
       "scriptText": "Full clean Bulgarian script combining all beats",
       "beats": [
         {
-          "text": "Clean Bulgarian Cyrillic sentence for this 3.5s beat",
+          "text": "Clean Bulgarian Cyrillic sentence for this beat (1-2 punchy readable lines)",
           "durationSec": 3.5,
           "allowCharacter": true,
-          "suggestedAction": "lantern_walk | dua_raised | read_mushaf | light_courtyard_lantern | open_sanctuary_doors | gaze_horizon_contemplate | cradle_light | stand_humble | walk_storm | set_down_burden_relief | give_sadaqah_chest | write_reflection_qalam",
+          "suggestedAction": "lantern_walk | dua_raised | read_mushaf | light_courtyard_lantern | open_sanctuary_doors | gaze_horizon_contemplate | cradle_light | stand_humble | walk_storm | set_down_burden_relief | give_sadaqah_chest | write_reflection_qalam | plant_olive_sapling | study_celestial_astrolabe | weigh_just_balance | draw_well_water | pour_tea_hospitality",
           "visualDirection": "Concrete English visual description for HyperFrames SVG+GSAP art (100% Salafi Halal: zero faces, zero animals/birds, zero tasbih, zero magic lamps; marble floor at y=1440px when allowCharacter=true)"
         }
       ]
@@ -446,7 +472,8 @@ Return STRICT JSON ONLY with this exact schema:
 }
 
 RULES:
-- Default mode: "${params.mode}", default characterEngine: "${params.characterEngine}", default duration per video: ${params.defaultDurationSec}s (3 beats × ~3.5s each unless the user asks for longer/shorter).
+- Default mode: "${params.mode}", default characterEngine: "${params.characterEngine}".
+- ${pacingGuidance}
 - If mode is "dawah": authentic Salafi Aqeedah & Sunnah only; set allowCharacter: false on ANY beat quoting Quran Ayahs, Prophets ﷺ, Angels, or Sahabah.
 - If mode is "commercial_ad": 100% secular Nur Pazar commercial style (ZERO mosques, ZERO Quran/hadith/religious oaths).
 - Honor the exact number of videos the user requests (no artificial limit — if they ask for 1, return 1; if 3, return 3; if 6, return 6).
@@ -461,7 +488,7 @@ RULES:
       ],
       true,
       false,
-      { temperature: 0.65, timeoutMs: 45_000, serviceTier: "standard" },
+      { temperature: 0.68, timeoutMs: 90_000, serviceTier: "standard" },
     );
     const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/```$/i, "").trim();
     const parsed = JSON.parse(cleaned);
@@ -479,7 +506,8 @@ RULES:
   }
 
   // Clean deterministic fallback if JSON planning fails
-  const fallbackBeats = splitScriptIntoHyperFramesBeats(params.prompt, params.defaultDurationSec);
+  const fallbackSec = Number(durationSpec) > 0 ? Number(durationSpec) : 28;
+  const fallbackBeats = splitScriptIntoHyperFramesBeats(params.prompt, fallbackSec);
   return {
     assistantReplyBg: "Създадох нов HyperFrames слот по Вашата заявка и го пуснах за рендиране и одобрение.",
     videos: [
@@ -487,7 +515,7 @@ RULES:
         title: params.prompt.slice(0, 64).trim() || "Ново HyperFrames видео",
         mode: params.mode,
         characterEngine: params.characterEngine,
-        totalDurationSec: params.defaultDurationSec,
+        totalDurationSec: fallbackSec,
         scriptText: params.prompt,
         beats: fallbackBeats.map((b) => ({
           text: b.text,
@@ -522,13 +550,17 @@ const createFromChatSchema = z.object({
   mode: z.enum(["dawah", "commercial_ad"]).default("dawah"),
   characterEngine: z.enum(["sabr_ik_canvas", "svg_rig", "none"]).default("sabr_ik_canvas"),
   fps: z.union([z.literal(30), z.literal(60)]).default(30),
-  defaultDurationSec: z.number().min(6).max(60).default(10.5),
+  defaultDurationSec: z
+    .union([z.enum(["auto", "short", "medium", "deep"]), z.number().min(6).max(180)])
+    .default("auto"),
 });
 
 export const createHyperFramesSlotsFromChat = createServerFn({ method: "POST" })
   .inputValidator((raw: unknown) => createFromChatSchema.parse(raw))
   .handler(async ({ data }) => {
     const resolvedEngine = detectCharacterEngineOverrideFromText(data.prompt, data.characterEngine);
+    const durationSpec = resolveDurationSpec(data.defaultDurationSec);
+    const fallbackDur = Number(durationSpec) > 0 ? Number(durationSpec) : 32;
     const plan = await planVideosFromBulgarianChatPrompt({
       prompt: data.prompt,
       mode: data.mode,
@@ -551,7 +583,7 @@ export const createHyperFramesSlotsFromChat = createServerFn({ method: "POST" })
       const normalizedBeats: HyperFramesLiveBeat[] = (
         Array.isArray(v.beats) && v.beats.length > 0
           ? v.beats
-          : splitScriptIntoHyperFramesBeats(v.scriptText || data.prompt, v.totalDurationSec || data.defaultDurationSec)
+          : splitScriptIntoHyperFramesBeats(v.scriptText || data.prompt, v.totalDurationSec || fallbackDur)
       ).map((b: any) => {
         const dur = Number(Math.max(1.8, Number(b.durationSec) || 3.5).toFixed(2));
         const start = Number(cursor.toFixed(2));

@@ -46,7 +46,7 @@ const STARTER_PROMPTS: Array<{
   {
     label: "🌙 1 видео: Търпение и дуа (Вариант Б)",
     prompt:
-      "Направи 1 видео (10.5 сек.) за търпението в трудните моменти, тихата дуа през нощта и аята от Сура Аш-Шарх 94:5 с Вариант Б герой.",
+      "Направи 1 подробно и увлекателно видео за търпението в трудните моменти, тихата дуа през нощта и аята от Сура Аш-Шарх 94:5 с Вариант Б герой.",
     mode: "dawah",
     engine: "sabr_ik_canvas",
   },
@@ -162,12 +162,12 @@ function HyperFramesLiveStudioPage() {
   const [mode, setMode] = useState<SalafiInspectionMode>("dawah");
   const [characterEngine, setCharacterEngine] = useState<HyperFramesCharacterEngine>("sabr_ik_canvas");
   const [fps, setFps] = useState<30 | 60>(30);
-  const [defaultDurationSec, setDefaultDurationSec] = useState<number>(10.5);
+  const [defaultDurationSec, setDefaultDurationSec] = useState<"auto" | "short" | "medium" | "deep">("auto");
   const [submittingChat, setSubmittingChat] = useState(false);
   const [directorMessages, setDirectorMessages] = useState<Array<{ role: "user" | "assistant"; text: string }>>([
     {
       role: "assistant",
-      text: "Ассаляму алейкум! Аз съм твоят жив AI HyperFrames видео режисьор. Напиши ми какви видеа искаш (1, 3 или колкото слота пожелаеш) — ще ги измисля и рендирам в 1080×1920 с Вариант Б (Sabr 2D IK) по подразбиране. Нито едно видео няма да се качи без твоето одобрение, а ако нещо не ти хареса, просто ми кажи и ще го поправя веднага!",
+      text: "Ассаляму алейкум! Аз съм твоят жив AI HyperFrames видео режисьор. Напиши ми какви видеа искаш (1, 3 или колкото слота пожелаеш) — по подразбиране сам избирам колкото сцени са нужни, за да разясня темата напълно и увлекателно с Вариант Б (Sabr 2D IK). Нито едно видео няма да се качи без твоето одобрение, а ако нещо не ти хареса, просто ми кажи и ще го поправя веднага!",
     },
   ]);
 
@@ -456,12 +456,13 @@ function HyperFramesLiveStudioPage() {
 
             <select
               value={defaultDurationSec}
-              onChange={(e) => setDefaultDurationSec(Number(e.target.value))}
+              onChange={(e) => setDefaultDurationSec(e.target.value as "auto" | "short" | "medium" | "deep")}
               className="h-8 rounded-lg border border-border bg-background px-2 text-xs font-semibold text-foreground"
             >
-              <option value={10.5}>⏱️ 10.5 сек (3 сцени)</option>
-              <option value={14}>⏱️ 14 сек (4 сцени)</option>
-              <option value={21}>⏱️ 21 сек (6 сцени)</option>
+              <option value="auto">✨ Авто (колкото сцени са нужни)</option>
+              <option value="short">⚡ Кратко (~15–25 сек)</option>
+              <option value="medium">🎬 Средно (~30–45 сек)</option>
+              <option value="deep">📚 Дълбоко (~50–90 сек)</option>
             </select>
 
             <select

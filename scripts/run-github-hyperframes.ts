@@ -47,6 +47,7 @@ interface SlotMeta {
   characterEngine: HyperFramesCharacterEngine;
   fps: 30 | 60;
   totalDurationSec: number;
+  sceneCount?: number;
   status: "awaiting_approval" | "published" | "error";
   revision: number;
   mp4SizeBytes: number;
@@ -189,9 +190,22 @@ async function planVideos(params: {
   prompt: string;
   mode: SalafiInspectionMode;
   characterEngine: HyperFramesCharacterEngine;
-  defaultDurationSec: number;
+  durationSpec: string;
   requestedCount?: number;
 }) {
+  const pacingGuidance =
+    params.durationSpec === "auto"
+      ? `SCENE COUNT & LENGTH — NO ARTIFICIAL LIMIT (AUTO MAX CLARITY & RETENTION):
+- DO NOT squeeze or cut off the explanation into 3 tiny scenes! Use AS MANY SCENES AS NEEDED (typically 7 to 18 dynamic scenes, ~3.0–4.5s per beat, total ~25–75s, or even more if the topic needs it) so the message is explained thoroughly, deeply, and captivatingly from start to finish!
+- Follow a high-retention storytelling arc so the viewer stays glued to the screen:
+  1. Strong 0–3s Viral Hook (relatable question or gripping insight)
+  2. Everyday Story / Relatable Context in natural Bulgarian
+  3. Step-by-Step Deep Explanation (authentic Tafsir as-Sa'di / Sharh / clear real-world meaning — take as many scenes as needed so nothing feels rushed!)
+  4. Authentic Proof / Dalil (Quran Ayah or Sahih Hadith — with allowCharacter: false Sacred Lock!)
+  5. Practical Actionable Takeaway + Memorable Emotional Closing
+- Give EVERY scene a DIFFERENT visual metaphor & Sabr 2D IK action so the viewer never gets bored.`
+      : `TARGET DURATION GUIDANCE: Aim around ${params.durationSpec}s total (using as many dynamic 3.0–4.2s scenes as needed so each idea breathes naturally and stays engaging).`;
+
   const sys = `You are a Bulgarian Salafi Halal Creative Video Director for Nur Studio (HyperFrames Live Engine).
 Return STRICT JSON ONLY:
 {
@@ -201,14 +215,12 @@ Return STRICT JSON ONLY:
       "caption": "Engaging Bulgarian TikTok caption with 4-6 relevant hashtags",
       "mode": "dawah" | "commercial_ad",
       "characterEngine": "sabr_ik_canvas" | "svg_rig" | "none",
-      "totalDurationSec": ${params.defaultDurationSec},
-      "scriptText": "Full clean Bulgarian script",
       "beats": [
         {
-          "text": "Clean Bulgarian Cyrillic sentence for this beat",
+          "text": "Clean Bulgarian Cyrillic sentence for this beat (1-2 punchy readable lines)",
           "durationSec": 3.5,
           "allowCharacter": true,
-          "suggestedAction": "lantern_walk | dua_raised | read_mushaf | light_courtyard_lantern | open_sanctuary_doors | gaze_horizon_contemplate | cradle_light | stand_humble | walk_storm | set_down_burden_relief | give_sadaqah_chest",
+          "suggestedAction": "lantern_walk | dua_raised | read_mushaf | light_courtyard_lantern | open_sanctuary_doors | gaze_horizon_contemplate | cradle_light | stand_humble | walk_storm | set_down_burden_relief | give_sadaqah_chest | write_reflection_qalam | plant_olive_sapling | study_celestial_astrolabe | weigh_just_balance | draw_well_water | pour_tea_hospitality",
           "visualDirection": "Concrete English visual description for HyperFrames SVG+GSAP art (100% Salafi Halal: zero faces, zero animals/birds, zero tasbih, zero magic lamps; marble floor at y=1440px when allowCharacter=true)"
         }
       ]
@@ -216,7 +228,8 @@ Return STRICT JSON ONLY:
   ]
 }
 RULES:
-- Default mode: "${params.mode}", default characterEngine: "${params.characterEngine}", default duration: ${params.defaultDurationSec}s.
+- Default mode: "${params.mode}", default characterEngine: "${params.characterEngine}".
+- ${pacingGuidance}
 - If user asks for N videos in the prompt, return N videos; otherwise return ${params.requestedCount || 1} video(s).
 - In "dawah" mode: authentic Salafi Aqeedah & Sunnah only; set allowCharacter: false on ANY beat quoting Quran Ayahs, Prophets ﷺ, Angels, or Sahabah.
 - In "commercial_ad" mode: 0% religion/mosques/Quran/oaths — pure secular Nur Pazar lifestyle/product visuals.`;
@@ -230,7 +243,7 @@ RULES:
       ],
       true,
       false,
-      { temperature: 0.65, timeoutMs: 60_000, serviceTier: "standard" },
+      { temperature: 0.68, timeoutMs: 90_000, serviceTier: "standard" },
     );
     const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/```$/i, "").trim();
     const parsed = JSON.parse(cleaned);
@@ -241,14 +254,14 @@ RULES:
     console.warn("[hf-runner] Blueprint fallback:", e);
   }
 
-  const fbBeats = splitScriptIntoHyperFramesBeats(params.prompt, params.defaultDurationSec);
+  const fallbackSec = Number(params.durationSpec) > 0 ? Number(params.durationSpec) : 28;
+  const fbBeats = splitScriptIntoHyperFramesBeats(params.prompt, fallbackSec);
   return [
     {
       title: params.prompt.slice(0, 64).trim() || "HyperFrames видео",
       caption: `${params.prompt.slice(0, 120)} #ислям #напомняне #българия`,
       mode: params.mode,
       characterEngine: params.characterEngine,
-      totalDurationSec: params.defaultDurationSec,
       scriptText: params.prompt,
       beats: fbBeats.map((b) => ({
         text: b.text,
@@ -267,11 +280,21 @@ async function handleCreate() {
   const rawEngine = (process.env.INPUT_CHARACTER_ENGINE || "sabr_ik_canvas") as HyperFramesCharacterEngine;
   const characterEngine = detectEngineFromPrompt(prompt, rawEngine);
   const fps: 30 | 60 = Number(process.env.INPUT_FPS) === 60 ? 60 : 30;
-  const defaultDurationSec = Math.min(60, Math.max(6, Number(process.env.INPUT_DURATION) || 10.5));
+  const rawDur = (process.env.INPUT_DURATION || "auto").trim().toLowerCase();
+  const durationSpec =
+    rawDur === "auto" || rawDur === ""
+      ? "auto"
+      : rawDur === "short"
+        ? "20"
+        : rawDur === "medium"
+          ? "38"
+          : rawDur === "deep"
+            ? "65"
+            : String(Math.min(180, Math.max(8, Number(rawDur) || 35)));
   const requestedCount = Math.min(20, Math.max(1, Number(process.env.INPUT_COUNT) || 1));
 
-  console.log(`🤖 Planning HyperFrames video(s): mode=${mode}, engine=${characterEngine}, fps=${fps}, count=${requestedCount}`);
-  const blueprints = await planVideos({ prompt, mode, characterEngine, defaultDurationSec, requestedCount });
+  console.log(`🤖 Planning HyperFrames video(s): mode=${mode}, engine=${characterEngine}, fps=${fps}, duration=${durationSpec}, count=${requestedCount}`);
+  const blueprints = await planVideos({ prompt, mode, characterEngine, durationSpec, requestedCount });
   console.log(`📋 Planned ${blueprints.length} video slot(s) for approval.`);
 
   const artifactsDir = path.resolve("hyperframes_artifacts");
@@ -292,7 +315,10 @@ async function handleCreate() {
     const beats: HyperFramesLiveBeat[] = (
       Array.isArray(bp.beats) && bp.beats.length > 0
         ? bp.beats
-        : splitScriptIntoHyperFramesBeats(bp.scriptText || prompt, bp.totalDurationSec || defaultDurationSec)
+        : splitScriptIntoHyperFramesBeats(
+            bp.scriptText || prompt,
+            bp.totalDurationSec || (Number(durationSpec) > 0 ? Number(durationSpec) : 32),
+          )
     ).map((b: any) => {
       const dur = Number(Math.max(1.8, Number(b.durationSec) || 3.5).toFixed(2));
       const start = Number(cursor.toFixed(2));
@@ -347,6 +373,7 @@ async function handleCreate() {
       characterEngine: slotEngine,
       fps,
       totalDurationSec: totalDur,
+      sceneCount: beats.length,
       status: "awaiting_approval",
       revision: 1,
       mp4SizeBytes: res.mp4SizeBytes,
@@ -358,7 +385,7 @@ async function handleCreate() {
         { role: "user", text: prompt, createdAt: now },
         {
           role: "assistant",
-          text: `✅ Готово е видео v1 („${bp.title}“, ${(res.timings.renderMs / 1000).toFixed(1)}s рендер). Чака Вашето одобрение преди качване — ако искате промяна, напишете ми тук!`,
+          text: `✅ Готово е видео v1 („${bp.title}“, ${beats.length} сцени, ${totalDur}s, ${(res.timings.renderMs / 1000).toFixed(1)}s рендер). Чака Вашето одобрение преди качване — ако искате промяна, напишете ми тук!`,
           createdAt: Date.now(),
           revision: 1,
         },

@@ -55,9 +55,9 @@ on:
           - "30"
           - "60"
       duration:
-        description: "Продължителност на видео (секунди)"
+        description: "Продължителност (auto = колкото сцени са нужни за пълно разяснение)"
         required: false
-        default: "10.5"
+        default: "auto"
         type: string
       count:
         description: "Брой видеа (1..20)"
@@ -81,7 +81,7 @@ permissions:
 jobs:
   hyperframes-chat-worker:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -151,7 +151,7 @@ jobs:
           INPUT_MODE: ${{ github.event.inputs.mode || 'dawah' }}
           INPUT_CHARACTER_ENGINE: ${{ github.event.inputs.character_engine || 'sabr_ik_canvas' }}
           INPUT_FPS: ${{ github.event.inputs.fps || '30' }}
-          INPUT_DURATION: ${{ github.event.inputs.duration || '10.5' }}
+          INPUT_DURATION: ${{ github.event.inputs.duration || 'auto' }}
           INPUT_COUNT: ${{ github.event.inputs.count || '1' }}
           INPUT_POST_MODE: ${{ github.event.inputs.post_mode || 'DIRECT_POST' }}
         run: |
