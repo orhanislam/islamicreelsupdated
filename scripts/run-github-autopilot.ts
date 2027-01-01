@@ -16,6 +16,7 @@
  */
 import fs from "node:fs/promises";
 import path from "node:path";
+import { uploadToLocalTikTokDaemon } from "./tiktok-local-client";
 
 async function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -511,26 +512,19 @@ async function main() {
 
     if (!renderOnly && hasTikTokCredentials) {
       // 1. Local Playwright TikTok daemon (127.0.0.1:8787)
+      //    Hydrates cookies via POST /api/cookies and uploads via POST /api/upload-tiktok
       try {
-        const health = await fetch("http://127.0.0.1:8787/health").catch(() => null);
-        if (health && health.ok) {
-          const upRes = await fetch("http://127.0.0.1:8787/upload", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              video_path: localMp4,
-              description: caption,
-              privacy_level: postMode === "SELF_ONLY" ? "SELF_ONLY" : "PUBLIC_TO_EVERYONE",
-              post_mode: postMode,
-            }),
-          });
-          const upJson: any = await upRes.json().catch(() => ({}));
-          if (upRes.ok && (upJson.ok || upJson.success)) {
-            published = true;
-            console.log(`🚀 [ОПАШКА] Успешно качено в TikTok (Playwright ${postMode}) в ${getBulgarianTime().timeHm} ч. БГ!`);
-          } else {
-            publishError = String(upJson.error || upJson.detail || `Playwright HTTP ${upRes.status}`);
-          }
+        const upRes = await uploadToLocalTikTokDaemon({
+          videoPath: localMp4,
+          description: caption,
+          postMode,
+          headless: true,
+        });
+        if (upRes.published) {
+          published = true;
+          console.log(`🚀 [ОПАШКА] Успешно качено в TikTok (Playwright ${postMode}) в ${getBulgarianTime().timeHm} ч. БГ!`);
+        } else {
+          publishError = String(upRes.error || "Playwright upload failed");
         }
       } catch (e: any) {
         publishError = String(e?.message || e);
@@ -539,17 +533,18 @@ async function main() {
       // 2. Fallback: Upload-Post API
       if (!published && process.env.UPLOAD_POST_API_KEY) {
         const up2 = await publishVideoViaUploadPostDirect({
-          mp4Path: localMp4,
+          jobId: String(rel.tag_name || meta.id || `queued_${Date.now()}`),
+          mp4FilePath: localMp4,
           title: String(meta.title || "Напомняне"),
           caption,
-          privacyLevel: postMode === "SELF_ONLY" ? "SELF_ONLY" : "PUBLIC_TO_EVERYONE",
-        }).catch((e: any) => ({ success: false, error: String(e?.message || e) }));
-        if (up2 && (up2 as any).success) {
+          platforms: ["tiktok"],
+        }).catch((e: any) => ({ published: false, error: String(e?.message || e) }));
+        if (up2?.published) {
           published = true;
           publishError = "";
           console.log(`🚀 [ОПАШКА] Успешно качено в TikTok (Upload-Post ${postMode})!`);
         } else {
-          publishError = publishError || String((up2 as any)?.error || "Upload-Post failed");
+          publishError = publishError || String(up2?.error || "Upload-Post failed");
         }
       }
     }

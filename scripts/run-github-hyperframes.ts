@@ -31,6 +31,7 @@ import {
 } from "../src/lib/hyperframes-live-engine";
 import type { SalafiInspectionMode } from "../src/lib/salafi-halal-live-inspector";
 import { uploadMediaToHfSpace } from "./hf-space-media";
+import { uploadToLocalTikTokDaemon } from "./tiktok-local-client";
 
 interface SlotChatMsg {
   role: "user" | "assistant";
@@ -601,39 +602,48 @@ async function handleApproveUpload() {
 
   console.log(`🚀 Publishing approved slot ${tag} ("${meta.title}") to TikTok (mode=${postMode})...`);
 
-  // Write cookies if provided via GitHub Secrets
-  const rawCookies = process.env.TIKTOK_COOKIES_TXT ||
-    (process.env.TIKTOK_COOKIES_BASE64 ? Buffer.from(process.env.TIKTOK_COOKIES_BASE64, "base64").toString("utf-8") : "");
-  const cookiesPath = path.join(tmpDir, "cookies.txt");
-  if (rawCookies.trim()) {
-    await fsp.writeFile(cookiesPath, rawCookies.trim(), "utf-8");
-  }
-
   let published = false;
   let errorMsg = "";
 
   // 1. Try local FastAPI Playwright TikTok Uploader daemon on 127.0.0.1:8787
+  //    (hydrates cookies via POST /api/cookies, then uploads via POST /api/upload-tiktok)
   try {
-    const uploadRes = await fetch("http://127.0.0.1:8787/upload", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        video_path: mp4File,
-        description,
-        cookies_path: fs.existsSync(cookiesPath) ? cookiesPath : undefined,
-        post_mode: postMode,
-      }),
+    const res = await uploadToLocalTikTokDaemon({
+      videoPath: mp4File,
+      description,
+      postMode,
+      headless: true,
     });
-    const txt = await uploadRes.text();
-    let parsed: any = {};
-    try { parsed = JSON.parse(txt); } catch {}
-    if (uploadRes.ok && parsed.ok !== false && parsed.success !== false) {
+    if (res.published) {
       published = true;
     } else {
-      errorMsg = parsed.error || parsed.detail || txt.slice(0, 300);
+      errorMsg = res.error || "Неуспешно качване през TikTok Playwright сървъра";
     }
   } catch (err: any) {
     errorMsg = err?.message || String(err);
+  }
+
+  // 2. Fallback: Upload-Post API if configured
+  if (!published && (process.env.UPLOAD_POST_API_KEY || "").trim()) {
+    try {
+      const { publishVideoViaUploadPostDirect } = await import("../src/lib/autopilot.functions");
+      const up2 = await publishVideoViaUploadPostDirect({
+        jobId: tag,
+        mp4FilePath: mp4File,
+        title: String(meta.title || "Напомняне"),
+        caption: description,
+        platforms: ["tiktok"],
+      });
+      if (up2?.published) {
+        published = true;
+        errorMsg = "";
+      } else if (up2?.error) {
+        errorMsg = errorMsg ? `${errorMsg} | Upload-Post: ${up2.error}` : up2.error;
+      }
+    } catch (err: any) {
+      const fbErr = err?.message || String(err);
+      errorMsg = errorMsg ? `${errorMsg} | Upload-Post: ${fbErr}` : fbErr;
+    }
   }
 
   const updatedMeta: SlotMeta = {
