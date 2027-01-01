@@ -1767,15 +1767,32 @@
       }
     });
 
+    const hfBusySlots = {};
+
+    function setSlotInlineStatus(slotId, html, isErr) {
+      const st = document.getElementById(`hf-slot-status-${slotId}`);
+      if (!st) return;
+      st.className = "toast show " + (isErr ? "err" : "ok");
+      st.style.marginTop = "0";
+      st.innerHTML = html;
+    }
+
     window.__hfReviseSlot = async function (slotId, presetInstruction, presetEngine) {
+      if (hfBusySlots[slotId]) {
+        setSlotInlineStatus(slotId, "⏳ Вече е изпратено към сървъра — изчакай 2–4 мин.", false);
+        return;
+      }
       const inp = document.getElementById(`hf-rev-in-${slotId}`);
       const engSel = document.getElementById(`hf-rev-eng-${slotId}`);
       const instruction = (presetInstruction || (inp ? inp.value : "") || "").trim();
       if (instruction.length < 2) {
+        setSlotInlineStatus(slotId, "⚠️ Напиши какво искаш AI да поправи в това видео.", true);
         showToast("hfChatToast", "⚠️ Напиши какво искаш AI да поправи в това видео.", false);
         return;
       }
       const engine = presetEngine || (engSel ? engSel.value : "sabr_ik_canvas");
+      hfBusySlots[slotId] = true;
+      setSlotInlineStatus(slotId, "⏳ Изпращане към 16 GB сървъра...", false);
       try {
         await dispatchHyperFramesAction({
           action: "revise",
@@ -1784,34 +1801,41 @@
           character_engine: engine,
         });
         if (inp && !presetInstruction) inp.value = "";
-        showToast(
-          "hfChatToast",
-          `✏️ Изпратено! AI поправя видеото („${instruction.slice(0, 60)}...“) и ще обнови слота до ~1–2 мин.`,
-          true
-        );
+        const okMsg = `✅ Изпратено! AI поправя видеото („${escapeHtml(instruction.slice(0, 55))}...“) — готовата версия ще се появи тук след ~2–4 мин.`;
+        setSlotInlineStatus(slotId, okMsg, false);
+        showToast("hfChatToast", okMsg, true);
         setTimeout(loadHyperFramesSlotsAndRuns, 4000);
+        setTimeout(() => { delete hfBusySlots[slotId]; }, 10000);
       } catch (err) {
-        showToast("hfChatToast", "❌ Грешка при поправка: " + (err.message || err), false);
+        delete hfBusySlots[slotId];
+        const errMsg = "❌ Грешка при поправка: " + escapeHtml(err.message || err);
+        setSlotInlineStatus(slotId, errMsg, true);
+        showToast("hfChatToast", errMsg, false);
       }
     };
 
     window.__hfApproveSlot = async function (slotId, postMode, title) {
+      if (hfBusySlots[slotId]) return;
       const modeLabel = postMode === "SELF_ONLY" ? "TikTok Чернова (Само за мен)" : "TikTok Публично";
       if (!confirm(`Одобряваш ли „${title}“ за качване като ${modeLabel}?`)) return;
+      hfBusySlots[slotId] = true;
+      setSlotInlineStatus(slotId, `⏳ Стартиране на качването в ${modeLabel}...`, false);
       try {
         await dispatchHyperFramesAction({
           action: "approve_upload",
           slot_id: slotId,
           post_mode: postMode,
         });
-        showToast(
-          "hfChatToast",
-          `🚀 Одобрено! Стартирано е качването на „${title}“ в ${modeLabel}...`,
-          true
-        );
+        const okMsg = `🚀 Одобрено! Качва се „${escapeHtml(title)}“ в ${modeLabel}...`;
+        setSlotInlineStatus(slotId, okMsg, false);
+        showToast("hfChatToast", okMsg, true);
         setTimeout(loadHyperFramesSlotsAndRuns, 4000);
+        setTimeout(() => { delete hfBusySlots[slotId]; }, 10000);
       } catch (err) {
-        showToast("hfChatToast", "❌ Грешка при одобрение: " + (err.message || err), false);
+        delete hfBusySlots[slotId];
+        const errMsg = "❌ Грешка при одобрение: " + escapeHtml(err.message || err);
+        setSlotInlineStatus(slotId, errMsg, true);
+        showToast("hfChatToast", errMsg, false);
       }
     };
 
@@ -1848,8 +1872,22 @@
       const box = document.getElementById(`hf-media-${slotId}`);
       if (!box || !url) return;
       box.innerHTML =
-        `<video controls autoplay playsinline src="${escapeHtml(url)}" style="width:100%;height:100%;object-fit:cover;"></video>` +
+        `<video id="hf-vid-${escapeHtml(slotId)}" controls playsinline webkit-playsinline preload="auto" style="width:100%;height:100%;object-fit:cover;background:#000;">` +
+        `<source src="${escapeHtml(url)}" type="video/mp4" />` +
+        `</video>` +
         HF_TT_OVERLAY_HTML;
+      const vid = document.getElementById(`hf-vid-${slotId}`);
+      if (vid) {
+        vid.muted = false;
+        vid.volume = 1.0;
+        vid.load();
+        const p = vid.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => {
+            setSlotInlineStatus(slotId, "▶️ Натисни бутона Play (▶) върху видеото, за да тръгне със звук.", false);
+          });
+        }
+      }
     };
 
     window.__hfToggleTtGuide = function (slotId, btn) {
@@ -1896,7 +1934,12 @@
           const renderSec = s.renderMs ? (s.renderMs / 1000).toFixed(1) + "s" : "";
           const thumbUrl = s.thumbAsset?.browser_download_url || s.sheetAsset?.browser_download_url || "";
           const sheetUrl = s.sheetAsset?.browser_download_url || "";
-          const mp4Url = s.mp4Asset?.browser_download_url || "";
+          const cacheBust = s.updatedAt || s.revision || Date.now();
+          const rawMp4Url = s.mp4Asset?.browser_download_url || "";
+          const playUrl = s.streamUrl
+            ? `${s.streamUrl}${s.streamUrl.includes("?") ? "&" : "?"}v=${cacheBust}`
+            : rawMp4Url;
+          const downloadUrl = playUrl || rawMp4Url;
           const safeTitle = escapeHtml(s.title || "HyperFrames видео");
           const jsTitle = String(s.title || "Видео").replace(/['\\]/g, "");
 
@@ -1937,9 +1980,9 @@
                 </div>
                 <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center;">
                   ${
-                    mp4Url
-                      ? `<button type="button" class="btn btn-emerald" style="flex:1;" onclick="window.__hfPlayMp4('${escapeHtml(s.id)}', '${escapeHtml(mp4Url)}')">▶️ Гледай</button>
-                         <a class="btn btn-outline" href="${escapeHtml(mp4Url)}" target="_blank" rel="noopener">📥 MP4</a>`
+                    playUrl
+                      ? `<button type="button" class="btn btn-emerald" style="flex:1;" onclick="window.__hfPlayMp4('${escapeHtml(s.id)}', '${escapeHtml(playUrl)}')">▶️ Гледай</button>
+                         <a class="btn btn-outline" href="${escapeHtml(downloadUrl)}" target="_blank" rel="noopener">📥 MP4</a>`
                       : ""
                   }
                   <button type="button" class="btn btn-outline" onclick="window.__hfToggleTtGuide('${escapeHtml(s.id)}', this)">📱 TikTok Рамка</button>
@@ -1962,6 +2005,7 @@
                 </div>
 
                 <div class="hf-chat-log">${chatHtml || '<div class="hint">Пиши на AI какво да промени...</div>'}</div>
+                <div id="hf-slot-status-${escapeHtml(s.id)}" class="toast" style="margin-top:0;"></div>
 
                 <div class="chips" style="margin-top:0;">
                   <button type="button" class="chip gold" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Добави български студиен глас и премести всички заглавия (top: 295px, width: 818px), героя (floorY: 1380, x: 470) и водния знак (top: 1430px) 100% вътре в TikTok Safe Zone, за да не се крие нищо от Search bar и бутоните.')">🔊 Добави глас + TikTok рамка</button>
@@ -2002,7 +2046,7 @@
 
     async function loadHyperFramesSlotsAndRuns() {
       const hasTok = Boolean(getToken());
-      // 1. Active workflow runs banner
+      // 1. Active workflow runs + recent error alert banner
       try {
         const rRuns = await fetch(
           `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${HF_CHAT_WORKFLOW}/runs?per_page=5&_=${Date.now()}`,
@@ -2011,7 +2055,8 @@
         const activeBox = el("hfActiveRunsBox");
         if (rRuns.ok && activeBox) {
           const d = await rRuns.json();
-          const active = (d.workflow_runs || []).filter((r) => r.status !== "completed");
+          const runs = d.workflow_runs || [];
+          const active = runs.filter((r) => r.status !== "completed");
           if (active.length > 0) {
             activeBox.innerHTML = active
               .map(
@@ -2026,7 +2071,20 @@
               )
               .join("");
           } else {
-            activeBox.innerHTML = "";
+            const latest = runs[0];
+            const ageMin = latest ? (Date.now() - new Date(latest.updated_at || latest.created_at).getTime()) / 60000 : 999;
+            if (latest && latest.conclusion === "failure" && ageMin < 90) {
+              activeBox.innerHTML =
+                `<div class="run-item" style="border-color:rgba(239,68,68,0.55); background:rgba(239,68,68,0.10);">
+                  <div>
+                    <div class="run-title">⚠️ ${escapeHtml(latest.display_title || "AI задача")} <span class="badge err">❌ Спря с грешка</span></div>
+                    <div class="run-meta">Последната AI задача неуспешна (честа причина: изчерпани кредити в Google AI Studio <code>402</code>). Зареди кредити на <a href="https://aistudio.google.com/projects" target="_blank" rel="noopener" style="color:#fde68a;">aistudio.google.com/projects</a> или провери лога.</div>
+                  </div>
+                  <a class="btn btn-outline" href="${latest.html_url}" target="_blank" rel="noopener">📜 Виж грешката</a>
+                </div>`;
+            } else {
+              activeBox.innerHTML = "";
+            }
           }
         }
       } catch {}

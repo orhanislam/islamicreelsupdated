@@ -29,6 +29,7 @@ import {
   type HyperFramesLiveBeat,
 } from "../src/lib/hyperframes-live-engine";
 import type { SalafiInspectionMode } from "../src/lib/salafi-halal-live-inspector";
+import { uploadMediaToHfSpace } from "./hf-space-media";
 
 interface SlotChatMsg {
   role: "user" | "assistant";
@@ -50,6 +51,7 @@ interface SlotMeta {
   sceneCount?: number;
   hasAudio?: boolean;
   voiceProvider?: string;
+  streamUrl?: string;
   status: "awaiting_approval" | "published" | "error";
   revision: number;
   mp4SizeBytes: number;
@@ -368,6 +370,21 @@ async function handleCreate() {
     const hasAudio = Boolean(res.audioMp3Path && fs.existsSync(res.audioMp3Path));
     await extractThumbnail(mp4Path, thumbPath, finalDur);
 
+    let streamUrl: string | undefined;
+    try {
+      const uploaded = await uploadMediaToHfSpace({
+        localFilePath: mp4Path,
+        remotePath: `slots/${slotId}_v1.mp4`,
+        summary: `Upload HyperFrames slot ${slotId} v1`,
+      });
+      if (uploaded) {
+        streamUrl = uploaded;
+        console.log(`📱 Uploaded iPhone-streamable MP4: ${streamUrl}`);
+      }
+    } catch (hfErr) {
+      console.warn("[hf-runner] HF Space MP4 upload skipped:", hfErr);
+    }
+
     const meta: SlotMeta = {
       id: slotId,
       tag,
@@ -381,6 +398,7 @@ async function handleCreate() {
       sceneCount: (res.syncedBeats || beats).length,
       hasAudio,
       voiceProvider: res.voiceProvider,
+      streamUrl,
       status: "awaiting_approval",
       revision: 1,
       mp4SizeBytes: res.mp4SizeBytes,
@@ -478,6 +496,22 @@ async function handleRevise() {
 
   const hasAudio = Boolean(res.audioMp3Path && fs.existsSync(res.audioMp3Path));
   const nextRev = (meta.revision || 1) + 1;
+
+  let streamUrl = meta.streamUrl;
+  try {
+    const uploaded = await uploadMediaToHfSpace({
+      localFilePath: mp4Path,
+      remotePath: `slots/${slotId}_v${nextRev}.mp4`,
+      summary: `Upload HyperFrames slot ${slotId} v${nextRev}`,
+    });
+    if (uploaded) {
+      streamUrl = uploaded;
+      console.log(`📱 Uploaded iPhone-streamable MP4: ${streamUrl}`);
+    }
+  } catch (hfErr) {
+    console.warn("[hf-runner] HF Space MP4 upload skipped:", hfErr);
+  }
+
   const updatedMeta: SlotMeta = {
     ...meta,
     characterEngine: nextEngine,
@@ -485,6 +519,7 @@ async function handleRevise() {
     totalDurationSec: res.totalDurationSec,
     hasAudio,
     voiceProvider: res.voiceProvider || meta.voiceProvider,
+    streamUrl,
     status: "awaiting_approval",
     revision: nextRev,
     mp4SizeBytes: res.mp4SizeBytes,

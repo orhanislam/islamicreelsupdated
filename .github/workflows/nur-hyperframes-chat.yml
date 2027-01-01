@@ -139,6 +139,7 @@ jobs:
       - name: Execute HyperFrames AI Chat Action
         env:
           GH_TOKEN: ${{ github.token }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TIKTOK_COOKIES_TXT: ${{ secrets.TIKTOK_COOKIES_TXT }}
           TIKTOK_COOKIES_BASE64: ${{ secrets.TIKTOK_COOKIES_BASE64 }}
