@@ -502,7 +502,8 @@ async function handleRevise() {
   const hasAudio = Boolean(res.audioMp3Path && fs.existsSync(res.audioMp3Path));
   const nextRev = (meta.revision || 1) + 1;
 
-  let streamUrl = meta.streamUrl;
+  // NEVER reuse old v1 streamUrl on a newly revised video (otherwise iPhone plays the old silent v1!)
+  let streamUrl: string | undefined;
   try {
     const uploaded = await uploadMediaToHfSpace({
       localFilePath: mp4Path,

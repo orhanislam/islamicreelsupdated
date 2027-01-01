@@ -10,6 +10,82 @@ import fsp from "node:fs/promises";
  * which iPhone/iOS Safari refuses to stream inside `<video>`. Hugging Face Static Spaces serve `.mp4`
  * same-origin with `content-type: video/mp4` and `Accept-Ranges: bytes` so iPhone playback starts instantly!
  */
+/**
+ * Fallback when HF_TOKEN is missing or expired (HTTP 401) inside GitHub Actions:
+ * Uploads the MP4 to a lightweight `hf-media` branch via GitHub Contents API (`GH_TOKEN`, never expires!)
+ * and returns a `raw.githubusercontent.com` URL (which serves `Access-Control-Allow-Origin: *` for
+ * iOS Safari Blob `<video>` playback and native `navigator.share({ files })` Save-to-Gallery!).
+ */
+async function uploadMediaToGitHubFallback(params: {
+  localFilePath: string;
+  remotePath: string;
+  summary?: string;
+}): Promise<string | null> {
+  const ghToken = String(process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "").trim();
+  const ghRepo = String(process.env.GITHUB_REPOSITORY || "orhanislam/islamicreelsupdated").trim();
+  if (!ghToken) return null;
+
+  const { execFileSync } = await import("node:child_process");
+  const os = await import("node:os");
+  const path = await import("node:path");
+
+  const cleanRemotePath = params.remotePath.replace(/^\/+/, "");
+  const tmpRepo = await fsp.mkdtemp(path.join(os.tmpdir(), "hf_media_branch_"));
+  try {
+    const authUrl = `https://x-access-token:${ghToken}@github.com/${ghRepo}.git`;
+    const runGit = (args: string[]) =>
+      execFileSync("git", args, { cwd: tmpRepo, stdio: "pipe", timeout: 90_000 });
+
+    runGit(["init"]);
+    runGit(["config", "user.name", "nur-hyperframes-bot"]);
+    runGit(["config", "user.email", "bot@nurpazar.com"]);
+    runGit(["remote", "add", "origin", authUrl]);
+
+    // Try shallow clone of existing hf-media branch; if not yet created, start clean orphan branch
+    let branchExists = false;
+    try {
+      runGit(["fetch", "--depth=1", "origin", "hf-media"]);
+      runGit(["checkout", "-B", "hf-media", "FETCH_HEAD"]);
+      branchExists = true;
+    } catch {
+      runGit(["checkout", "--orphan", "hf-media"]);
+    }
+
+    const destPath = path.join(tmpRepo, cleanRemotePath);
+    await fsp.mkdir(path.dirname(destPath), { recursive: true });
+    await fsp.copyFile(params.localFilePath, destPath);
+
+    // Keep only the 12 newest MP4s in slots/ so the media branch stays compact
+    const slotsDir = path.join(tmpRepo, "slots");
+    if (fs.existsSync(slotsDir)) {
+      const files = (await fsp.readdir(slotsDir)).filter((f) => f.endsWith(".mp4"));
+      if (files.length > 12) {
+        const stats = await Promise.all(
+          files.map(async (f) => ({
+            f,
+            mtime: (await fsp.stat(path.join(slotsDir, f))).mtimeMs,
+          })),
+        );
+        stats.sort((a, b) => b.mtime - a.mtime);
+        for (const old of stats.slice(12)) {
+          await fsp.unlink(path.join(slotsDir, old.f)).catch(() => {});
+        }
+      }
+    }
+
+    runGit(["add", "-A"]);
+    try {
+      runGit(["commit", "-m", params.summary || `Upload ${cleanRemotePath}`]);
+    } catch {
+      // Nothing changed (identical file already on hf-media)
+    }
+    runGit(["push", "origin", "hf-media", ...(branchExists ? ["--force-with-lease"] : [])]);
+    return `https://raw.githubusercontent.com/${ghRepo}/hf-media/${cleanRemotePath}`;
+  } finally {
+    await fsp.rm(tmpRepo, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
 export async function uploadMediaToHfSpace(params: {
   localFilePath: string;
   remotePath: string;
@@ -18,11 +94,41 @@ export async function uploadMediaToHfSpace(params: {
   spaceRepo?: string;
 }): Promise<string | null> {
   const token = String(params.hfToken || process.env.HF_TOKEN || "").trim();
-  if (!token) return null;
-
   const stat = await fsp.stat(params.localFilePath).catch(() => null);
   if (!stat || stat.size === 0) return null;
 
+  if (token) {
+    try {
+      return await uploadMediaToHfSpacePrimary(params, token);
+    } catch (hfErr: any) {
+      console.warn(
+        `[hf-media] HF Space upload failed (${hfErr?.message || hfErr}); trying GitHub hf-media CORS fallback...`,
+      );
+    }
+  }
+
+  try {
+    const ghUrl = await uploadMediaToGitHubFallback(params);
+    if (ghUrl) {
+      console.log(`📱 Uploaded CORS-streamable MP4 via GitHub hf-media fallback: ${ghUrl}`);
+      return ghUrl;
+    }
+  } catch (ghErr: any) {
+    console.warn(`[hf-media] GitHub hf-media fallback also failed: ${ghErr?.message || ghErr}`);
+  }
+  return null;
+}
+
+async function uploadMediaToHfSpacePrimary(
+  params: {
+    localFilePath: string;
+    remotePath: string;
+    summary?: string;
+    hfToken?: string;
+    spaceRepo?: string;
+  },
+  token: string,
+): Promise<string> {
   let spaceRepo = String(params.spaceRepo || process.env.HF_SPACE_REPO || "OrhanIslam/islamic-reels-studio").trim();
   if (!spaceRepo.includes("/")) {
     const whoRes = await fetch("https://huggingface.co/api/whoami-v2", {

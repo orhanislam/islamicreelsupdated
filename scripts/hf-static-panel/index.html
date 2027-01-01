@@ -1869,12 +1869,38 @@
       '<div class="hf-tt-bottom">📝 TikTok Описание &amp; Меню</div>' +
       "</div>";
 
-    window.__hfPlayMp4 = function (slotId, url) {
+    window.__hfActivePlayers = window.__hfActivePlayers || {};
+    window.__hfActiveShares = window.__hfActiveShares || {};
+    window.__hfBlobUrls = window.__hfBlobUrls || {};
+    let hfLastSlotsSig = "";
+
+    window.__hfPlayMp4 = async function (slotId, url) {
       const box = document.getElementById(`hf-media-${slotId}`);
       if (!box || !url) return;
+      window.__hfActivePlayers[slotId] = true;
+
+      let playSrc = url;
+      // If streamUrl is from GitHub raw fallback (application/octet-stream + CORS *), convert to video/mp4 Blob for iOS Safari!
+      if (/raw\.githubusercontent\.com/i.test(url)) {
+        if (window.__hfBlobUrls[slotId]) {
+          playSrc = window.__hfBlobUrls[slotId];
+        } else {
+          setSlotInlineStatus(slotId, "⏳ Зареждане на видеото за iPhone плеър...", false);
+          try {
+            const r = await fetch(url, { mode: "cors", cache: "no-store" });
+            if (r.ok) {
+              const raw = await r.blob();
+              const mp4Blob = new Blob([raw], { type: "video/mp4" });
+              playSrc = URL.createObjectURL(mp4Blob);
+              window.__hfBlobUrls[slotId] = playSrc;
+            }
+          } catch {}
+        }
+      }
+
       box.innerHTML =
         `<video id="hf-vid-${escapeHtml(slotId)}" controls playsinline webkit-playsinline preload="auto" style="width:100%;height:100%;object-fit:cover;background:#000;">` +
-        `<source src="${escapeHtml(url)}" type="video/mp4" />` +
+        `<source src="${escapeHtml(playSrc)}" type="video/mp4" />` +
         `</video>` +
         HF_TT_OVERLAY_HTML;
       const vid = document.getElementById(`hf-vid-${slotId}`);
@@ -1910,15 +1936,24 @@
         return;
       }
       const safeName = `nur_reel_${String(slotId).replace(/[^a-zA-Z0-9_-]/g, "")}.mp4`;
+      window.__hfActiveShares[slotId] = true;
 
       async function triggerNativeShare(file) {
-        if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-          await navigator.share({
-            files: [file],
-            title: title || "Nur Islamic Reel",
-          });
-          setSlotInlineStatus(slotId, "✅ Готово! Избери „Запази видео“ (Save Video), за да се запише в Галерията.", false);
-          return true;
+        // CRITICAL for iPhone Safari (iOS 15-18+): pass ONLY `{ files: [file] }` (NO `title` or `text`!),
+        // otherwise iOS Safari hides "Save Video" or rejects the share call!
+        if (typeof navigator.share === "function") {
+          const canShareFiles =
+            typeof navigator.canShare === "function" ? navigator.canShare({ files: [file] }) : true;
+          if (canShareFiles) {
+            await navigator.share({ files: [file] });
+            delete window.__hfActiveShares[slotId];
+            setSlotInlineStatus(
+              slotId,
+              "✅ Готово! В iPhone менюто избери <strong>„Запази видео“ (Save Video)</strong> → отива директно в Галерията.",
+              false
+            );
+            return true;
+          }
         }
         // Desktop / unsupported browser fallback: direct blob download
         const blobUrl = URL.createObjectURL(file);
@@ -1929,7 +1964,8 @@
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-        setSlotInlineStatus(slotId, "✅ Файлът е изтеглен директно.", false);
+        delete window.__hfActiveShares[slotId];
+        setSlotInlineStatus(slotId, "✅ Файлът е изтеглен директно на устройството.", false);
         return true;
       }
 
@@ -1938,6 +1974,7 @@
         try {
           await triggerNativeShare(window.__hfCachedFiles[slotId]);
         } catch (err) {
+          delete window.__hfActiveShares[slotId];
           if (err && err.name !== "AbortError") {
             setSlotInlineStatus(slotId, "⚠️ " + escapeHtml(err.message || err), true);
           }
@@ -1950,8 +1987,9 @@
         btn.disabled = true;
         btn.textContent = "⏳ Зарежда видеото...";
       }
+      setSlotInlineStatus(slotId, "⏳ Изтегляне на видеото в паметта за iOS Share...", false);
       try {
-        const res = await fetch(streamUrl, { cache: "no-store" });
+        const res = await fetch(streamUrl, { mode: "cors", cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const totalBytes = Number(res.headers.get("content-length") || 0);
         let blob;
@@ -1980,34 +2018,37 @@
 
         if (btn) {
           btn.disabled = false;
-          btn.textContent = "📤 Отвори Share → Галерия";
-          btn.style.background = "rgba(16,185,129,0.28)";
-          btn.style.borderColor = "rgba(52,211,153,0.75)";
+          btn.textContent = "📤 Натисни пак → Запази в Галерия";
+          btn.style.background = "rgba(16,185,129,0.32)";
+          btn.style.borderColor = "rgba(52,211,153,0.85)";
           btn.style.color = "#d1fae5";
         }
 
         try {
           await triggerNativeShare(file);
         } catch (shareErr) {
-          if (shareErr && shareErr.name === "NotAllowedError") {
-            // iOS Safari expired the gesture during the 20MB fetch — 2nd tap is 0ms from RAM!
+          if (shareErr && (shareErr.name === "NotAllowedError" || /gesture|allowed|user/i.test(String(shareErr.message || "")))) {
+            // iOS Safari expired the gesture during the 20MB fetch — keep __hfActiveShares active so 14s refresh won't reset the button!
             setSlotInlineStatus(
               slotId,
-              "✅ Видеото е заредено! Натисни <strong>„📤 Отвори Share → Галерия“</strong> още веднъж, за да излезе менюто <strong>Запази видео (Галерия)</strong>.",
+              "✅ Видеото е заредено (100%)! Натисни зеления бутон <strong>„📤 Натисни пак → Запази в Галерия“</strong>, за да се отвори iOS менюто <strong>Запази видео</strong>.",
               false
             );
-          } else if (shareErr && shareErr.name !== "AbortError") {
+          } else if (shareErr && shareErr.name === "AbortError") {
+            delete window.__hfActiveShares[slotId];
+          } else {
             throw shareErr;
           }
         }
       } catch (err) {
+        delete window.__hfActiveShares[slotId];
         if (btn) {
           btn.disabled = false;
           btn.textContent = origText;
         }
         setSlotInlineStatus(
           slotId,
-          "⚠️ Неуспешно зареждане за Share (" + escapeHtml(err.message || err) + "). Опитай „📥 Свали MP4“.",
+          "⚠️ Неуспешно зареждане за Share (" + escapeHtml(err.message || err) + "). Опитай „📥 MP4“.",
           true
         );
       }
@@ -2323,7 +2364,7 @@
         .join("");
     }
 
-    async function loadHyperFramesSlotsAndRuns() {
+    async function loadHyperFramesSlotsAndRuns(forceRender = false) {
       const hasTok = Boolean(getToken());
       // 1. Active workflow runs + recent error alert banner
       try {
@@ -2383,13 +2424,38 @@
               if (meta) parsed.push(meta);
             }
           }
-          hfAllSlots = parsed.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
-          renderHyperFramesSlots();
+          parsed.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+          const sig = parsed
+            .map(
+              (s) =>
+                `${s.id}|${s.revision}|${s.updatedAt}|${s.status}|${s.queuedForSchedule}|${s.queueOrder}|${s.hasAudio}|${s.streamUrl || ""}`
+            )
+            .join(";");
+
+          hfAllSlots = parsed;
+
+          if (forceRender) {
+            window.__hfActivePlayers = {};
+            window.__hfActiveShares = {};
+            hfLastSlotsSig = sig;
+            renderHyperFramesSlots();
+            return;
+          }
+
+          const hasActivePlayer = Object.keys(window.__hfActivePlayers || {}).length > 0;
+          const hasActiveShare = Object.keys(window.__hfActiveShares || {}).length > 0;
+          const typingInSlot =
+            document.activeElement && String(document.activeElement.id || "").startsWith("hf-rev-in-");
+
+          if (sig !== hfLastSlotsSig && !hasActivePlayer && !hasActiveShare && !typingInSlot) {
+            hfLastSlotsSig = sig;
+            renderHyperFramesSlots();
+          }
         }
       } catch {}
     }
 
-    el("hfRefreshSlotsBtn")?.addEventListener("click", loadHyperFramesSlotsAndRuns);
+    el("hfRefreshSlotsBtn")?.addEventListener("click", () => loadHyperFramesSlotsAndRuns(true));
     el("refreshNpAdsBtn")?.addEventListener("click", loadNurPazarAdRuns);
     el("refreshRunsBtn").addEventListener("click", loadRuns);
     document.addEventListener("visibilitychange", () => {
