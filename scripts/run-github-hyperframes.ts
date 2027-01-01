@@ -32,6 +32,7 @@ import {
 import type { SalafiInspectionMode } from "../src/lib/salafi-halal-live-inspector";
 import { uploadMediaToHfSpace } from "./hf-space-media";
 import { uploadToLocalTikTokDaemon } from "./tiktok-local-client";
+import { generateProCoverForSlot } from "./pro-cover-helper";
 
 interface SlotChatMsg {
   role: "user" | "assistant";
@@ -435,10 +436,29 @@ async function handleCreate() {
     };
     await fsp.writeFile(metaPath, JSON.stringify(meta, null, 2), "utf-8");
 
+    // Generate signature 1080x1920 @orhan.islam golden-olive PRO TikTok cover
+    const proCoverPath = path.join(artifactsDir, `${slotId}_pro_cover.jpg`);
+    try {
+      const cov = await generateProCoverForSlot({
+        slotId,
+        title: meta.title,
+        scriptText: meta.scriptText,
+        caption: meta.caption,
+        mode: meta.mode,
+        outPath: proCoverPath,
+      });
+      console.log(`🖼️ Generated PRO cover for ${tag}: "${cov.headline}" (${Math.round(cov.sizeBytes / 1024)} KB)`);
+    } catch (covErr: any) {
+      console.warn(`[hf-runner] PRO cover generation warning for ${tag}:`, covErr?.message || covErr);
+    }
+
     if (GH_TOKEN) {
       const release = await upsertReleaseWithMeta(meta);
       await replaceReleaseAsset(release, "video.mp4", mp4Path, "video/mp4");
       await replaceReleaseAsset(release, "thumb.jpg", thumbPath, "image/jpeg");
+      if (fs.existsSync(proCoverPath)) {
+        await replaceReleaseAsset(release, "pro_cover.jpg", proCoverPath, "image/jpeg");
+      }
       if (fs.existsSync(sheetPath)) {
         await replaceReleaseAsset(release, "sheet.png", sheetPath, "image/png");
       }
@@ -447,7 +467,7 @@ async function handleCreate() {
       }
       await replaceReleaseAsset(release, "index.html", res.htmlPath, "text/html");
       await replaceReleaseAsset(release, "meta.json", metaPath, "application/json");
-      console.log(`✅ Published approval slot ${tag} (${(res.mp4SizeBytes / 1024 / 1024).toFixed(1)} MB, audio=${hasAudio})`);
+      console.log(`✅ Published approval slot ${tag} (${(res.mp4SizeBytes / 1024 / 1024).toFixed(1)} MB, audio=${hasAudio}, proCover=${fs.existsSync(proCoverPath)})`);
     }
   }
 }
@@ -567,9 +587,27 @@ async function handleRevise() {
   };
 
   await fsp.writeFile(metaFile, JSON.stringify(updatedMeta, null, 2), "utf-8");
+  const proCoverPath = path.join(tmpDir, "pro_cover.jpg");
+  try {
+    const cov = await generateProCoverForSlot({
+      slotId,
+      title: updatedMeta.title,
+      scriptText: updatedMeta.scriptText,
+      caption: updatedMeta.caption,
+      mode: updatedMeta.mode,
+      outPath: proCoverPath,
+    });
+    console.log(`🖼️ Generated PRO cover for ${tag} v${nextRev}: "${cov.headline}" (${Math.round(cov.sizeBytes / 1024)} KB)`);
+  } catch (covErr: any) {
+    console.warn(`[hf-runner] PRO cover generation warning for ${tag}:`, covErr?.message || covErr);
+  }
+
   const updatedRelease = await upsertReleaseWithMeta(updatedMeta);
   await replaceReleaseAsset(updatedRelease, "video.mp4", mp4Path, "video/mp4");
   await replaceReleaseAsset(updatedRelease, "thumb.jpg", thumbPath, "image/jpeg");
+  if (fs.existsSync(proCoverPath)) {
+    await replaceReleaseAsset(updatedRelease, "pro_cover.jpg", proCoverPath, "image/jpeg");
+  }
   if (fs.existsSync(sheetPath)) {
     await replaceReleaseAsset(updatedRelease, "sheet.png", sheetPath, "image/png");
   }
@@ -578,7 +616,7 @@ async function handleRevise() {
   }
   await replaceReleaseAsset(updatedRelease, "index.html", res.htmlPath, "text/html");
   await replaceReleaseAsset(updatedRelease, "meta.json", metaFile, "application/json");
-  console.log(`✅ Updated slot ${tag} to v${nextRev} (audio=${hasAudio})!`);
+  console.log(`✅ Updated slot ${tag} to v${nextRev} (audio=${hasAudio}, proCover=${fs.existsSync(proCoverPath)})!`);
 }
 
 async function handleApproveUpload() {
@@ -593,6 +631,7 @@ async function handleApproveUpload() {
   await fsp.mkdir(tmpDir, { recursive: true });
   const metaFile = path.join(tmpDir, "meta.json");
   const mp4File = path.join(tmpDir, "video.mp4");
+  const proCoverFile = path.join(tmpDir, "pro_cover.jpg");
   const okMeta = await downloadReleaseAsset(release, "meta.json", metaFile);
   const okMp4 = await downloadReleaseAsset(release, "video.mp4", mp4File);
   if (!okMeta || !okMp4) throw new Error(`Missing video.mp4 or meta.json in ${tag}`);
@@ -600,16 +639,39 @@ async function handleApproveUpload() {
   const meta: SlotMeta = JSON.parse(await fsp.readFile(metaFile, "utf-8"));
   const description = meta.caption || `${meta.title} #ислям #напомняне`;
 
-  console.log(`🚀 Publishing approved slot ${tag} ("${meta.title}") to TikTok (mode=${postMode})...`);
+  // Ensure a 1080x1920 PRO editorial TikTok cover exists before publishing!
+  let hasProCover = await downloadReleaseAsset(release, "pro_cover.jpg", proCoverFile);
+  let generatedNewCover = false;
+  if (!hasProCover || (await fsp.stat(proCoverFile).then((s) => s.size).catch(() => 0)) < 5000) {
+    try {
+      const cov = await generateProCoverForSlot({
+        slotId,
+        title: meta.title,
+        scriptText: meta.scriptText,
+        caption: meta.caption,
+        mode: meta.mode,
+        outPath: proCoverFile,
+      });
+      hasProCover = cov.sizeBytes > 5000;
+      generatedNewCover = hasProCover;
+      console.log(`🖼️ Generated on-the-spot PRO cover for ${tag}: "${cov.headline}" (${Math.round(cov.sizeBytes / 1024)} KB)`);
+    } catch (covErr: any) {
+      console.warn(`[hf-runner] PRO cover generation warning for ${tag}:`, covErr?.message || covErr);
+      hasProCover = false;
+    }
+  }
+
+  console.log(`🚀 Publishing approved slot ${tag} ("${meta.title}") to TikTok (mode=${postMode}, proCover=${hasProCover})...`);
 
   let published = false;
   let errorMsg = "";
 
   // 1. Try local FastAPI Playwright TikTok Uploader daemon on 127.0.0.1:8787
-  //    (hydrates cookies via POST /api/cookies, then uploads via POST /api/upload-tiktok)
+  //    (hydrates cookies via POST /api/cookies, then uploads via POST /api/upload-tiktok with PRO cover!)
   try {
     const res = await uploadToLocalTikTokDaemon({
       videoPath: mp4File,
+      coverPath: hasProCover ? proCoverFile : undefined,
       description,
       postMode,
       headless: true,
@@ -630,6 +692,7 @@ async function handleApproveUpload() {
       const up2 = await publishVideoViaUploadPostDirect({
         jobId: tag,
         mp4FilePath: mp4File,
+        coverImagePath: hasProCover ? proCoverFile : undefined,
         title: String(meta.title || "Напомняне"),
         caption: description,
         platforms: ["tiktok"],
@@ -658,7 +721,7 @@ async function handleApproveUpload() {
       {
         role: "assistant",
         text: published
-          ? `🚀 Одобрено и качено успешно в TikTok (${postMode})!`
+          ? `🚀 Одобрено и качено успешно в TikTok (${postMode}${hasProCover ? " • 🖼️ с PRO корица" : ""})!`
           : `⚠️ Грешка при качване в TikTok: ${errorMsg || "Проверете TIKTOK_COOKIES_TXT"}`,
         createdAt: Date.now(),
       },
@@ -667,12 +730,15 @@ async function handleApproveUpload() {
 
   await fsp.writeFile(metaFile, JSON.stringify(updatedMeta, null, 2), "utf-8");
   const updatedRelease = await upsertReleaseWithMeta(updatedMeta);
+  if (generatedNewCover && fs.existsSync(proCoverFile)) {
+    await replaceReleaseAsset(updatedRelease, "pro_cover.jpg", proCoverFile, "image/jpeg");
+  }
   await replaceReleaseAsset(updatedRelease, "meta.json", metaFile, "application/json");
 
   if (!published) {
     throw new Error(`TikTok publish failed: ${updatedMeta.tiktokError}`);
   }
-  console.log(`✅ Approved slot ${tag} published to TikTok!`);
+  console.log(`✅ Approved slot ${tag} published to TikTok (proCover=${hasProCover})!`);
 }
 
 async function main() {

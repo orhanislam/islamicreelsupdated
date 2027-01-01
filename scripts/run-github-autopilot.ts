@@ -17,6 +17,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { uploadToLocalTikTokDaemon } from "./tiktok-local-client";
+import { generateProCoverForSlot } from "./pro-cover-helper";
 
 async function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -466,7 +467,7 @@ async function main() {
     );
 
     const mp4Asset = (rel.assets || []).find((a: any) => a.name === "video.mp4");
-    const thumbAsset = (rel.assets || []).find((a: any) => a.name === "thumb.jpg");
+    const proCoverAsset = (rel.assets || []).find((a: any) => a.name === "pro_cover.jpg");
     if (!mp4Asset) {
       throw new Error(`Queued release ${rel.tag_name} has no video.mp4 asset.`);
     }
@@ -474,7 +475,7 @@ async function main() {
     const outDir = path.resolve(process.cwd(), "autopilot_artifacts");
     await fs.mkdir(outDir, { recursive: true });
     const localMp4 = path.join(outDir, `${meta.id || rel.tag_name}.mp4`);
-    const localThumb = path.join(outDir, `${meta.id || rel.tag_name}_cover.jpg`);
+    const localProCover = path.join(outDir, `${meta.id || rel.tag_name}_pro_cover.jpg`);
 
     const dlMp4 = await fetch(mp4Asset.url, {
       headers: { Authorization: `Bearer ${ghToken}`, Accept: "application/octet-stream", "User-Agent": "nur-autopilot-queue" },
@@ -482,12 +483,33 @@ async function main() {
     if (!dlMp4.ok) throw new Error(`Failed downloading queued video.mp4: HTTP ${dlMp4.status}`);
     await fs.writeFile(localMp4, Buffer.from(await dlMp4.arrayBuffer()));
 
-    if (thumbAsset) {
-      const dlThumb = await fetch(thumbAsset.url, {
+    let hasProCover = false;
+    if (proCoverAsset) {
+      const dlCov = await fetch(proCoverAsset.url, {
         headers: { Authorization: `Bearer ${ghToken}`, Accept: "application/octet-stream", "User-Agent": "nur-autopilot-queue" },
       }).catch(() => null);
-      if (dlThumb && dlThumb.ok) {
-        await fs.writeFile(localThumb, Buffer.from(await dlThumb.arrayBuffer()));
+      if (dlCov && dlCov.ok) {
+        const covBuf = Buffer.from(await dlCov.arrayBuffer());
+        if (covBuf.length > 5000) {
+          await fs.writeFile(localProCover, covBuf);
+          hasProCover = true;
+        }
+      }
+    }
+    if (!hasProCover) {
+      try {
+        const cov = await generateProCoverForSlot({
+          slotId: String(meta.id || rel.tag_name),
+          title: String(meta.title || ""),
+          scriptText: String(meta.scriptText || ""),
+          caption: String(meta.caption || ""),
+          mode: String(meta.mode || "dawah"),
+          outPath: localProCover,
+        });
+        hasProCover = cov.sizeBytes > 5000;
+        console.log(`🖼️ [ОПАШКА] Генерирана PRO корица: „${cov.headline}“ (${Math.round(cov.sizeBytes / 1024)} KB)`);
+      } catch (covErr: any) {
+        console.warn("[ОПАШКА] PRO cover generation warning:", covErr?.message || covErr);
       }
     }
 
@@ -512,17 +534,18 @@ async function main() {
 
     if (!renderOnly && hasTikTokCredentials) {
       // 1. Local Playwright TikTok daemon (127.0.0.1:8787)
-      //    Hydrates cookies via POST /api/cookies and uploads via POST /api/upload-tiktok
+      //    Hydrates cookies via POST /api/cookies and uploads via POST /api/upload-tiktok with PRO cover!
       try {
         const upRes = await uploadToLocalTikTokDaemon({
           videoPath: localMp4,
+          coverPath: hasProCover ? localProCover : undefined,
           description: caption,
           postMode,
           headless: true,
         });
         if (upRes.published) {
           published = true;
-          console.log(`🚀 [ОПАШКА] Успешно качено в TikTok (Playwright ${postMode}) в ${getBulgarianTime().timeHm} ч. БГ!`);
+          console.log(`🚀 [ОПАШКА] Успешно качено в TikTok (Playwright ${postMode}, proCover=${hasProCover}) в ${getBulgarianTime().timeHm} ч. БГ!`);
         } else {
           publishError = String(upRes.error || "Playwright upload failed");
         }
@@ -535,6 +558,7 @@ async function main() {
         const up2 = await publishVideoViaUploadPostDirect({
           jobId: String(rel.tag_name || meta.id || `queued_${Date.now()}`),
           mp4FilePath: localMp4,
+          coverImagePath: hasProCover ? localProCover : undefined,
           title: String(meta.title || "Напомняне"),
           caption,
           platforms: ["tiktok"],
@@ -542,7 +566,7 @@ async function main() {
         if (up2?.published) {
           published = true;
           publishError = "";
-          console.log(`🚀 [ОПАШКА] Успешно качено в TikTok (Upload-Post ${postMode})!`);
+          console.log(`🚀 [ОПАШКА] Успешно качено в TikTok (Upload-Post ${postMode}, proCover=${hasProCover})!`);
         } else {
           publishError = publishError || String(up2?.error || "Upload-Post failed");
         }

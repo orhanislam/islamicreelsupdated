@@ -1713,6 +1713,7 @@
           tagName: rel.tag_name,
           mp4Asset: findAsset("video.mp4"),
           thumbAsset: findAsset("thumb.jpg"),
+          proCoverAsset: findAsset("pro_cover.jpg"),
           sheetAsset: findAsset("sheet.png"),
         };
       } catch {
@@ -2165,6 +2166,7 @@
         delete cleanMeta.tagName;
         delete cleanMeta.mp4Asset;
         delete cleanMeta.thumbAsset;
+        delete cleanMeta.proCoverAsset;
         delete cleanMeta.sheetAsset;
 
         const postMode = el("apPostMode")?.value === "SELF_ONLY" ? "SELF_ONLY" : "DIRECT_POST";
@@ -2279,7 +2281,8 @@
             : "🔒 Чака Вашето одобрение";
           const mb = s.mp4SizeBytes ? (s.mp4SizeBytes / (1024 * 1024)).toFixed(1) + " MB" : "";
           const renderSec = s.renderMs ? (s.renderMs / 1000).toFixed(1) + "s" : "";
-          const thumbUrl = s.thumbAsset?.browser_download_url || s.sheetAsset?.browser_download_url || "";
+          const proCoverUrl = s.proCoverAsset?.browser_download_url || "";
+          const thumbUrl = proCoverUrl || s.thumbAsset?.browser_download_url || s.sheetAsset?.browser_download_url || "";
           const sheetUrl = s.sheetAsset?.browser_download_url || "";
           const cacheBust = s.updatedAt || s.revision || Date.now();
           const rawMp4Url = s.mp4Asset?.browser_download_url || "";
@@ -2309,7 +2312,8 @@
                   <span class="badge ${statusCls}" style="${isQueued ? "background:rgba(16,185,129,0.28); color:#a7f3d0;" : ""}">${statusTxt}</span>
                   <span class="badge ok" style="background:rgba(245,199,107,0.18); color:#fde68a;">v${s.revision || 1}</span>
                   <span class="badge ok">${hfEngineLabel(s.characterEngine)}</span>
-                  ${s.cinemaStyle === "cinema_2_5d" ? '<span class="badge ok" style="background:rgba(168,85,247,0.24); color:#e9d5ff; border:1px solid rgba(192,132,252,0.45);">🎬 2.5D Кино</span>' : ""}
+                  ${s.cinemaStyle === "cinema_2_5d" ? '<span class="badge ok" style="background:rgba(168,85,247,0.24); color:#e9d5ff; border:1px solid rgba(192,132,252,0.45);">🏡 2.5D На Живо</span>' : ""}
+                  ${proCoverUrl ? '<span class="badge ok" style="background:rgba(245,199,107,0.22); color:#fde68a; border:1px solid rgba(245,199,107,0.45);">🖼️ PRO Корица</span>' : ""}
                   <span class="badge ${s.hasAudio ? "ok" : "err"}">${s.hasAudio ? "🔊 БГ глас" : "🔇 Стар без глас"}</span>
                 </div>
                 <div class="run-title" style="font-size:14.5px;">${safeTitle}</div>
@@ -2340,10 +2344,15 @@
                       ? `<a class="btn btn-outline" href="${escapeHtml(downloadUrl)}" download="video.mp4" rel="noopener">📥 MP4</a>`
                       : ""
                   }
+                  ${
+                    proCoverUrl
+                      ? `<a class="btn btn-outline" style="border-color:rgba(245,199,107,0.55); color:#fde68a;" href="${escapeHtml(proCoverUrl)}" download="pro_cover.jpg" target="_blank" rel="noopener">🖼️ PRO Корица</a>`
+                      : ""
+                  }
                   <button type="button" class="btn btn-outline" onclick="window.__hfToggleTtGuide('${escapeHtml(s.id)}', this)">📱 TikTok Рамка</button>
                   ${
                     sheetUrl
-                      ? `<a class="btn btn-outline" href="${escapeHtml(sheetUrl)}" target="_blank" rel="noopener">🖼️ 3×3 Кадри</a>`
+                      ? `<a class="btn btn-outline" href="${escapeHtml(sheetUrl)}" target="_blank" rel="noopener">🎞️ 3×3 Кадри</a>`
                       : ""
                   }
                 </div>
