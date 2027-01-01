@@ -22,6 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       fonts-noto-color-emoji \
       ca-certificates \
       curl \
+      unzip \
     && python3 -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir --upgrade pip \
     && /opt/venv/bin/pip install --no-cache-dir \
@@ -38,9 +39,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# 2. Install Node dependencies first for optimal Docker layer caching
+# 2. Install Node & isolated HyperFrames dependencies first for optimal Docker layer caching
 COPY package.json package-lock.json ./
-RUN npm install --no-audit --no-fund
+COPY hyperframes-engine/package.json hyperframes-engine/package-lock.json ./hyperframes-engine/
+RUN npm install --no-audit --no-fund \
+    && npm --prefix hyperframes-engine install --no-audit --no-fund \
+    && npx --prefix hyperframes-engine hyperframes browser ensure
 
 # 3. Copy Studio source & register custom Cyrillic / 3D fonts for Canvas & FFmpeg libass
 COPY . .

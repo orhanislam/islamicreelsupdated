@@ -17,6 +17,10 @@ git pull origin main
 echo "2. 📦 Инсталиране на библиотеки (zod, sharp, p-queue, node-cron)..."
 npm install --production=false
 
+echo "2b. 🎬 Инсталиране на HyperFrames Live Engine и браузър..."
+npm --prefix hyperframes-engine install --no-audit --no-fund
+npx --prefix hyperframes-engine hyperframes browser ensure
+
 echo "3. 🔨 Изграждане на оптимизиран сървърен билд..."
 npm run build
 
