@@ -234,7 +234,7 @@ Return STRICT JSON ONLY:
           "durationSec": 3.5,
           "allowCharacter": true,
           "suggestedAction": "lantern_walk | dua_raised | read_mushaf | light_courtyard_lantern | open_sanctuary_doors | gaze_horizon_contemplate | cradle_light | stand_humble | walk_storm | set_down_burden_relief | give_sadaqah_chest | write_reflection_qalam | plant_olive_sapling | study_celestial_astrolabe | weigh_just_balance | draw_well_water | pour_tea_hospitality",
-          "visualDirection": "Concrete English visual description for HyperFrames SVG+GSAP art (100% Salafi Halal: zero faces, zero animals/birds, zero tasbih, zero magic lamps; marble floor at y=1380px when allowCharacter=true; keep y=0..290px and x=900..1080px and y=1480..1920px clear for TikTok UI)"
+          "visualDirection": "Concrete English visual description for HyperFrames SVG+GSAP art (100% Salafi Halal inanimate architecture, lanterns, geometric stars, clouds, desert, olive trees, rain, open Mushaf — NEVER mention animals, birds, faces, or women even negatively; marble floor at y=1380px when allowCharacter=true; keep y=0..290px and x=900..1080px and y=1480..1920px clear for TikTok UI)"
         }
       ]
     }
@@ -378,6 +378,9 @@ async function handleCreate() {
     });
 
     if (!res.ok) {
+      if (Array.isArray(res.logs) && res.logs.length > 0) {
+        console.error("📋 HyperFrames audit/repair logs:\n" + res.logs.slice(-12).join("\n"));
+      }
       throw new Error(`Render failed for "${bp.title}": ${res.error}`);
     }
 
@@ -533,7 +536,12 @@ async function handleRevise() {
     extractContactSheetPath: sheetPath,
   });
 
-  if (!res.ok) throw new Error(`Revision failed: ${res.error}`);
+  if (!res.ok) {
+    if (Array.isArray(res.logs) && res.logs.length > 0) {
+      console.error("📋 HyperFrames revision audit/repair logs:\n" + res.logs.slice(-12).join("\n"));
+    }
+    throw new Error(`Revision failed: ${res.error}`);
+  }
 
   await extractThumbnail(mp4Path, thumbPath, res.totalDurationSec);
 

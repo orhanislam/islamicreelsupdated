@@ -2445,11 +2445,26 @@
             const latest = runs[0];
             const ageMin = latest ? (Date.now() - new Date(latest.updated_at || latest.created_at).getTime()) / 60000 : 999;
             if (latest && latest.conclusion === "failure" && ageMin < 90) {
+              let failStepNote = "";
+              try {
+                const rJobs = await fetch(
+                  `https://api.github.com/repos/${OWNER}/${REPO}/actions/runs/${latest.id}/jobs?_=${Date.now()}`,
+                  { headers: ghHeaders(hasTok), cache: "no-store" }
+                );
+                if (rJobs.ok) {
+                  const jData = await rJobs.json();
+                  const failedJob = (jData.jobs || []).find((j) => j.conclusion === "failure") || (jData.jobs || [])[0];
+                  const failedStep = failedJob?.steps?.find((s) => s.conclusion === "failure");
+                  if (failedStep?.name) {
+                    failStepNote = ` • Стъпка: <code>${escapeHtml(failedStep.name)}</code>`;
+                  }
+                }
+              } catch {}
               activeBox.innerHTML =
                 `<div class="run-item" style="border-color:rgba(239,68,68,0.55); background:rgba(239,68,68,0.10);">
                   <div>
                     <div class="run-title">⚠️ ${escapeHtml(latest.display_title || "AI задача")} <span class="badge err">❌ Спря с грешка</span></div>
-                    <div class="run-meta">Последната AI задача неуспешна (честа причина: изчерпани кредити в Google AI Studio <code>402</code>). Зареди кредити на <a href="https://aistudio.google.com/projects" target="_blank" rel="noopener" style="color:#fde68a;">aistudio.google.com/projects</a> или провери лога.</div>
+                    <div class="run-meta">Последната AI задача прекъсна с грешка${failStepNote}. Натисни „Виж грешката“, за да видиш точната причина в лога (напр. валидация, рендер или API лимит).</div>
                   </div>
                   <a class="btn btn-outline" href="${latest.html_url}" target="_blank" rel="noopener">📜 Виж грешката</a>
                 </div>`;

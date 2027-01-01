@@ -138,7 +138,59 @@ function run() {
     "Expected Bottom Safe Zone violation for floorY:1460",
   );
 
-  console.log("✅ HyperFrames Live Engine (Variant A + Variant B + Sacred Lock + TikTok Safe Zones) verified 100%!");
+  // 8. Legitimate Bulgarian Da'wah captions (e.g. Sahih hadith on Tawakkul mentioning "птиците")
+  // and negative comments (<!-- no birds --> / // no eyes) must NOT false-positive, while drawn SVG/JS
+  // animals, faces, and animal emojis remain 100% strictly blocked with detected-token diagnostics.
+  const tawakkulScript = "Погледни птиците в небето — излизат сутрин гладни и се връщат сити с упование в Аллах.";
+  const tawakkulHtml = variantBHtml
+    .replace("<h1>Търпението е светлина</h1>", `<!-- strictly no birds, animals, or eyes --><h1>${tawakkulScript}</h1>`)
+    .replace(
+      "window.__timelines = { main: tl };",
+      `// faceless silhouette, zero birds or animals\nconst CAPTION = "${tawakkulScript}";\nwindow.__timelines = { main: tl };`,
+    );
+  const tawakkulRes = validateHyperFramesHtml({
+    html: tawakkulHtml,
+    mode: "dawah",
+    characterEngine: "sabr_ik_canvas",
+    scriptText: tawakkulScript,
+  });
+  assert.equal(
+    tawakkulRes.salafiViolations.length,
+    0,
+    `Expected 0 false-positive Salafi violations on legitimate Tawakkul caption/comments, got: ${tawakkulRes.salafiViolations.map((v) => v.fixInstructionEn).join(" | ")}`,
+  );
+
+  // Drawn JS animal helper MUST still be blocked with matched token diagnostic
+  const jsBirdHtml = variantBHtml.replace("window.__timelines = { main: tl };", "const bird = { x: 100 }; window.__timelines = { main: tl };");
+  const jsBirdRes = validateHyperFramesHtml({
+    html: jsBirdHtml,
+    mode: "dawah",
+    characterEngine: "sabr_ik_canvas",
+    scriptText: "Търпението е светлина",
+  });
+  assert.ok(
+    jsBirdRes.salafiViolations.some((v) => v.haramCategory === "animate_animal_or_bird"),
+    "Expected JS animal code (const bird) to stay strictly blocked",
+  );
+  assert.ok(
+    haramRes.salafiViolations.some((v) => /Detected token:/i.test(v.fixInstructionEn)),
+    "Expected Salafi violation fixInstructionEn to include matched token diagnostic",
+  );
+
+  // Animal emoji in caption MUST still be blocked
+  const emojiBirdHtml = variantBHtml.replace("<h1>Търпението е светлина</h1>", "<h1>Спокойствие 🕊️</h1>");
+  const emojiBirdRes = validateHyperFramesHtml({
+    html: emojiBirdHtml,
+    mode: "dawah",
+    characterEngine: "sabr_ik_canvas",
+    scriptText: "Спокойствие",
+  });
+  assert.ok(
+    emojiBirdRes.salafiViolations.some((v) => v.haramCategory === "animate_animal_or_bird"),
+    "Expected animal/bird emoji to stay strictly blocked",
+  );
+
+  console.log("✅ HyperFrames Live Engine (Variant A + Variant B + Sacred Lock + TikTok Safe Zones + Zero False-Positive Halal Audit) verified 100%!");
 }
 
 run();

@@ -193,6 +193,91 @@ export function extractHtmlFromLlmOutput(raw: string): string {
 }
 
 /**
+ * Extracts non-visual HTML caption/subtitle prose outside `<svg>`, `<script>`, and `<style>` blocks,
+ * and builds a visual-code-only view of the HTML so legitimate Bulgarian Da'wah captions (e.g. Sahih
+ * hadith references to birds/smiles) or negative comments (`<!-- no birds -->`) never false-positive
+ * as drawn animals/faces, while ALL SVG/CSS/JS visual code, tag attributes, and forbidden emojis remain
+ * 100% strictly audited.
+ */
+function splitHyperFramesHtmlForSalafiAudit(html: string, scriptText: string): {
+  visualCode: string;
+  visibleCaptionText: string;
+} {
+  const captionChunks: string[] = [];
+  const placeholders: string[] = [];
+
+  // 1. Protect <svg>, <script>, and <style> blocks while stripping comments inside them
+  const withoutProtected = html.replace(
+    /<(svg|script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,
+    (block, tagName: string) => {
+      const lowerTag = String(tagName || "").toLowerCase();
+      let cleanedBlock = block;
+      if (lowerTag === "script" || lowerTag === "style") {
+        // Strip CSS/JS comments (never draw pixels; prevents "// no birds or eyes" false positives)
+        cleanedBlock = cleanedBlock
+          .replace(/\/\*[\s\S]*?\*\//g, " ")
+          .replace(/(^|[^:\\])\/\/[^\n]*/g, "$1 ");
+      } else if (lowerTag === "svg") {
+        cleanedBlock = cleanedBlock.replace(/<!--[\s\S]*?-->/g, " ");
+      }
+      // Inside <script>, neutralize ONLY Bulgarian Cyrillic words that appear verbatim in the approved scriptText
+      // (e.g. JS subtitle arrays syncing beat captions), while keeping all English identifiers & non-script tokens audited.
+      if (lowerTag === "script" && scriptText.trim().length > 0) {
+        const approvedCyrillicWords = new Set(
+          (scriptText.toLowerCase().match(/\p{Script=Cyrillic}{3,}/gu) || []).filter(Boolean),
+        );
+        if (approvedCyrillicWords.size > 0) {
+          cleanedBlock = cleanedBlock.replace(/\p{Script=Cyrillic}{3,}/gu, (word) =>
+            approvedCyrillicWords.has(word.toLowerCase()) ? " " : word,
+          );
+        }
+      }
+      const idx = placeholders.push(cleanedBlock) - 1;
+      return `__HF_PROTECTED_BLOCK_${idx}__`;
+    },
+  );
+
+  // 2. Strip HTML comments outside protected blocks, then extract plain prose text nodes
+  //    while keeping ALL tags, attributes, and __HF_PROTECTED_BLOCK_N__ placeholders intact!
+  const visualMarkupOnly = withoutProtected
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/>([^<]+)</g, (_m, textNode: string) => {
+      const keptPlaceholders: string[] = [];
+      const proseOnly = textNode
+        .replace(/__HF_PROTECTED_BLOCK_\d+__/g, (ph) => {
+          keptPlaceholders.push(ph);
+          return " ";
+        })
+        .trim();
+      if (proseOnly) {
+        captionChunks.push(proseOnly);
+      }
+      return `>${keptPlaceholders.join(" ")}<`;
+    });
+
+  // 3. Restore protected <svg>, <script>, and <style> blocks
+  const restoredVisualCode = visualMarkupOnly.replace(
+    /__HF_PROTECTED_BLOCK_(\d+)__/g,
+    (_m, idxStr: string) => placeholders[Number(idxStr)] || "",
+  );
+
+  // 4. Normalize benign CSS/SVG/rig tokens that contain substrings like "face" or "portrait"
+  const visualCode = restoredVisualCode
+    .replace(/@font-face\b/gi, "@font_rule")
+    .replace(/\bbackface-visibility\b/gi, "back_vis")
+    .replace(/\borientation\s*:\s*portrait\b/gi, "orientation: vertical")
+    .replace(/\bfaceless\b/gi, "blank_head");
+
+  return {
+    visualCode,
+    visibleCaptionText: captionChunks.join(" "),
+  };
+}
+
+const FORBIDDEN_ANIMATE_EMOJI_RE =
+  /[\u{1F400}-\u{1F43F}\u{1F54A}\u{1F980}-\u{1F9AE}\u{1FAB0}-\u{1FAB3}\u{1F440}\u{1F441}\u{1F442}\u{1F443}\u{1F444}]/u;
+
+/**
  * Validates both Salafi Halal compliance and the HyperFrames structural contract deterministically.
  */
 export function validateHyperFramesHtml(params: {
@@ -212,21 +297,29 @@ export function validateHyperFramesHtml(params: {
     characterEngine = "sabr_ik_canvas",
     cinemaStyle = "standard_2d",
   } = params;
-  // Normalize benign CSS/SVG/rig tokens that contain substrings like "face" or "portrait"
-  const htmlForSalafiAudit = html
-    .replace(/@font-face\b/gi, "@font_rule")
-    .replace(/\bbackface-visibility\b/gi, "back_vis")
-    .replace(/\borientation\s*:\s*portrait\b/gi, "orientation: vertical")
-    .replace(/\bfaceless\b/gi, "blank_head");
+
+  const { visualCode, visibleCaptionText } = splitHyperFramesHtmlForSalafiAudit(html, scriptText);
 
   const salafiViolations = inspectSalafiCodeAndTextDeterministically({
     mode,
     beatIndex: 0,
-    code: htmlForSalafiAudit,
+    code: visualCode,
     spokenText: scriptText,
-    badgeOrCaptionText: "",
+    badgeOrCaptionText: visibleCaptionText,
     allowActor: characterEngine !== "none",
   });
+
+  if (FORBIDDEN_ANIMATE_EMOJI_RE.test(html)) {
+    salafiViolations.push({
+      beatIndex: 0,
+      haramCategory: "animate_animal_or_bird",
+      isHaram: true,
+      source: "code_firewall",
+      violationBg: "Засечено е забранено емоджи на животно, птица или лицеви черти.",
+      fixInstructionEn:
+        "Remove ALL animal, bird, insect, eye, ear, nose, or mouth emojis from HTML and captions. Use only clean text or inanimate geometric/crescent/lantern motifs.",
+    });
+  }
 
   const structuralErrors: string[] = [];
 

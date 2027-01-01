@@ -159,14 +159,22 @@ export function inspectSalafiCodeAndTextDeterministically(params: {
 
   if (hasCode) {
     for (const rule of UNIVERSAL_CODE_HARAM_RULES) {
-      if (rule.re.test(code)) {
+      const m = rule.re.exec(code);
+      if (m) {
+        const matchedToken = String(m[0] || "").trim().slice(0, 60);
+        const startIdx = Math.max(0, (m.index ?? 0) - 36);
+        const endIdx = Math.min(code.length, (m.index ?? 0) + matchedToken.length + 36);
+        const snippet = code.slice(startIdx, endIdx).replace(/\s+/g, " ").trim();
+        const matchNote = matchedToken
+          ? ` [Detected token: "${matchedToken}" near "${snippet}"]`
+          : "";
         violations.push({
           beatIndex,
           haramCategory: rule.category,
           isHaram: true,
           source: "code_firewall",
           violationBg: rule.violationBg,
-          fixInstructionEn: rule.fixInstructionEn,
+          fixInstructionEn: `${rule.fixInstructionEn}${matchNote}`,
         });
       }
     }
