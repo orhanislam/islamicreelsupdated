@@ -353,7 +353,7 @@ export function scheduleSupabaseMirror(collectionKey: string, loader: () => Prom
 // UNIFIED `jobs.json` TRANSACTIONAL REPOSITORY
 // ============================================================================
 
-export const MAX_PERSISTED_STUDIO_JOBS = 120;
+export const MAX_PERSISTED_STUDIO_JOBS = 1000;
 
 export function compactStudioJobForDisk<T extends Record<string, any>>(job: T): T {
   if (!job || typeof job !== "object") return job;

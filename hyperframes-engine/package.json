@@ -1,0 +1,15 @@
+{
+  "name": "islamic-reels-hyperframes-engine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Isolated HyperFrames (HTML + CSS + SVG + GSAP -> deterministic MP4) live rendering engine for Islamic Reels Studio",
+  "scripts": {
+    "doctor": "hyperframes doctor",
+    "lint": "hyperframes lint",
+    "check": "hyperframes check"
+  },
+  "dependencies": {
+    "gsap": "^3.12.7",
+    "hyperframes": "^0.10.85"
+  }
+}

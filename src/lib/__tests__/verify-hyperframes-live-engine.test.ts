@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import {
+  extractHtmlFromLlmOutput,
+  isBeatSacredLocked,
+  splitScriptIntoHyperFramesBeats,
+  validateHyperFramesHtml,
+} from "../hyperframes-live-engine";
+
+function run() {
+  console.log("=== Verifying HyperFrames Live Engine Validators (Variant A, Variant B & Sacred Lock) ===");
+
+  // 1. Beat splitting + automatic sacred lock on Quran/Prophet beats
+  const beats = splitScriptIntoHyperFramesBeats(
+    "Търпението е светлина. „След трудността идва лекота.“ — Сура Аш-Шарх 94:5. Уповавай се на Аллах.",
+    9,
+  );
+  assert.equal(beats.length, 3, "Expected 3 timed beats");
+  assert.equal(beats[0].allowCharacter, true);
+  assert.equal(beats[1].allowCharacter, false, "Quran Surah beat must auto-lock allowCharacter=false");
+  assert.equal(isBeatSacredLocked("Пророкът ﷺ каза"), true);
+  assert.equal(isBeatSacredLocked("Вдигни ръце в тиха дуа"), false);
+
+  // 2. HTML fence extraction
+  const extracted = extractHtmlFromLlmOutput(
+    "Here is your video:\n```html\n<!DOCTYPE html><html><body>ok</body></html>\n```",
+  );
+  assert.ok(extracted.startsWith("<!DOCTYPE html>"));
+
+  // 3. Variant B (sabr_ik_canvas — default) validation
+  const variantBHtml = `<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <style>@font-face { font-family: 'ReelDisplay'; src: url('./Montserrat-ExtraBold.ttf'); } .card { backface-visibility: hidden; }</style>
+  <script src="./gsap.min.js"></script>
+  <script src="./sabr-rig-browser.js"></script>
+</head>
+<body>
+  <div id="stage" data-composition-id="main" data-start="0" data-width="1080" data-height="1920" data-duration="9">
+    <section class="clip" id="scene-0" data-start="0" data-duration="9">
+      <svg viewBox="0 0 1080 1920"><polygon points="540,200 720,400 540,600 360,400" fill="#F4C96B" /></svg>
+      <h1>Търпението е светлина</h1>
+    </section>
+    <canvas id="sabr-actor-canvas" width="1080" height="1920"></canvas>
+  </div>
+  <script>
+    const ctx = document.getElementById('sabr-actor-canvas').getContext('2d');
+    const tl = gsap.timeline({ paused: true, onUpdate: () => { window.SabrRig.drawSabr2DStickman(ctx, { x: 540, floorY: 1440, scale: 1.2, facing: 1, tSec: tl.time(), beatProgress01: tl.progress(), style: 'cel_outlined', action: 'dua_raised' }); } });
+    tl.fromTo('#scene-0 svg', { scale: 0.9, opacity: 0 }, { scale: 1.05, opacity: 1, duration: 9 }, 0);
+    window.__timelines = { main: tl };
+  </script>
+</body>
+</html>`;
+  const resB = validateHyperFramesHtml({
+    html: variantBHtml,
+    mode: "dawah",
+    characterEngine: "sabr_ik_canvas",
+    scriptText: "Търпението е светлина",
+  });
+  assert.equal(resB.salafiViolations.length, 0, "Expected 0 Salafi violations on Variant B HTML");
+  assert.equal(resB.structuralErrors.length, 0, `Expected 0 structural errors on Variant B, got: ${resB.structuralErrors.join(", ")}`);
+
+  // 4. Variant A (svg_rig) validation
+  const variantAHtml = `<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <style>@font-face { font-family: 'ReelDisplay'; src: url('./Montserrat-ExtraBold.ttf'); }</style>
+  <script src="./gsap.min.js"></script>
+</head>
+<body>
+  <div id="stage" data-composition-id="main" data-start="0" data-width="1080" data-height="1920" data-duration="9">
+    <section class="clip" id="scene-0" data-start="0" data-duration="9">
+      <svg viewBox="0 0 1080 1920"><g data-sabr-svg-rig="true"><circle cx="540" cy="1120" r="34" fill="#F5E6D3" /></g></svg>
+      <h1>Търпението е светлина</h1>
+    </section>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#scene-0 svg', { scale: 0.95, opacity: 0 }, { scale: 1.02, opacity: 1, duration: 9 }, 0);
+    window.__timelines = { main: tl };
+  </script>
+</body>
+</html>`;
+  const resA = validateHyperFramesHtml({
+    html: variantAHtml,
+    mode: "dawah",
+    characterEngine: "svg_rig",
+    scriptText: "Търпението е светлина",
+  });
+  assert.equal(resA.salafiViolations.length, 0, "Expected 0 Salafi violations on Variant A HTML");
+  assert.equal(resA.structuralErrors.length, 0, `Expected 0 structural errors on Variant A, got: ${resA.structuralErrors.join(", ")}`);
+
+  // 5. Haram motifs (eyes/birds/tasbih) are caught immediately by deterministic firewall
+  const haramHtml = variantAHtml.replace(
+    "<g data-sabr-svg-rig",
+    '<g id="flying_bird"><circle class="eye" /><circle class="tasbih" /></g><g data-sabr-svg-rig',
+  );
+  const haramRes = validateHyperFramesHtml({
+    html: haramHtml,
+    mode: "dawah",
+    characterEngine: "svg_rig",
+    scriptText: "Търпението е светлина",
+  });
+  assert.ok(haramRes.salafiViolations.length >= 3, "Expected >=3 Salafi violations (eye, bird, tasbih)");
+
+  // 6. Commercial mode blocks religious mixing
+  const mixedCommercialHtml = variantAHtml.replace("Търпението е светлина", "Джамия и аят за промоция");
+  const commRes = validateHyperFramesHtml({
+    html: mixedCommercialHtml,
+    mode: "commercial_ad",
+    characterEngine: "svg_rig",
+    scriptText: "Поръчай парфюм",
+  });
+  assert.ok(
+    commRes.salafiViolations.some((v) => v.haramCategory === "religion_mixed_with_commerce"),
+    "Expected commercial mode to block religious mixing",
+  );
+
+  console.log("✅ HyperFrames Live Engine (Variant A + Variant B + Sacred Lock) verified 100%!");
+}
+
+run();

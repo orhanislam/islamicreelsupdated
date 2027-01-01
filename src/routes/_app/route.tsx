@@ -112,6 +112,9 @@ function AppShell() {
   const jobs = serverJobs ?? [];
   const isRenderingNow = jobs.some((j) => j.status === "rendering" || j.status === "queued");
   const readyCount = jobs.filter((j) => j.status === "completed").length;
+  const pendingApprovalCount = jobs.filter(
+    (j) => j.status === "completed" && Boolean((j as any).awaitingApproval) && !j.tiktokPublished,
+  ).length;
 
   const navLinkClass =
     "rounded-lg px-2.5 py-1.5 hover:bg-secondary/80 whitespace-nowrap flex items-center gap-1.5 transition-colors text-muted-foreground hover:text-foreground [&.active]:bg-secondary [&.active]:text-primary [&.active]:font-semibold";
@@ -181,6 +184,21 @@ function AppShell() {
                   >
                     <Bot className="size-4 text-primary" />
                     <span>AI Чат & Автопилот</span>
+                  </Link>
+                  <Link
+                    to="/hyperframes"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-lg px-3 py-2 flex items-center justify-between hover:bg-secondary [&.active]:bg-secondary [&.active]:text-amber-300 font-semibold text-amber-200"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Sparkles className="size-4 text-amber-400" />
+                      <span>AI HyperFrames & Одобрение</span>
+                    </span>
+                    {pendingApprovalCount > 0 && (
+                      <span className="rounded-full bg-amber-500/25 border border-amber-400/50 px-2 py-0.5 text-[11px] font-mono text-amber-200">
+                        {pendingApprovalCount}
+                      </span>
+                    )}
                   </Link>
                   <Link
                     to="/assistant"
@@ -327,6 +345,20 @@ function AppShell() {
             >
               <Bot className="size-4 text-primary shrink-0" />
               <span>AI Чат</span>
+            </Link>
+
+            <Link
+              to="/hyperframes"
+              className="rounded-lg px-2.5 py-1.5 hover:bg-amber-500/15 whitespace-nowrap flex items-center gap-1.5 transition-colors font-semibold text-amber-200 [&.active]:bg-amber-500/20 [&.active]:ring-1 [&.active]:ring-amber-500/40"
+              activeProps={{ className: "active" }}
+            >
+              <Sparkles className="size-4 text-amber-400 shrink-0" />
+              <span>HyperFrames AI</span>
+              {pendingApprovalCount > 0 && (
+                <span className="rounded-full bg-amber-500/25 border border-amber-400/50 px-1.5 py-0.2 text-[10px] font-mono text-amber-200">
+                  {pendingApprovalCount}
+                </span>
+              )}
             </Link>
 
             <Link

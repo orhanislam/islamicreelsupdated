@@ -17,6 +17,7 @@ import { Route as InternalRenderRouteImport } from './routes/internal/render'
 import { Route as AppStudioRouteImport } from './routes/_app/studio'
 import { Route as AppShopRouteImport } from './routes/_app/shop'
 import { Route as AppMeshyRouteImport } from './routes/_app/meshy'
+import { Route as AppHyperframesRouteImport } from './routes/_app/hyperframes'
 import { Route as AppHistoryRouteImport } from './routes/_app/history'
 import { Route as AppHiggsfieldRouteImport } from './routes/_app/higgsfield'
 import { Route as AppDownloadsRouteImport } from './routes/_app/downloads'
@@ -62,6 +63,11 @@ const AppMeshyRoute = AppMeshyRouteImport.update({
   path: '/meshy',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppHyperframesRoute = AppHyperframesRouteImport.update({
+  id: '/hyperframes',
+  path: '/hyperframes',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppHistoryRoute = AppHistoryRouteImport.update({
   id: '/history',
   path: '/history',
@@ -95,6 +101,7 @@ export interface FileRoutesByFullPath {
   '/downloads': typeof AppDownloadsRoute
   '/higgsfield': typeof AppHiggsfieldRoute
   '/history': typeof AppHistoryRoute
+  '/hyperframes': typeof AppHyperframesRoute
   '/meshy': typeof AppMeshyRoute
   '/shop': typeof AppShopRoute
   '/studio': typeof AppStudioRoute
@@ -109,6 +116,7 @@ export interface FileRoutesByTo {
   '/downloads': typeof AppDownloadsRoute
   '/higgsfield': typeof AppHiggsfieldRoute
   '/history': typeof AppHistoryRoute
+  '/hyperframes': typeof AppHyperframesRoute
   '/meshy': typeof AppMeshyRoute
   '/shop': typeof AppShopRoute
   '/studio': typeof AppStudioRoute
@@ -125,6 +133,7 @@ export interface FileRoutesById {
   '/_app/downloads': typeof AppDownloadsRoute
   '/_app/higgsfield': typeof AppHiggsfieldRoute
   '/_app/history': typeof AppHistoryRoute
+  '/_app/hyperframes': typeof AppHyperframesRoute
   '/_app/meshy': typeof AppMeshyRoute
   '/_app/shop': typeof AppShopRoute
   '/_app/studio': typeof AppStudioRoute
@@ -141,6 +150,7 @@ export interface FileRouteTypes {
     | '/downloads'
     | '/higgsfield'
     | '/history'
+    | '/hyperframes'
     | '/meshy'
     | '/shop'
     | '/studio'
@@ -155,6 +165,7 @@ export interface FileRouteTypes {
     | '/downloads'
     | '/higgsfield'
     | '/history'
+    | '/hyperframes'
     | '/meshy'
     | '/shop'
     | '/studio'
@@ -170,6 +181,7 @@ export interface FileRouteTypes {
     | '/_app/downloads'
     | '/_app/higgsfield'
     | '/_app/history'
+    | '/_app/hyperframes'
     | '/_app/meshy'
     | '/_app/shop'
     | '/_app/studio'
@@ -244,6 +256,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMeshyRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/hyperframes': {
+      id: '/_app/hyperframes'
+      path: '/hyperframes'
+      fullPath: '/hyperframes'
+      preLoaderRoute: typeof AppHyperframesRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/history': {
       id: '/_app/history'
       path: '/history'
@@ -288,6 +307,7 @@ interface AppRouteRouteChildren {
   AppDownloadsRoute: typeof AppDownloadsRoute
   AppHiggsfieldRoute: typeof AppHiggsfieldRoute
   AppHistoryRoute: typeof AppHistoryRoute
+  AppHyperframesRoute: typeof AppHyperframesRoute
   AppMeshyRoute: typeof AppMeshyRoute
   AppShopRoute: typeof AppShopRoute
   AppStudioRoute: typeof AppStudioRoute
@@ -299,6 +319,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppDownloadsRoute: AppDownloadsRoute,
   AppHiggsfieldRoute: AppHiggsfieldRoute,
   AppHistoryRoute: AppHistoryRoute,
+  AppHyperframesRoute: AppHyperframesRoute,
   AppMeshyRoute: AppMeshyRoute,
   AppShopRoute: AppShopRoute,
   AppStudioRoute: AppStudioRoute,

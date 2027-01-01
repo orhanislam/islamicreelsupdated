@@ -69,10 +69,11 @@ export interface AutopilotConfig {
   enabled: boolean;
   scheduleTimes: string[]; // Format: ["09:00", "18:00"]
   prepareInAdvanceMinutes?: number; // Pre-render and stage video X minutes before post time (default: 60 min)
-  videosPerRun: number; // 1 to 5
+  videosPerRun: number; // Unlimited practical batch (1 to 100)
   contentMode: "explained_mix" | "quran_only" | "hadith_only";
   visualMode?:
     | "sabr_stories_2d"
+    | "hyperframes_live"
     | "kids_cinema"
     | "live_tiktok_cinema"
     | "meshy_blender_3d"
@@ -239,7 +240,7 @@ export function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined
         .filter((t) => /^\d{2}:\d{2}$/.test(t))
     : DEFAULT_AUTOPILOT_CONFIG.scheduleTimes;
 
-  const videosPerRun = Math.min(5, Math.max(1, Number(raw.videosPerRun) || DEFAULT_AUTOPILOT_CONFIG.videosPerRun));
+  const videosPerRun = Math.min(100, Math.max(1, Number(raw.videosPerRun) || DEFAULT_AUTOPILOT_CONFIG.videosPerRun));
   const contentMode =
     raw.contentMode === "quran_only" || raw.contentMode === "hadith_only" || raw.contentMode === "explained_mix"
       ? raw.contentMode
@@ -256,6 +257,7 @@ export function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined
     shouldMigrateToPure2DSabr
       ? "sabr_stories_2d"
       : rawVisualMode === "sabr_stories_2d" ||
+          rawVisualMode === "hyperframes_live" ||
           rawVisualMode === "kids_cinema" ||
           rawVisualMode === "live_tiktok_cinema" ||
           rawVisualMode === "pexels_broll" ||
@@ -2219,7 +2221,7 @@ export async function runAutopilotCycleDirect(options?: {
 
   cycleRt.isAutopilotCycleRunning = true;
   const config = await readAutopilotConfigDirect();
-  const count = Math.min(5, Math.max(1, Number(options?.count) || config.videosPerRun || 2));
+  const count = Math.min(100, Math.max(1, Number(options?.count) || config.videosPerRun || 2));
   const contentMode = options?.contentMode || config.contentMode || "explained_mix";
   const triggerSource = options?.triggerSource || "manual";
 

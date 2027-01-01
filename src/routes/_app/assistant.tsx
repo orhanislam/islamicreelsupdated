@@ -1815,7 +1815,7 @@ function AssistantPage() {
               <div className="flex items-center justify-between flex-wrap gap-1">
                 <label className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
                   <Clock className="size-3.5 text-amber-400" />
-                  <span>Часове за качване (Българско време):</span>
+                  <span>Слотове за качване (∞ неограничени, БГ време):</span>
                 </label>
                 <span className="text-[10px] font-mono font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                   <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -1829,7 +1829,7 @@ function AssistantPage() {
                   <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-2.5 py-1.5 text-[11px] text-amber-200 flex items-center gap-1.5 font-medium">
                     <span className="text-amber-400">⏳</span>
                     <span>
-                      <strong>Следващо авто-качване:</strong> {nextBgRun.formattedText}
+                      <strong>Следващ слот:</strong> {nextBgRun.formattedText}
                     </span>
                   </div>
                 ) : null;
@@ -1851,7 +1851,7 @@ function AssistantPage() {
                           })
                         }
                         className="text-amber-300/70 hover:text-rose-400 ml-1.5 cursor-pointer text-sm leading-none"
-                        title="Премахни час"
+                        title="Премахни слот"
                       >
                         ×
                       </button>
@@ -1879,12 +1879,12 @@ function AssistantPage() {
                   }}
                   className="h-8 text-xs px-2.5 rounded-lg border-amber-500/40 text-amber-300 hover:bg-amber-500/15 cursor-pointer shrink-0"
                 >
-                  <Plus className="size-3.5 mr-1" /> Добави час
+                  <Plus className="size-3.5 mr-1" /> Добави слот
                 </Button>
               </div>
 
               <p className="text-[10px] text-muted-foreground leading-snug">
-                Всички часове са фиксирани по <strong>Българско време (Europe/Sofia)</strong>. Точно в тези часове сървърът автономно рендира и качва готовите видеа в TikTok.
+                Добавяй колкото искаш часови слотове по <strong>Българско време (Europe/Sofia)</strong> — без ограничение.
               </p>
             </div>
 
@@ -1892,10 +1892,10 @@ function AssistantPage() {
             <div className="rounded-xl bg-background/70 border border-border/60 p-3 space-y-2.5">
               <div>
                 <label className="text-xs font-bold text-emerald-300 block mb-1">
-                  🎬 Брой видеа на всяко пускане:
+                  🎬 Брой видеа на всяко пускане (∞ до 100):
                 </label>
                 <div className="flex items-center gap-1.5">
-                  {[1, 2, 3, 4, 5].map((num) => (
+                  {[1, 2, 3, 5, 10].map((num) => (
                     <button
                       key={num}
                       type="button"
@@ -1909,6 +1909,18 @@ function AssistantPage() {
                       {num}
                     </button>
                   ))}
+                  <Input
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={autopilotConfig.videosPerRun}
+                    onChange={(e) => {
+                      const val = Math.max(1, Math.min(100, Number(e.target.value) || 1));
+                      handleUpdateAutopilot({ videosPerRun: val });
+                    }}
+                    className="h-8 w-16 text-xs font-mono text-center bg-background"
+                    title="Задай произволен брой видеа"
+                  />
                 </div>
               </div>
               <div>
@@ -1953,6 +1965,7 @@ function AssistantPage() {
                   className="w-full h-8 rounded-lg bg-background border border-amber-500/40 px-2 text-xs font-semibold text-foreground outline-hidden"
                 >
                   <option value="sabr_stories_2d">🎬 Sabr 2D Минималистична Анимация — 1080p60 ($0 — Препоръчан)</option>
+                  <option value="hyperframes_live">✨ HyperFrames Live + Sabr 2D IK (Генерирано на живо)</option>
                   <option value="kids_cinema">🎨 Kids-Cinema (AI Илюстрации)</option>
                   <option value="live_tiktok_cinema">✨ Sabr × SafiDeen 2D Кино ($0)</option>
                   <option value="tanzil_vector">🎨 2D Tanzil Вектор</option>
@@ -2037,6 +2050,27 @@ function AssistantPage() {
                   <option value="MAX_FREE_NO_EXTRA">⚡ Само Gemini 4 Hydrogen ($0 / Икономичен)</option>
                   <option value="ULTRA_PAID_PRO">💎 Ultra Carbon / Pro на пълна мощност</option>
                 </select>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <span className="text-xs font-bold text-amber-300">
+                  🔒 Одобри преди качване в TikTok:
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleUpdateAutopilot({
+                      requireApprovalBeforeUpload: !autopilotConfig.requireApprovalBeforeUpload,
+                    })
+                  }
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                    autopilotConfig.requireApprovalBeforeUpload
+                      ? "bg-amber-500/25 border-amber-400 text-amber-200"
+                      : "bg-background border-border text-muted-foreground"
+                  }`}
+                >
+                  {autopilotConfig.requireApprovalBeforeUpload ? "🔒 ВКЛЮЧЕНО" : "⚡ ДИРЕКТНО"}
+                </button>
               </div>
 
               <div className="flex items-center justify-between gap-2 pt-0.5">
@@ -2175,7 +2209,8 @@ function AssistantPage() {
               ) : (
                 <>
                   <Sparkles className="size-4 mr-1.5" />
-                  ⚡ Изпълни Автопилот цикъл веднага ({autopilotConfig.videosPerRun} видеа без одобрение)
+                  ⚡ Изпълни Автопилот цикъл веднага ({autopilotConfig.videosPerRun} видеа{" "}
+                  {autopilotConfig.requireApprovalBeforeUpload ? "с одобрение преди TikTok" : "с директно качване"})
                 </>
               )}
             </Button>

@@ -81,14 +81,14 @@ export const autopilotConfigUpdateSchema = z
     enabled: z.boolean().optional(),
     scheduleTimes: z
       .array(z.string().trim().regex(/^\d{1,2}:\d{2}$/, "Невалиден час в графика (очакван формат ЧЧ:ММ)."))
-      .max(12)
       .optional(),
     prepareInAdvanceMinutes: z.number().min(0).max(240).optional(),
-    videosPerRun: z.number().int().min(1).max(5).optional(),
+    videosPerRun: z.number().int().min(1).max(100).optional(),
     contentMode: z.enum(["explained_mix", "quran_only", "hadith_only"]).optional(),
     visualMode: z
       .enum([
         "sabr_stories_2d",
+        "hyperframes_live",
         "kids_cinema",
         "live_tiktok_cinema",
         "meshy_blender_3d",

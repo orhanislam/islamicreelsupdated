@@ -985,8 +985,8 @@ function DownloadsPage() {
             };
             const filterTabs: Array<{ id: typeof statusFilter; label: string; count: number }> = [
               { id: "all", label: "Всички", count: counts.all },
+              { id: "approval", label: "🔒 За одобрение", count: counts.approval },
               { id: "ready", label: "Готови на диска", count: counts.ready },
-              ...(counts.approval > 0 ? [{ id: "approval" as const, label: "За одобрение", count: counts.approval }] : []),
               ...(counts.scheduled > 0 ? [{ id: "scheduled" as const, label: "Планирани", count: counts.scheduled }] : []),
               ...(counts.published > 0 ? [{ id: "published" as const, label: "В TikTok", count: counts.published }] : []),
               ...(counts.archived > 0 ? [{ id: "archived" as const, label: "Архивирани", count: counts.archived }] : []),
@@ -1199,17 +1199,27 @@ function DownloadsPage() {
                 )}
 
                 {job.status === "completed" && (job as any).awaitingApproval && !job.tiktokPublished && !job.tiktokPublishError && (
-                  <div className="my-2 rounded-xl border border-amber-500/45 bg-amber-950/25 p-3 text-xs text-amber-200 flex items-center justify-between gap-2">
+                  <div className="my-2 rounded-xl border border-amber-500/45 bg-amber-950/25 p-3 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold">🔒 Готово и проверено — чака Вашето одобрение за TikTok</span>
-                    <button
-                      type="button"
-                      onClick={() => handlePublishToTikTok(job, false)}
-                      disabled={publishingJobId === job.id}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs shrink-0 cursor-pointer"
-                    >
-                      {publishingJobId === job.id ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-                      <span>🚀 Одобри и качи</span>
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {(job as any).isHyperFramesLive && (
+                        <Link
+                          to="/hyperframes"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 font-bold text-xs transition"
+                        >
+                          🤖 Поправи с AI
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handlePublishToTikTok(job, false)}
+                        disabled={publishingJobId === job.id}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs shrink-0 cursor-pointer"
+                      >
+                        {publishingJobId === job.id ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+                        <span>🚀 Одобри и качи</span>
+                      </button>
+                    </div>
                   </div>
                 )}
 
