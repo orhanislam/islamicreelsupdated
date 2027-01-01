@@ -26,6 +26,7 @@ import {
   isBeatSacredLocked,
   splitScriptIntoHyperFramesBeats,
   type HyperFramesCharacterEngine,
+  type HyperFramesCinemaStyle,
   type HyperFramesLiveBeat,
 } from "../src/lib/hyperframes-live-engine";
 import type { SalafiInspectionMode } from "../src/lib/salafi-halal-live-inspector";
@@ -46,6 +47,7 @@ interface SlotMeta {
   caption: string;
   mode: SalafiInspectionMode;
   characterEngine: HyperFramesCharacterEngine;
+  cinemaStyle?: HyperFramesCinemaStyle;
   fps: 30 | 60;
   totalDurationSec: number;
   sceneCount?: number;
@@ -288,7 +290,12 @@ async function handleCreate() {
   const mode = (process.env.INPUT_MODE === "commercial_ad" ? "commercial_ad" : "dawah") as SalafiInspectionMode;
   const rawEngine = (process.env.INPUT_CHARACTER_ENGINE || "sabr_ik_canvas") as HyperFramesCharacterEngine;
   const characterEngine = detectEngineFromPrompt(prompt, rawEngine);
-  const fps: 30 | 60 = Number(process.env.INPUT_FPS) === 60 ? 60 : 30;
+  const rawCinema = (process.env.INPUT_CINEMA_STYLE || "").trim();
+  const cinemaStyle: HyperFramesCinemaStyle =
+    rawCinema === "cinema_2_5d" || /2\.5\s*d|кино\s*режим|паралакс|parallax/i.test(prompt)
+      ? "cinema_2_5d"
+      : "standard_2d";
+  const fps: 30 | 60 = Number(process.env.INPUT_FPS) === 30 ? 30 : 60;
   const rawDur = (process.env.INPUT_DURATION || "auto").trim().toLowerCase();
   const durationSpec =
     rawDur === "auto" || rawDur === ""
@@ -302,7 +309,7 @@ async function handleCreate() {
             : String(Math.min(180, Math.max(8, Number(rawDur) || 35)));
   const requestedCount = Math.min(20, Math.max(1, Number(process.env.INPUT_COUNT) || 1));
 
-  console.log(`🤖 Planning HyperFrames video(s): mode=${mode}, engine=${characterEngine}, fps=${fps}, duration=${durationSpec}, count=${requestedCount}`);
+  console.log(`🤖 Planning HyperFrames video(s): mode=${mode}, engine=${characterEngine}, cinema=${cinemaStyle}, fps=${fps}, duration=${durationSpec}, count=${requestedCount}`);
   const blueprints = await planVideos({ prompt, mode, characterEngine, durationSpec, requestedCount });
   console.log(`📋 Planned ${blueprints.length} video slot(s) for approval.`);
 
@@ -351,13 +358,14 @@ async function handleCreate() {
     const thumbPath = path.join(artifactsDir, `${slotId}_thumb.jpg`);
     const metaPath = path.join(artifactsDir, `${slotId}_meta.json`);
 
-    console.log(`\n🎬 [${i + 1}/${blueprints.length}] Rendering "${bp.title}" (${slotEngine}, ${beats.length} scenes, planned ~${plannedDur}s @ ${fps}fps + BG Voice)...`);
+    console.log(`\n🎬 [${i + 1}/${blueprints.length}] Rendering "${bp.title}" (${slotEngine}, ${cinemaStyle}, ${beats.length} scenes, planned ~${plannedDur}s @ ${fps}fps + BG Voice)...`);
     const res = await generateAndRenderHyperFramesLiveVideo({
       title: String(bp.title || `Видео #${i + 1}`),
       scriptText: String(bp.scriptText || beats.map((b) => b.text).join(" ")),
       beats,
       mode: slotMode,
       characterEngine: slotEngine,
+      cinemaStyle,
       totalDurationSec: plannedDur,
       fps,
       quality: "looks",
@@ -398,6 +406,7 @@ async function handleCreate() {
       caption: String(bp.caption || `${bp.title} #ислям #напомняне #българия`),
       mode: slotMode,
       characterEngine: slotEngine,
+      cinemaStyle,
       fps,
       totalDurationSec: finalDur,
       sceneCount: (res.syncedBeats || beats).length,
@@ -415,7 +424,7 @@ async function handleCreate() {
         { role: "user", text: prompt, createdAt: now },
         {
           role: "assistant",
-          text: `✅ Готово е видео v1 („${bp.title}“, ${(res.syncedBeats || beats).length} сцени, ${finalDur}s${hasAudio ? ", 🔊 БГ студиен глас" : ""}, TikTok Safe Zone ✓). Чака Вашето одобрение преди качване!`,
+          text: `✅ Готово е видео v1 („${bp.title}“, ${(res.syncedBeats || beats).length} сцени, ${finalDur}s @ ${fps}fps${cinemaStyle === "cinema_2_5d" ? ", 🎬 2.5D Кино" : ""}${hasAudio ? ", 🔊 БГ студиен глас" : ""}, TikTok Safe Zone ✓). Чака Вашето одобрение преди качване!`,
           createdAt: Date.now(),
           revision: 1,
         },
@@ -469,7 +478,14 @@ async function handleRevise() {
     explicitEngine === "sabr_ik_canvas" || explicitEngine === "svg_rig" || explicitEngine === "none"
       ? explicitEngine
       : detectEngineFromPrompt(instruction, meta.characterEngine);
-  const fps: 30 | 60 = Number(process.env.INPUT_FPS) === 60 ? 60 : meta.fps || 30;
+  const explicitCinema = (process.env.INPUT_CINEMA_STYLE || "").trim();
+  const nextCinema: HyperFramesCinemaStyle =
+    explicitCinema === "cinema_2_5d" || /2\.5\s*d|кино\s*режим|паралакс|parallax/i.test(instruction)
+      ? "cinema_2_5d"
+      : explicitCinema === "standard_2d" && /класически\s*2d|обикновен\s*2d/i.test(instruction)
+        ? "standard_2d"
+        : meta.cinemaStyle || "standard_2d";
+  const fps: 30 | 60 = Number(process.env.INPUT_FPS) === 30 ? 30 : 60;
 
   const artifactsDir = path.resolve("hyperframes_artifacts");
   await fsp.mkdir(artifactsDir, { recursive: true });
@@ -477,7 +493,7 @@ async function handleRevise() {
   const sheetPath = path.join(artifactsDir, `${slotId}_sheet.png`);
   const thumbPath = path.join(artifactsDir, `${slotId}_thumb.jpg`);
 
-  console.log(`✏️ Revising slot ${tag} -> v${meta.revision + 1} (${nextEngine}, existingAudio=${okAudio}): "${instruction}"`);
+  console.log(`✏️ Revising slot ${tag} -> v${meta.revision + 1} (${nextEngine}, ${nextCinema}, ${fps}fps, existingAudio=${okAudio}): "${instruction}"`);
   const res = await editHyperFramesLiveVideo({
     currentHtml,
     instruction,
@@ -485,6 +501,7 @@ async function handleRevise() {
     scriptText: meta.scriptText,
     mode: meta.mode,
     characterEngine: nextEngine,
+    cinemaStyle: nextCinema,
     totalDurationSec: meta.totalDurationSec,
     fps,
     quality: "looks",
@@ -521,6 +538,7 @@ async function handleRevise() {
   const updatedMeta: SlotMeta = {
     ...meta,
     characterEngine: nextEngine,
+    cinemaStyle: nextCinema,
     fps,
     totalDurationSec: res.totalDurationSec,
     hasAudio,

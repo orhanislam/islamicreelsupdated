@@ -289,23 +289,34 @@
 
       <div class="row">
         <div>
+          <label>🎬 Визуален режим (2D / 2.5D Кино):</label>
+          <select id="hfCinemaStyle">
+            <option value="standard_2d" selected>🎨 Класически 2D</option>
+            <option value="cinema_2_5d">🎬 2.5D Кино режим (Паралакс &amp; Дълбочина)</option>
+          </select>
+        </div>
+        <div>
           <label>🔢 Брой видеа (∞ неограничени слотове):</label>
           <input type="number" id="hfCount" min="1" max="20" value="1" />
         </div>
+      </div>
+
+      <div class="row">
         <div>
-          <label>🎬 Брой сцени / Дължина и FPS:</label>
-          <div style="display:grid; grid-template-columns:1.35fr 0.85fr; gap:8px;">
-            <select id="hfDuration">
-              <option value="auto" selected>✨ Авто — колкото сцени са нужни (Препоръчан)</option>
-              <option value="short">⚡ Кратко (~15–25 сек)</option>
-              <option value="medium">🎬 Средно (~30–45 сек)</option>
-              <option value="deep">📚 Дълбоко разяснение (~50–90 сек)</option>
-            </select>
-            <select id="hfFps">
-              <option value="30" selected>30 fps (бърз)</option>
-              <option value="60">60 fps (плавен)</option>
-            </select>
-          </div>
+          <label>🎞️ Брой сцени / Дължина:</label>
+          <select id="hfDuration">
+            <option value="auto" selected>✨ Авто — колкото сцени са нужни (Препоръчан)</option>
+            <option value="short">⚡ Кратко (~15–25 сек)</option>
+            <option value="medium">🎬 Средно (~30–45 сек)</option>
+            <option value="deep">📚 Дълбоко разяснение (~50–90 сек)</option>
+          </select>
+        </div>
+        <div>
+          <label>⚡ Кадри в секунда (FPS):</label>
+          <select id="hfFps">
+            <option value="60" selected>60 fps (ултра плавен — по подразбиране)</option>
+            <option value="30">30 fps (по-бърз рендер)</option>
+          </select>
         </div>
       </div>
 
@@ -317,7 +328,8 @@
       ></textarea>
 
       <div class="chips">
-        <button type="button" class="chip" data-hf-starter="Направи 1 видео за търпението в трудните моменти, тихата дуа през нощта и аята от Сура Аш-Шарх 94:5." data-mode="dawah" data-engine="sabr_ik_canvas" data-count="1">🌙 Сабър &amp; Дуа (Вариант Б)</button>
+        <button type="button" class="chip gold" data-hf-starter="Направи 1 кинематографично 2.5D видео за търпението в трудните моменти и тихата дуа през нощта с дълбочина, паралакс камера и аят от Сура Аш-Шарх 94:5." data-mode="dawah" data-engine="sabr_ik_canvas" data-cinema="cinema_2_5d" data-count="1">🎬 2.5D Кино: Сабър &amp; Дуа</button>
+        <button type="button" class="chip" data-hf-starter="Направи 1 видео за търпението в трудните моменти, тихата дуа през нощта и аята от Сура Аш-Шарх 94:5." data-mode="dawah" data-engine="sabr_ik_canvas" data-cinema="standard_2d" data-count="1">🌙 Сабър &amp; Дуа (Вариант Б)</button>
         <button type="button" class="chip" data-hf-starter="Направи 3 отделни видеа за одобрение: 1) Силата на сабъра, 2) Тихата дуа преди зазоряване, 3) Благодарността носи барака." data-mode="dawah" data-engine="sabr_ik_canvas" data-count="3">📚 3 видеа наведнъж</button>
         <button type="button" class="chip" data-hf-starter="Направи 1 чисто символно видео с андалуска архитектура, светещи кандила и отворен Мусхаф за сутрешния зикр — без герой." data-mode="dawah" data-engine="none" data-count="1">✨ Само символика</button>
         <button type="button" class="chip gold" data-hf-starter="Направи 1 модерна продуктова реклама за парфюмно масло Al-Rehab Silver от NurPazar.com — свеж аромат без алкохол." data-mode="commercial_ad" data-engine="sabr_ik_canvas" data-count="1">🛍️ Нур Пазар реклама</button>
@@ -1734,9 +1746,11 @@
         const m = btn.getAttribute("data-mode");
         const e = btn.getAttribute("data-engine");
         const c = btn.getAttribute("data-count");
+        const cs = btn.getAttribute("data-cinema");
         if (m) el("hfMode").value = m;
         if (e) el("hfCharEngine").value = e;
         if (c) el("hfCount").value = c;
+        if (cs && el("hfCinemaStyle")) el("hfCinemaStyle").value = cs;
       });
     });
 
@@ -1762,18 +1776,21 @@
       btn.disabled = true;
       try {
         const count = String(Math.min(20, Math.max(1, Number(el("hfCount")?.value) || 1)));
+        const cinemaStyle = el("hfCinemaStyle")?.value || "standard_2d";
+        const fpsVal = el("hfFps")?.value || "60";
         await dispatchHyperFramesAction({
           action: "create",
           prompt,
           mode: el("hfMode")?.value || "dawah",
           character_engine: el("hfCharEngine")?.value || "sabr_ik_canvas",
-          fps: el("hfFps")?.value || "30",
+          cinema_style: cinemaStyle,
+          fps: fpsVal,
           duration: el("hfDuration")?.value || "auto",
           count,
         });
         showToast(
           "hfChatToast",
-          `🤖 Изпратено към AI Чатбота (${count} слот/а)! Генерира се и ще се появи долу за преглед и одобрение след ~1–2 мин.`,
+          `🤖 Изпратено към AI Чатбота (${count} слот/а • ${fpsVal}fps${cinemaStyle === "cinema_2_5d" ? " • 🎬 2.5D Кино" : ""})! Генерира се и ще се появи долу за преглед и одобрение след ~1–3 мин.`,
           true
         );
         el("hfChatPrompt").value = "";
@@ -1795,7 +1812,7 @@
       st.innerHTML = html;
     }
 
-    window.__hfReviseSlot = async function (slotId, presetInstruction, presetEngine) {
+    window.__hfReviseSlot = async function (slotId, presetInstruction, presetEngine, presetCinema) {
       if (hfBusySlots[slotId]) {
         setSlotInlineStatus(slotId, "⏳ Вече е изпратено към сървъра — изчакай 2–4 мин.", false);
         return;
@@ -1812,12 +1829,17 @@
       hfBusySlots[slotId] = true;
       setSlotInlineStatus(slotId, "⏳ Изпращане към 16 GB сървъра...", false);
       try {
-        await dispatchHyperFramesAction({
+        const dispatchPayload = {
           action: "revise",
           slot_id: slotId,
           instruction,
           character_engine: engine,
-        });
+          fps: el("hfFps")?.value || "60",
+        };
+        if (presetCinema === "cinema_2_5d" || presetCinema === "standard_2d") {
+          dispatchPayload.cinema_style = presetCinema;
+        }
+        await dispatchHyperFramesAction(dispatchPayload);
         if (inp && !presetInstruction) inp.value = "";
         const okMsg = `✅ Изпратено! AI поправя видеото („${escapeHtml(instruction.slice(0, 55))}...“) — готовата версия ще се появи тук след ~2–4 мин.`;
         setSlotInlineStatus(slotId, okMsg, false);
@@ -2287,10 +2309,11 @@
                   <span class="badge ${statusCls}" style="${isQueued ? "background:rgba(16,185,129,0.28); color:#a7f3d0;" : ""}">${statusTxt}</span>
                   <span class="badge ok" style="background:rgba(245,199,107,0.18); color:#fde68a;">v${s.revision || 1}</span>
                   <span class="badge ok">${hfEngineLabel(s.characterEngine)}</span>
+                  ${s.cinemaStyle === "cinema_2_5d" ? '<span class="badge ok" style="background:rgba(168,85,247,0.24); color:#e9d5ff; border:1px solid rgba(192,132,252,0.45);">🎬 2.5D Кино</span>' : ""}
                   <span class="badge ${s.hasAudio ? "ok" : "err"}">${s.hasAudio ? "🔊 БГ глас" : "🔇 Стар без глас"}</span>
                 </div>
                 <div class="run-title" style="font-size:14.5px;">${safeTitle}</div>
-                <div class="run-meta">${s.sceneCount ? s.sceneCount + " сцени • " : ""}${s.totalDurationSec || 30}s • ${s.fps || 30}fps ${mb ? "• " + mb : ""} ${renderSec ? "• рендер " + renderSec : ""}</div>
+                <div class="run-meta">${s.sceneCount ? s.sceneCount + " сцени • " : ""}${s.totalDurationSec || 30}s • ${s.fps || 60}fps ${mb ? "• " + mb : ""} ${renderSec ? "• рендер " + renderSec : ""}</div>
               </div>
               <button type="button" class="btn btn-danger" onclick="window.__hfDeleteSlot(${s.releaseId}, '${escapeHtml(s.tagName)}', '${jsTitle}')">🗑️ Изтрий</button>
             </div>
@@ -2340,6 +2363,7 @@
                 <div id="hf-slot-status-${escapeHtml(s.id)}" class="toast" style="margin-top:0;"></div>
 
                 <div class="chips" style="margin-top:0;">
+                  <button type="button" class="chip gold" style="background:rgba(168,85,247,0.22); border-color:rgba(192,132,252,0.55); color:#e9d5ff;" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Преобразувай всички сцени в 2.5D Кино режим с CSS 3D перспектива (1400px), 4 слоя дълбочина (.plane-far, .plane-mid, .plane-stage с 3D мраморен под на y=1380px, .plane-fg с боке) и плавна 60fps виртуална камера.', undefined, 'cinema_2_5d')">🎬 2.5D Кино режим</button>
                   <button type="button" class="chip gold" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Добави български студиен глас и премести всички заглавия (top: 295px, width: 818px), героя (floorY: 1380, x: 470) и водния знак (top: 1430px) 100% вътре в TikTok Safe Zone, за да не се крие нищо от Search bar и бутоните.')">🔊 Добави глас + TikTok рамка</button>
                   <button type="button" class="chip" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Смени действието на героя на dua_raised (вдигнати ръце в дуа) с мека златиста светлина.')">🤲 Герой в дуа</button>
                   <button type="button" class="chip" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Смени действието на героя в първата сцена на lantern_walk (върви с фенер).')">🏮 С фенер</button>

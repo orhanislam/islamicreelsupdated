@@ -46,14 +46,22 @@ on:
           - sabr_ik_canvas
           - svg_rig
           - none
-      fps:
-        description: "FPS (30 или 60)"
+      cinema_style:
+        description: "Визуален стил (cinema_2_5d = 2.5D Кино паралакс, standard_2d = Класически 2D)"
         required: false
-        default: "30"
+        default: "standard_2d"
         type: choice
         options:
-          - "30"
+          - standard_2d
+          - cinema_2_5d
+      fps:
+        description: "FPS (60 по подразбиране или 30)"
+        required: false
+        default: "60"
+        type: choice
+        options:
           - "60"
+          - "30"
       duration:
         description: "Продължителност (auto = колкото сцени са нужни за пълно разяснение)"
         required: false
@@ -151,7 +159,8 @@ jobs:
           INPUT_INSTRUCTION: ${{ github.event.inputs.instruction }}
           INPUT_MODE: ${{ github.event.inputs.mode || 'dawah' }}
           INPUT_CHARACTER_ENGINE: ${{ github.event.inputs.character_engine || 'sabr_ik_canvas' }}
-          INPUT_FPS: ${{ github.event.inputs.fps || '30' }}
+          INPUT_CINEMA_STYLE: ${{ github.event.inputs.cinema_style || 'standard_2d' }}
+          INPUT_FPS: ${{ github.event.inputs.fps || '60' }}
           INPUT_DURATION: ${{ github.event.inputs.duration || 'auto' }}
           INPUT_COUNT: ${{ github.event.inputs.count || '1' }}
           INPUT_POST_MODE: ${{ github.event.inputs.post_mode || 'DIRECT_POST' }}

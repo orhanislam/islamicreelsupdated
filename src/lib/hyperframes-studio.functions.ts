@@ -19,6 +19,7 @@ import {
   isBeatSacredLocked,
   splitScriptIntoHyperFramesBeats,
   type HyperFramesCharacterEngine,
+  type HyperFramesCinemaStyle,
   type HyperFramesLiveBeat,
 } from "./hyperframes-live-engine";
 import type { SalafiInspectionMode } from "./salafi-halal-live-inspector";
@@ -46,6 +47,7 @@ export interface HyperFramesStudioSlot {
   beats: HyperFramesLiveBeat[];
   mode: SalafiInspectionMode;
   characterEngine: HyperFramesCharacterEngine;
+  cinemaStyle?: HyperFramesCinemaStyle;
   fps: 30 | 60;
   totalDurationSec: number;
   status: HyperFramesSlotStatus;
@@ -268,6 +270,7 @@ async function processHyperFramesQueue(): Promise<void> {
             scriptText: slot.scriptText,
             mode: slot.mode,
             characterEngine: slot.characterEngine,
+            cinemaStyle: slot.cinemaStyle,
             totalDurationSec: slot.totalDurationSec,
             fps: slot.fps,
             quality: "looks",
@@ -283,6 +286,7 @@ async function processHyperFramesQueue(): Promise<void> {
             beats: slot.beats,
             mode: slot.mode,
             characterEngine: slot.characterEngine,
+            cinemaStyle: slot.cinemaStyle,
             totalDurationSec: slot.totalDurationSec,
             fps: slot.fps,
             quality: "looks",
@@ -556,7 +560,8 @@ const createFromChatSchema = z.object({
   prompt: z.string().trim().min(3, "Напиши кратко какво видео искаш да създаде AI.").max(4000),
   mode: z.enum(["dawah", "commercial_ad"]).default("dawah"),
   characterEngine: z.enum(["sabr_ik_canvas", "svg_rig", "none"]).default("sabr_ik_canvas"),
-  fps: z.union([z.literal(30), z.literal(60)]).default(30),
+  cinemaStyle: z.enum(["standard_2d", "cinema_2_5d"]).default("standard_2d"),
+  fps: z.union([z.literal(30), z.literal(60)]).default(60),
   defaultDurationSec: z
     .union([z.enum(["auto", "short", "medium", "deep"]), z.number().min(6).max(180)])
     .default("auto"),
@@ -566,6 +571,10 @@ export const createHyperFramesSlotsFromChat = createServerFn({ method: "POST" })
   .inputValidator((raw: unknown) => createFromChatSchema.parse(raw))
   .handler(async ({ data }) => {
     const resolvedEngine = detectCharacterEngineOverrideFromText(data.prompt, data.characterEngine);
+    const resolvedCinemaStyle: HyperFramesCinemaStyle =
+      data.cinemaStyle === "cinema_2_5d" || /2\.5\s*d|кино\s*режим|паралакс|parallax/i.test(data.prompt)
+        ? "cinema_2_5d"
+        : "standard_2d";
     const durationSpec = resolveDurationSpec(data.defaultDurationSec);
     const fallbackDur = Number(durationSpec) > 0 ? Number(durationSpec) : 32;
     const plan = await planVideosFromBulgarianChatPrompt({
@@ -616,6 +625,7 @@ export const createHyperFramesSlotsFromChat = createServerFn({ method: "POST" })
         beats: normalizedBeats,
         mode: slotMode,
         characterEngine: slotEngine,
+        cinemaStyle: resolvedCinemaStyle,
         fps: data.fps,
         totalDurationSec,
         status: "queued",
@@ -631,7 +641,7 @@ export const createHyperFramesSlotsFromChat = createServerFn({ method: "POST" })
           {
             id: `a_${now}_${idx}`,
             role: "assistant",
-            text: `🎬 Създадох слот „${String(v.title || "Ново видео").trim()}“ (${normalizedBeats.length} сцени, ${totalDurationSec}s). Рендирам 1080×1920 MP4 за Вашето одобрение...`,
+            text: `🎬 Създадох слот „${String(v.title || "Ново видео").trim()}“ (${normalizedBeats.length} сцени, ${totalDurationSec}s, ${data.fps}fps${resolvedCinemaStyle === "cinema_2_5d" ? ", 🎬 2.5D Кино" : ""}). Рендирам 1080×1920 MP4 за Вашето одобрение...`,
             createdAt: now + 1,
           },
         ],
@@ -662,6 +672,7 @@ const reviseSlotSchema = z.object({
   slotId: z.string().trim().min(3),
   instruction: z.string().trim().min(2, "Напиши какво искаш AI да поправи във видеото.").max(3000),
   characterEngine: z.enum(["sabr_ik_canvas", "svg_rig", "none"]).optional(),
+  cinemaStyle: z.enum(["standard_2d", "cinema_2_5d"]).optional(),
   mode: z.enum(["dawah", "commercial_ad"]).optional(),
   fps: z.union([z.literal(30), z.literal(60)]).optional(),
 });
@@ -677,11 +688,17 @@ export const chatReviseHyperFramesSlot = createServerFn({ method: "POST" })
         const nextEngine =
           data.characterEngine ??
           detectCharacterEngineOverrideFromText(data.instruction, s.characterEngine);
+        const nextCinema: HyperFramesCinemaStyle =
+          data.cinemaStyle ??
+          (/2\.5\s*d|кино\s*режим|паралакс|parallax/i.test(data.instruction)
+            ? "cinema_2_5d"
+            : s.cinemaStyle || "standard_2d");
         found = {
           ...s,
           mode: data.mode ?? s.mode,
           characterEngine: nextEngine,
-          fps: data.fps ?? s.fps,
+          cinemaStyle: nextCinema,
+          fps: data.fps ?? s.fps ?? 60,
           status: "queued",
           progressText: "✏️ AI подготвя поправката и ре-рендира...",
           error: undefined,

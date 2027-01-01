@@ -29,7 +29,7 @@ import {
   listHyperFramesSlots,
   type HyperFramesStudioSlot,
 } from "@/lib/hyperframes-studio.functions";
-import type { HyperFramesCharacterEngine } from "@/lib/hyperframes-live-engine";
+import type { HyperFramesCharacterEngine, HyperFramesCinemaStyle } from "@/lib/hyperframes-live-engine";
 import type { SalafiInspectionMode } from "@/lib/salafi-halal-live-inspector";
 import { STUDIO_QUERY_KEYS, useAutopilotConfigQuery } from "@/hooks/use-studio-queries";
 
@@ -42,7 +42,16 @@ const STARTER_PROMPTS: Array<{
   prompt: string;
   mode: SalafiInspectionMode;
   engine: HyperFramesCharacterEngine;
+  cinemaStyle?: HyperFramesCinemaStyle;
 }> = [
+  {
+    label: "🎬 2.5D Кино: Търпение и дуа",
+    prompt:
+      "Направи 1 кинематографично 2.5D видео за търпението в трудните моменти, тихата дуа през нощта и аята от Сура Аш-Шарх 94:5 с Вариант Б герой и 4-слоен паралакс.",
+    mode: "dawah",
+    engine: "sabr_ik_canvas",
+    cinemaStyle: "cinema_2_5d",
+  },
   {
     label: "🌙 1 видео: Търпение и дуа (Вариант Б)",
     prompt:
@@ -77,7 +86,14 @@ const QUICK_REVISE_CHIPS: Array<{
   label: string;
   instruction: string;
   engineOverride?: HyperFramesCharacterEngine;
+  cinemaOverride?: HyperFramesCinemaStyle;
 }> = [
+  {
+    label: "🎬 2.5D Кино режим",
+    instruction:
+      "Преобразувай всички сцени в 2.5D Кино режим с CSS 3D перспектива (1400px), 4 слоя дълбочина (.plane-far, .plane-mid, .plane-stage с 3D мраморен под на y=1380px, .plane-fg с боке) и плавна 60fps виртуална камера.",
+    cinemaOverride: "cinema_2_5d",
+  },
   {
     label: "🤲 Смени героя на дуа",
     instruction: "Смени действието на героя в активните сцени на dua_raised (вдигнати ръце в тиха дуа) и добави мека златиста светлина.",
@@ -161,13 +177,14 @@ function HyperFramesLiveStudioPage() {
   const [chatPrompt, setChatPrompt] = useState("");
   const [mode, setMode] = useState<SalafiInspectionMode>("dawah");
   const [characterEngine, setCharacterEngine] = useState<HyperFramesCharacterEngine>("sabr_ik_canvas");
-  const [fps, setFps] = useState<30 | 60>(30);
+  const [cinemaStyle, setCinemaStyle] = useState<HyperFramesCinemaStyle>("standard_2d");
+  const [fps, setFps] = useState<30 | 60>(60);
   const [defaultDurationSec, setDefaultDurationSec] = useState<"auto" | "short" | "medium" | "deep">("auto");
   const [submittingChat, setSubmittingChat] = useState(false);
   const [directorMessages, setDirectorMessages] = useState<Array<{ role: "user" | "assistant"; text: string }>>([
     {
       role: "assistant",
-      text: "Ассаляму алейкум! Аз съм твоят жив AI HyperFrames видео режисьор. Напиши ми какви видеа искаш (1, 3 или колкото слота пожелаеш) — по подразбиране сам избирам колкото сцени са нужни, за да разясня темата напълно и увлекателно с Вариант Б (Sabr 2D IK). Нито едно видео няма да се качи без твоето одобрение, а ако нещо не ти хареса, просто ми кажи и ще го поправя веднага!",
+      text: "Ассаляму алейкум! Аз съм твоят жив AI HyperFrames видео режисьор. Напиши ми какви видеа искаш (1, 3 или колкото слота пожелаеш) — по подразбиране рендирам ултра плавно на 60 fps, а можеш да включиш и новия 🎬 2.5D Кино режим (4-слоен паралакс). Нито едно видео няма да се качи без твоето одобрение!",
     },
   ]);
 
@@ -241,6 +258,7 @@ function HyperFramesLiveStudioPage() {
           prompt,
           mode,
           characterEngine,
+          cinemaStyle,
           fps,
           defaultDurationSec,
         },
@@ -268,6 +286,7 @@ function HyperFramesLiveStudioPage() {
     slot: HyperFramesStudioSlot,
     customInstruction?: string,
     engineOverride?: HyperFramesCharacterEngine,
+    cinemaOverride?: HyperFramesCinemaStyle,
   ) => {
     const instruction = (customInstruction ?? reviseInputs[slot.id] ?? "").trim();
     if (instruction.length < 2) {
@@ -281,6 +300,8 @@ function HyperFramesLiveStudioPage() {
           slotId: slot.id,
           instruction,
           characterEngine: engineOverride ?? reviseEngines[slot.id],
+          cinemaStyle: cinemaOverride,
+          fps,
         },
       });
       setReviseInputs((prev) => ({ ...prev, [slot.id]: "" }));
@@ -455,6 +476,15 @@ function HyperFramesLiveStudioPage() {
             </select>
 
             <select
+              value={cinemaStyle}
+              onChange={(e) => setCinemaStyle(e.target.value as HyperFramesCinemaStyle)}
+              className="h-8 rounded-lg border border-purple-500/45 bg-background px-2.5 text-xs font-semibold text-purple-200"
+            >
+              <option value="standard_2d">🎨 Класически 2D</option>
+              <option value="cinema_2_5d">🎬 2.5D Кино (Паралакс)</option>
+            </select>
+
+            <select
               value={defaultDurationSec}
               onChange={(e) => setDefaultDurationSec(e.target.value as "auto" | "short" | "medium" | "deep")}
               className="h-8 rounded-lg border border-border bg-background px-2 text-xs font-semibold text-foreground"
@@ -467,11 +497,11 @@ function HyperFramesLiveStudioPage() {
 
             <select
               value={fps}
-              onChange={(e) => setFps(Number(e.target.value) === 60 ? 60 : 30)}
+              onChange={(e) => setFps(Number(e.target.value) === 30 ? 30 : 60)}
               className="h-8 rounded-lg border border-border bg-background px-2 text-xs font-semibold text-foreground"
             >
-              <option value={30}>30 fps (бърз)</option>
-              <option value={60}>60 fps (ултра плавен)</option>
+              <option value={60}>60 fps (ултра плавен — по подразбиране)</option>
+              <option value={30}>30 fps (по-бърз)</option>
             </select>
           </div>
         </div>
@@ -506,6 +536,7 @@ function HyperFramesLiveStudioPage() {
                 setChatPrompt(sp.prompt);
                 setMode(sp.mode);
                 setCharacterEngine(sp.engine);
+                setCinemaStyle(sp.cinemaStyle ?? "standard_2d");
               }}
               className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20 transition cursor-pointer"
             >
@@ -627,6 +658,11 @@ function HyperFramesLiveStudioPage() {
                       <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
                         {engineBadgeLabel(slot.characterEngine)}
                       </span>
+                      {slot.cinemaStyle === "cinema_2_5d" && (
+                        <span className="rounded-full border border-purple-400/45 bg-purple-500/20 px-2 py-0.5 text-[10px] font-bold text-purple-200">
+                          🎬 2.5D Кино
+                        </span>
+                      )}
                     </div>
                     <h3 className="text-sm sm:text-base font-bold text-foreground truncate">
                       {slot.title}
@@ -735,7 +771,9 @@ function HyperFramesLiveStudioPage() {
                           key={chip.label}
                           type="button"
                           disabled={isBusy}
-                          onClick={() => handleReviseSlot(slot, chip.instruction, chip.engineOverride)}
+                          onClick={() =>
+                            handleReviseSlot(slot, chip.instruction, chip.engineOverride, chip.cinemaOverride)
+                          }
                           className="rounded-full border border-border/80 bg-secondary/50 px-2 py-0.5 text-[10px] font-medium text-foreground/90 hover:border-amber-400/50 hover:bg-amber-500/15 transition cursor-pointer disabled:opacity-50"
                         >
                           {chip.label}

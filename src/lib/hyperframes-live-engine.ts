@@ -25,6 +25,7 @@ import {
 } from "./salafi-halal-live-inspector";
 
 export type HyperFramesCharacterEngine = "sabr_ik_canvas" | "svg_rig" | "none";
+export type HyperFramesCinemaStyle = "standard_2d" | "cinema_2_5d";
 
 export interface HyperFramesLiveBeat {
   text: string;
@@ -44,7 +45,10 @@ export interface HyperFramesLiveRequest {
   mode?: SalafiInspectionMode;
   /** Character engine mode. Defaults to `"sabr_ik_canvas"` (Variant B — 641 IK actions). */
   characterEngine?: HyperFramesCharacterEngine;
+  /** Visual depth style: `"standard_2d"` or `"cinema_2_5d"` (4-plane CSS 3D parallax camera + tilted marble floor + DoF bokeh). */
+  cinemaStyle?: HyperFramesCinemaStyle;
   totalDurationSec?: number;
+  /** Frame rate (defaults to 60 fps). */
   fps?: 30 | 60;
   quality?: "draft" | "looks" | "standard" | "high" | "delivery";
   watermark?: string;
@@ -75,6 +79,8 @@ export interface HyperFramesLiveEditRequest {
   mode?: SalafiInspectionMode;
   /** Can switch characterEngine on the fly during a chat edit! */
   characterEngine?: HyperFramesCharacterEngine;
+  /** Can switch between `"standard_2d"` and `"cinema_2_5d"` during a chat edit! */
+  cinemaStyle?: HyperFramesCinemaStyle;
   totalDurationSec?: number;
   fps?: 30 | 60;
   quality?: "draft" | "looks" | "standard" | "high" | "delivery";
@@ -95,6 +101,7 @@ export interface HyperFramesLiveResult {
   ok: boolean;
   mode: SalafiInspectionMode;
   characterEngine: HyperFramesCharacterEngine;
+  cinemaStyle?: HyperFramesCinemaStyle;
   workDir: string;
   htmlPath: string;
   html: string;
@@ -429,12 +436,40 @@ For every scene where \`allowCharacter: true\`, include a crisp, stylized, 100% 
 - **SACRED LOCK (MANDATORY):** On any scene where \`allowCharacter: false\` (Quran Ayah, Prophet ﷺ, Angels, Sahabah), DO NOT draw \`hero-rig\` at all — render ONLY pure inanimate sacred architecture, Mushaf on rehal, light shafts, and geometry!`;
 }
 
+function buildCinemaStylePromptBlock(cinemaStyle: HyperFramesCinemaStyle): string {
+  if (cinemaStyle !== "cinema_2_5d") {
+    return `VISUAL DEPTH MODE: STANDARD 2D EDITORIAL (CLEAN FLAT-VECTOR MOTION GRAPHICS)
+- Crisp layered 2D SVG worlds with smooth parallax pans, atmospheric light beams, and marble floor horizon at y=1380px.`;
+  }
+
+  return `VISUAL DEPTH MODE: 2.5D CINEMA PARALLAX MODE (TRUE MULTI-PLANE CSS 3D DEPTH + VIRTUAL CAMERA AT 60FPS!)
+You MUST engineer EVERY scene with unmistakable theatrical 2.5D Cinema depth using CSS 3D perspective + 4 separated Z-depth parallax planes animated smoothly via GSAP tl.fromTo(...):
+1. Wrap each scene's artwork inside a 3D perspective viewport (keep captions OUTSIDE the 3D camera rig at z-index: 30 so text stays razor-sharp and locked inside top: 295..615px!):
+   .cinema-viewport { position:absolute; inset:0; perspective:1400px; overflow:hidden; z-index:10; }
+   .camera-rig { position:absolute; inset:0; transform-style:preserve-3d; transform-origin:540px 1040px; }
+2. Build 4 TRUE Z-DEPTH LAYERS inside .camera-rig on EVERY scene:
+   • Layer 1 — FAR SKY / CELESTIAL PLANE (.plane-far): transform: translateZ(-360px) scale(1.28);
+     Deep obsidian/emerald night sky, distant starfield/nebula, faint horizon domes/minarets/mountains — drifts slowest!
+   • Layer 2 — MID ARCHITECTURAL PLANE (.plane-mid): transform: translateZ(-140px) scale(1.12);
+     Layered Andalusian/Ottoman arches, vaulted colonnades, carved mashrabiya latticework, glowing volumetric god-rays, hanging brass lanterns (strictly BELOW y=650px!) with soft atmospheric depth-fog gradient separating Far from Mid!
+   • Layer 3 — 3D PERSPECTIVE MARBLE FLOOR + FOCAL STAGE (.plane-stage): transform: translateZ(0px);
+     Include a dramatic 3D receding reflective marble floor plane meeting the exact horizon at y=1380px (drawn with vanishing-point perspective tile lines + golden rim glow + soft mirror reflection directly beneath the hero/object!).
+   • Layer 4 — FOREGROUND SHALLOW DEPTH-OF-FIELD BOKEH (.plane-fg): transform: translateZ(170px) scale(0.88); filter: blur(3.5px); opacity: 0.72; pointer-events: none;
+     Softly blurred foreground framing arch pillars at the outer left/bottom-left edges + warm golden floating bokeh orbs drifting FASTER across the camera to sell rich 2.5D cinema parallax!
+3. ANIMATE THE 2.5D VIRTUAL CAMERA ON EVERY SCENE WITH GSAP tl.fromTo(...):
+   - Smooth cinema dolly-in + subtle 3D parallax pan/yaw across each scene's duration:
+     e.g. tl.fromTo('#scene-0 .camera-rig', { scale: 1.0, x: -16, rotateY: -2.0, rotateX: 0.8 }, { scale: 1.055, x: 16, rotateY: 2.0, rotateX: -0.6, duration: d, ease: 'sine.inOut' }, start);
+   - Also animate .plane-fg drifting 2.2x further horizontally than .plane-far for unmistakable 2.5D cinema parallax!
+4. Keep ALL TikTok 9:16 Safe Zones 100% intact: top y=0..290px stays pure dark sky, captions stay outside .camera-rig at top: 295..615px left: 72px width: 818px z-index: 30, Sabr 2D IK hero stands at floorY=1380 x=470 on #sabr-actor-canvas (z-index: 20), and .watermark stays at top: 1430px!`;
+}
+
 function buildHyperFramesSystemPrompt(params: {
   mode: SalafiInspectionMode;
   characterEngine: HyperFramesCharacterEngine;
+  cinemaStyle: HyperFramesCinemaStyle;
   watermark: string;
 }): string {
-  const { mode, characterEngine, watermark } = params;
+  const { mode, characterEngine, cinemaStyle, watermark } = params;
   const complianceBlock =
     mode === "dawah"
       ? `STRICT SALAFI HALAL VISUAL RULES (NON-NEGOTIABLE):
@@ -493,6 +528,8 @@ HYPERFRAMES TECHNICAL CONTRACT (EVERY SINGLE RULE IS MANDATORY):
      Subtle "${watermark}" strictly above y = 1480px.
    - NEVER abbreviate or mangle Bulgarian text — keep exact Cyrillic spelling from the beats.
 
+${buildCinemaStylePromptBlock(cinemaStyle)}
+
 ${buildCharacterEnginePromptBlock(characterEngine, mode)}
 
 ${complianceBlock}
@@ -508,6 +545,7 @@ function buildUserPrompt(params: {
   totalDurationSec: number;
   mode: SalafiInspectionMode;
   characterEngine: HyperFramesCharacterEngine;
+  cinemaStyle: HyperFramesCinemaStyle;
 }): string {
   const beatsDesc = params.beats
     .map((b, i) => {
@@ -532,10 +570,14 @@ function buildUserPrompt(params: {
 
   return `Create a breathtaking ${params.totalDurationSec}-second 1080×1920 vertical HyperFrames HTML composition for this Bulgarian ${
     params.mode === "dawah" ? "Salafi Halal Islamic Reminder" : "Nur Pazar Commercial"
-  } Reel using characterEngine="${params.characterEngine}".
+  } Reel using characterEngine="${params.characterEngine}" and cinemaStyle="${params.cinemaStyle}".
 
 Title / Theme: "${params.title}"
-Total Duration: ${params.totalDurationSec} seconds
+Total Duration: ${params.totalDurationSec} seconds${
+    params.cinemaStyle === "cinema_2_5d"
+      ? "\nVISUAL DEPTH: 2.5D CINEMA MODE — use CSS 3D perspective (1400px), 4 separated Z-depth parallax planes (.plane-far, .plane-mid, .plane-stage with 3D perspective marble floor at y=1380px, .plane-fg with DoF blur bokeh), and smooth 60fps GSAP virtual dolly + parallax camera movement on EVERY scene!"
+      : ""
+  }
 
 Exact Timed Scenes (invent a DISTINCT, bespoke inline SVG environment for EACH scene that literally illustrates its Bulgarian sentence, with a visible architectural floor at y=1380px on scenes where allowCharacter=true):
 ${beatsDesc}
@@ -953,6 +995,7 @@ async function auditRepairAndRenderHtml(params: {
   syncedBeats?: HyperFramesLiveBeat[];
   mode: SalafiInspectionMode;
   characterEngine: HyperFramesCharacterEngine;
+  cinemaStyle?: HyperFramesCinemaStyle;
   scriptText: string;
   systemPrompt: string;
   model: string;
@@ -1243,6 +1286,7 @@ async function auditRepairAndRenderHtml(params: {
     ok: true,
     mode: params.mode,
     characterEngine: params.characterEngine,
+    cinemaStyle: params.cinemaStyle,
     workDir: params.workDir,
     htmlPath,
     html: currentHtml,
@@ -1271,7 +1315,7 @@ async function auditRepairAndRenderHtml(params: {
 
 /**
  * Generates a brand-new live HyperFrames HTML+SVG+GSAP animation (defaulting to Variant B:
- * hybrid Sabr 2D IK character rig + live HyperFrames world), synthesizes Bulgarian studio
+ * hybrid Sabr 2D IK character rig + live HyperFrames world at 60fps), synthesizes Bulgarian studio
  * voiceover synced per beat, audits Salafi Halal + TikTok safe zones, and renders a 1080x1920 MP4.
  */
 export async function generateAndRenderHyperFramesLiveVideo(
@@ -1283,7 +1327,8 @@ export async function generateAndRenderHyperFramesLiveVideo(
   const tStart = Date.now();
   const mode: SalafiInspectionMode = req.mode ?? "dawah";
   const characterEngine: HyperFramesCharacterEngine = req.characterEngine ?? "sabr_ik_canvas";
-  const fps = req.fps ?? 30;
+  const cinemaStyle: HyperFramesCinemaStyle = req.cinemaStyle ?? "standard_2d";
+  const fps = req.fps ?? 60;
   const quality = req.quality ?? "looks";
   const watermark = req.watermark ?? (mode === "dawah" ? "@ORHAN.ISLAM" : "NURPAZAR.COM");
   const maxRepairRounds = req.maxRepairRounds ?? 2;
@@ -1331,13 +1376,14 @@ export async function generateAndRenderHyperFramesLiveVideo(
   }
 
   const model = req.model ?? "gemini-2.5-flash";
-  const systemPrompt = buildHyperFramesSystemPrompt({ mode, characterEngine, watermark });
+  const systemPrompt = buildHyperFramesSystemPrompt({ mode, characterEngine, cinemaStyle, watermark });
   const userPrompt = buildUserPrompt({
     title: req.title,
     beats,
     totalDurationSec,
     mode,
     characterEngine,
+    cinemaStyle,
   });
 
   const llmStart = Date.now();
@@ -1363,6 +1409,7 @@ export async function generateAndRenderHyperFramesLiveVideo(
     syncedBeats: beats,
     mode,
     characterEngine,
+    cinemaStyle,
     scriptText: req.scriptText,
     systemPrompt,
     model,
@@ -1377,7 +1424,7 @@ export async function generateAndRenderHyperFramesLiveVideo(
     tStart,
     initialLogs: [
       ...preLogs,
-      `[codegen] Generated HyperFrames HTML (${characterEngine}, ${initialHtml.length} chars) in ${llmMs}ms`,
+      `[codegen] Generated HyperFrames HTML (${characterEngine}, ${cinemaStyle}, ${fps}fps, ${initialHtml.length} chars) in ${llmMs}ms`,
     ],
   });
 }
@@ -1385,7 +1432,7 @@ export async function generateAndRenderHyperFramesLiveVideo(
 /**
  * Interactive AI Chat Editor: takes an existing HyperFrames HTML composition + ANY natural
  * Bulgarian (or English) instruction from the user, modifies the animation live on the spot
- * (including switching between Variant A "svg_rig", Variant B "sabr_ik_canvas", or "none"),
+ * (including switching between Variant A "svg_rig", Variant B "sabr_ik_canvas", "none", or "cinema_2_5d"),
  * preserves or synthesizes Bulgarian voiceover, enforces Salafi Halal + TikTok safe zones,
  * and renders the updated 1080x1920 MP4!
  */
@@ -1399,7 +1446,10 @@ export async function editHyperFramesLiveVideo(
   const tStart = Date.now();
   const mode: SalafiInspectionMode = req.mode ?? "dawah";
   const characterEngine: HyperFramesCharacterEngine = req.characterEngine ?? "sabr_ik_canvas";
-  const fps = req.fps ?? 30;
+  const inferredCinemaStyle: HyperFramesCinemaStyle =
+    req.cinemaStyle ??
+    (/2\.5\s*d|кино\s*режим|паралакс|parallax|cinema_2_5d/i.test(req.instruction) ? "cinema_2_5d" : "standard_2d");
+  const fps = req.fps ?? 60;
   const quality = req.quality ?? "looks";
   const watermark = req.watermark ?? (mode === "dawah" ? "@ORHAN.ISLAM" : "NURPAZAR.COM");
   const maxRepairRounds = req.maxRepairRounds ?? 2;
@@ -1460,7 +1510,12 @@ export async function editHyperFramesLiveVideo(
   }
 
   const model = req.model ?? "gemini-2.5-flash";
-  const systemPrompt = buildHyperFramesSystemPrompt({ mode, characterEngine, watermark });
+  const systemPrompt = buildHyperFramesSystemPrompt({
+    mode,
+    characterEngine,
+    cinemaStyle: inferredCinemaStyle,
+    watermark,
+  });
 
   const messages: ChatMessage[] = [{ role: "system", content: systemPrompt }];
   if (req.chatHistory && req.chatHistory.length > 0) {
@@ -1472,6 +1527,11 @@ export async function editHyperFramesLiveVideo(
     role: "user",
     content: `Apply the user's live edit request below to the existing HyperFrames HTML composition.
 Target characterEngine: "${characterEngine}" (keep or convert the hero layer to match this characterEngine!).
+Target cinemaStyle: "${inferredCinemaStyle}"${
+      inferredCinemaStyle === "cinema_2_5d"
+        ? " (convert scenes to 2.5D CINEMA PARALLAX MODE with CSS 3D perspective 1400px, 4 Z-depth planes .plane-far/.plane-mid/.plane-stage/.plane-fg, 3D perspective marble floor at y=1380px, and smooth GSAP virtual dolly camera!)"
+        : ""
+    }.
 Keep ALL HyperFrames technical rules, Salafi Halal guardrails, and STRICT TikTok 9:16 safe zones (top >= 295px for captions, left: 72px width: 818px, floorY: 1380, .watermark top: 1430px) intact.${timingUpdateNote}
 Return ONLY the complete updated <!DOCTYPE html>...</html> document.
 
@@ -1499,6 +1559,7 @@ ${req.currentHtml}`,
     voiceProvider,
     mode,
     characterEngine,
+    cinemaStyle: inferredCinemaStyle,
     scriptText: req.scriptText ?? req.instruction,
     systemPrompt,
     model,
@@ -1513,7 +1574,7 @@ ${req.currentHtml}`,
     tStart,
     initialLogs: [
       ...preLogs,
-      `[chat-edit] Applied live instruction ("${req.instruction.slice(0, 90)}") -> engine=${characterEngine} (${updatedHtml.length} chars) in ${llmMs}ms`,
+      `[chat-edit] Applied live instruction ("${req.instruction.slice(0, 90)}") -> engine=${characterEngine}, cinema=${inferredCinemaStyle}, fps=${fps} (${updatedHtml.length} chars) in ${llmMs}ms`,
     ],
   });
 }
