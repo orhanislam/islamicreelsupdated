@@ -98,7 +98,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
-      contents: read
+      contents: write
       actions: read
     steps:
       - name: Checkout repository
@@ -272,6 +272,7 @@ jobs:
           BLENDER_GPU_WORKER_URL: ${{ vars.COLAB_GPU_WORKER_URL || vars.BLENDER_GPU_WORKER_URL }}
           BLENDER_GPU_WORKER_TOKEN: ${{ secrets.COLAB_GPU_WORKER_TOKEN || secrets.BLENDER_GPU_WORKER_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}

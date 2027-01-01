@@ -341,6 +341,7 @@
         <div class="hf-tabs" id="hfFilterTabs">
           <button type="button" class="hf-tab active" data-hf-filter="all">∞ Всички (<span id="hfCountAll">0</span>)</button>
           <button type="button" class="hf-tab" data-hf-filter="awaiting_approval">🔒 Чакат одобрение (<span id="hfCountPending">0</span>)</button>
+          <button type="button" class="hf-tab" data-hf-filter="scheduled">📅 В графика (<span id="hfCountQueued">0</span>)</button>
           <button type="button" class="hf-tab" data-hf-filter="published">🚀 Качени в TikTok (<span id="hfCountPub">0</span>)</button>
         </div>
 
@@ -1901,35 +1902,301 @@
       }
     };
 
+    // Native iOS / Android Share Sheet -> Save directly into Phone Photos Gallery!
+    window.__hfCachedFiles = window.__hfCachedFiles || {};
+    window.__hfShareToGallery = async function (slotId, streamUrl, title, btn) {
+      if (!streamUrl) {
+        setSlotInlineStatus(slotId, "⚠️ Няма готов MP4 линк за споделяне.", true);
+        return;
+      }
+      const safeName = `nur_reel_${String(slotId).replace(/[^a-zA-Z0-9_-]/g, "")}.mp4`;
+
+      async function triggerNativeShare(file) {
+        if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+          await navigator.share({
+            files: [file],
+            title: title || "Nur Islamic Reel",
+          });
+          setSlotInlineStatus(slotId, "✅ Готово! Избери „Запази видео“ (Save Video), за да се запише в Галерията.", false);
+          return true;
+        }
+        // Desktop / unsupported browser fallback: direct blob download
+        const blobUrl = URL.createObjectURL(file);
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = safeName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+        setSlotInlineStatus(slotId, "✅ Файлът е изтеглен директно.", false);
+        return true;
+      }
+
+      // Fast path: file already loaded in RAM -> 0ms user gesture -> iOS Share Sheet opens 100% instantly!
+      if (window.__hfCachedFiles[slotId]) {
+        try {
+          await triggerNativeShare(window.__hfCachedFiles[slotId]);
+        } catch (err) {
+          if (err && err.name !== "AbortError") {
+            setSlotInlineStatus(slotId, "⚠️ " + escapeHtml(err.message || err), true);
+          }
+        }
+        return;
+      }
+
+      const origText = btn ? btn.textContent : "📤 Запази в Галерия";
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "⏳ Зарежда видеото...";
+      }
+      try {
+        const res = await fetch(streamUrl, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const totalBytes = Number(res.headers.get("content-length") || 0);
+        let blob;
+        if (res.body && totalBytes > 0 && res.body.getReader) {
+          const reader = res.body.getReader();
+          const chunks = [];
+          let loaded = 0;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            loaded += value.byteLength;
+            if (btn) {
+              const pct = Math.min(99, Math.round((loaded / totalBytes) * 100));
+              btn.textContent = `⏳ Зарежда ${pct}%...`;
+            }
+          }
+          blob = new Blob(chunks, { type: "video/mp4" });
+        } else {
+          const rawBlob = await res.blob();
+          blob = new Blob([rawBlob], { type: "video/mp4" });
+        }
+
+        const file = new File([blob], safeName, { type: "video/mp4" });
+        window.__hfCachedFiles[slotId] = file;
+
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "📤 Отвори Share → Галерия";
+          btn.style.background = "rgba(16,185,129,0.28)";
+          btn.style.borderColor = "rgba(52,211,153,0.75)";
+          btn.style.color = "#d1fae5";
+        }
+
+        try {
+          await triggerNativeShare(file);
+        } catch (shareErr) {
+          if (shareErr && shareErr.name === "NotAllowedError") {
+            // iOS Safari expired the gesture during the 20MB fetch — 2nd tap is 0ms from RAM!
+            setSlotInlineStatus(
+              slotId,
+              "✅ Видеото е заредено! Натисни <strong>„📤 Отвори Share → Галерия“</strong> още веднъж, за да излезе менюто <strong>Запази видео (Галерия)</strong>.",
+              false
+            );
+          } else if (shareErr && shareErr.name !== "AbortError") {
+            throw shareErr;
+          }
+        }
+      } catch (err) {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = origText;
+        }
+        setSlotInlineStatus(
+          slotId,
+          "⚠️ Неуспешно зареждане за Share (" + escapeHtml(err.message || err) + "). Опитай „📥 Свали MP4“.",
+          true
+        );
+      }
+    };
+
+    // Compute exact upcoming Bulgarian (Europe/Sofia) scheduled slot labels (e.g. "Днес 21:00 ч.", "Утре 11:00 ч.")
+    function computeUpcomingBgSlotLabels(count) {
+      const rawTimes = normalizeScheduleTimes(el("apScheduleTimes")?.value || "11:00,21:00") || "11:00,21:00";
+      const slots = rawTimes
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => /^\d{2}:\d{2}$/.test(s))
+        .sort();
+      if (slots.length === 0) slots.push("11:00", "21:00");
+
+      const now = new Date();
+      const fmt = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Europe/Sofia",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      });
+      const parts = {};
+      for (const p of fmt.formatToParts(now)) parts[p.type] = p.value;
+      const curMin = Number(parts.hour) * 60 + Number(parts.minute);
+
+      const results = [];
+      for (let dayOffset = 0; dayOffset < 20 && results.length < count; dayOffset++) {
+        const d = new Date(now.getTime() + dayOffset * 86400000);
+        const dp = {};
+        for (const p of fmt.formatToParts(d)) dp[p.type] = p.value;
+        const dayLabel =
+          dayOffset === 0 ? "Днес" : dayOffset === 1 ? "Утре" : `${dp.day}.${dp.month}`;
+        for (const hm of slots) {
+          const [hh, mm] = hm.split(":").map(Number);
+          const slotMin = hh * 60 + mm;
+          if (dayOffset === 0 && slotMin <= curMin + 2) continue;
+          results.push(`${dayLabel} ${hm} ч.`);
+          if (results.length >= count) break;
+        }
+      }
+      return results;
+    }
+
+    // 1-tap Approve into Next Scheduled Slot (FIFO queue for 11:00 / 21:00 Autopilot — instant 0.3s PATCH!)
+    window.__hfToggleScheduleQueue = async function (slotId, addToQueue) {
+      if (!getToken()) {
+        setSlotInlineStatus(slotId, "⚠️ Първо постави и запази GitHub Token най-горе!", true);
+        return;
+      }
+      const slot = hfAllSlots.find((s) => s.id === slotId);
+      if (!slot || !slot.releaseId) {
+        setSlotInlineStatus(slotId, "⚠️ Слотът не е намерен — натисни „🔄 Обнови слотовете“.", true);
+        return;
+      }
+      setSlotInlineStatus(
+        slotId,
+        addToQueue ? "⏳ Записване в следващия час по графика..." : "⏳ Премахване от графика...",
+        false
+      );
+      try {
+        // Compute clean FIFO queueOrder
+        const currentlyQueued = hfAllSlots.filter(
+          (s) => s.queuedForSchedule && !s.tiktokPublished && s.status === "scheduled" && s.id !== slotId
+        );
+        const maxOrder = currentlyQueued.reduce((m, s) => Math.max(m, Number(s.queueOrder) || 0), 0);
+
+        // Strip UI-only helper fields before saving back into Release body JSON
+        const cleanMeta = { ...slot };
+        delete cleanMeta.releaseId;
+        delete cleanMeta.releaseUrl;
+        delete cleanMeta.tagName;
+        delete cleanMeta.mp4Asset;
+        delete cleanMeta.thumbAsset;
+        delete cleanMeta.sheetAsset;
+
+        const postMode = el("apPostMode")?.value === "SELF_ONLY" ? "SELF_ONLY" : "DIRECT_POST";
+        if (addToQueue) {
+          cleanMeta.status = "scheduled";
+          cleanMeta.queuedForSchedule = true;
+          cleanMeta.queueOrder = maxOrder + 1;
+          cleanMeta.queuedAt = Date.now();
+          cleanMeta.scheduledPostMode = postMode;
+          cleanMeta.updatedAt = Date.now();
+        } else {
+          cleanMeta.status = "awaiting_approval";
+          cleanMeta.queuedForSchedule = false;
+          delete cleanMeta.queueOrder;
+          delete cleanMeta.queuedAt;
+          cleanMeta.updatedAt = Date.now();
+        }
+
+        const newBody = `HYPERFRAMES_SLOT_META_JSON:\n\`\`\`json\n${JSON.stringify(cleanMeta, null, 2)}\n\`\`\``;
+        const r = await fetch(
+          `https://api.github.com/repos/${OWNER}/${REPO}/releases/${slot.releaseId}`,
+          {
+            method: "PATCH",
+            headers: { ...ghHeaders(true), "Content-Type": "application/json" },
+            cache: "no-store",
+            body: JSON.stringify({
+              name: `[v${cleanMeta.revision || 1}] ${cleanMeta.title}`,
+              body: newBody,
+            }),
+          }
+        );
+        if (!r.ok) {
+          const txt = await r.text();
+          throw new Error(`HTTP ${r.status}: ${txt.slice(0, 140)}`);
+        }
+
+        // Update local state immediately so UI snaps without waiting
+        Object.assign(slot, cleanMeta);
+        renderHyperFramesSlots();
+        const upcoming = computeUpcomingBgSlotLabels(currentlyQueued.length + 2);
+        const assignedTime = upcoming[currentlyQueued.length] || "следващия час";
+        const msg = addToQueue
+          ? `✅ Одобрено за графика! Слот #${currentlyQueued.length + 1} → ще се качи автоматично: ${assignedTime} (${postMode === "SELF_ONLY" ? "Чернова" : "Публично"}).`
+          : "↩️ Видеото е върнато в „Чакат одобрение“ (премахнато от графика).";
+        setSlotInlineStatus(slotId, msg, false);
+        showToast("hfChatToast", msg, true);
+      } catch (err) {
+        const errMsg = "❌ Грешка при запис в графика: " + escapeHtml(err.message || err);
+        setSlotInlineStatus(slotId, errMsg, true);
+        showToast("hfChatToast", errMsg, false);
+      }
+    };
+
     function renderHyperFramesSlots() {
       const box = el("hfSlotsContainer");
       if (!box) return;
-      const pending = hfAllSlots.filter((s) => !s.tiktokPublished);
+      const queued = hfAllSlots
+        .filter((s) => Boolean(s.queuedForSchedule) && !s.tiktokPublished && s.status === "scheduled")
+        .sort((a, b) => {
+          const oa = Number(a.queueOrder) || 999999;
+          const ob = Number(b.queueOrder) || 999999;
+          if (oa !== ob) return oa - ob;
+          return (Number(a.queuedAt) || Number(a.createdAt) || 0) - (Number(b.queuedAt) || Number(b.createdAt) || 0);
+        });
+      const pending = hfAllSlots.filter((s) => !s.tiktokPublished && !(s.queuedForSchedule && s.status === "scheduled"));
       const published = hfAllSlots.filter((s) => Boolean(s.tiktokPublished));
+
+      // Map each queued slot ID -> exact upcoming Bulgarian slot index & timestamp label
+      const upcomingLabels = computeUpcomingBgSlotLabels(Math.max(10, queued.length + 2));
+      const queueInfoById = {};
+      queued.forEach((qs, idx) => {
+        queueInfoById[qs.id] = { pos: idx + 1, label: upcomingLabels[idx] || `Слот #${idx + 1}` };
+      });
+      const nextSlotPos = queued.length + 1;
+      const nextSlotLabel = upcomingLabels[queued.length] || `Слот #${nextSlotPos}`;
 
       if (el("hfCountAll")) el("hfCountAll").textContent = String(hfAllSlots.length);
       if (el("hfCountPending")) el("hfCountPending").textContent = String(pending.length);
+      if (el("hfCountQueued")) el("hfCountQueued").textContent = String(queued.length);
       if (el("hfCountPub")) el("hfCountPub").textContent = String(published.length);
-      if (el("hfPendingBadge")) el("hfPendingBadge").textContent = `🔒 Чакат одобрение: ${pending.length}`;
+      if (el("hfPendingBadge")) {
+        el("hfPendingBadge").textContent = `🔒 Чакат: ${pending.length} • 📅 В графика: ${queued.length}`;
+      }
 
       const list =
         hfActiveFilter === "awaiting_approval"
           ? pending
+          : hfActiveFilter === "scheduled"
+          ? queued
           : hfActiveFilter === "published"
           ? published
           : hfAllSlots;
 
       if (list.length === 0) {
         box.innerHTML =
-          '<div class="hint">Няма слотове в този раздел. Напиши на <strong>AI Чатбота</strong> по-горе какви видеа искаш и те ще се появят тук за преглед, поправка и одобрение!</div>';
+          hfActiveFilter === "scheduled"
+            ? '<div class="hint">Все още няма видеа в графика (11:00 / 21:00). Натисни зеления бутон <strong>„📅 Одобри за графика“</strong> под някое видео, за да го поставиш в следващия час!</div>'
+            : '<div class="hint">Няма слотове в този раздел. Напиши на <strong>AI Чатбота</strong> по-горе какви видеа искаш и те ще се появят тук за преглед, поправка и одобрение!</div>';
         return;
       }
 
       box.innerHTML = list
         .map((s) => {
           const isPub = Boolean(s.tiktokPublished);
-          const statusCls = isPub ? "ok" : "run";
-          const statusTxt = isPub ? "🚀 Качено в TikTok" : "🔒 Чака Вашето одобрение";
+          const qInfo = queueInfoById[s.id] || null;
+          const isQueued = Boolean(qInfo);
+          const statusCls = isPub ? "ok" : isQueued ? "ok" : "run";
+          const statusTxt = isPub
+            ? `🚀 Качено в TikTok${s.publishedSlotBg ? " (" + escapeHtml(s.publishedSlotBg) + ")" : ""}`
+            : isQueued
+            ? `📅 В графика #${qInfo.pos} • ${escapeHtml(qInfo.label)}`
+            : "🔒 Чака Вашето одобрение";
           const mb = s.mp4SizeBytes ? (s.mp4SizeBytes / (1024 * 1024)).toFixed(1) + " MB" : "";
           const renderSec = s.renderMs ? (s.renderMs / 1000).toFixed(1) + "s" : "";
           const thumbUrl = s.thumbAsset?.browser_download_url || s.sheetAsset?.browser_download_url || "";
@@ -1940,7 +2207,7 @@
             ? `${s.streamUrl}${s.streamUrl.includes("?") ? "&" : "?"}v=${cacheBust}`
             : rawMp4Url;
           // CRITICAL for iPhone Safari: GitHub Release URL sends `Content-Disposition: attachment`
-          // which triggers iOS native Download dialog, whereas HF Space streamUrl is `inline` for <video> playback!
+          // which triggers iOS native Download dialog, whereas HF Space streamUrl is `inline` for <video> playback & Share!
           const downloadUrl = rawMp4Url || playUrl;
           const safeTitle = escapeHtml(s.title || "HyperFrames видео");
           const jsTitle = String(s.title || "Видео").replace(/['\\]/g, "");
@@ -1955,11 +2222,11 @@
             )
             .join("");
 
-          return `<div class="hf-slot">
+          return `<div class="hf-slot" style="${isQueued ? "border-color:rgba(16,185,129,0.65); box-shadow:0 0 0 1px rgba(16,185,129,0.22);" : ""}">
             <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
               <div>
                 <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:4px;">
-                  <span class="badge ${statusCls}">${statusTxt}</span>
+                  <span class="badge ${statusCls}" style="${isQueued ? "background:rgba(16,185,129,0.28); color:#a7f3d0;" : ""}">${statusTxt}</span>
                   <span class="badge ok" style="background:rgba(245,199,107,0.18); color:#fde68a;">v${s.revision || 1}</span>
                   <span class="badge ok">${hfEngineLabel(s.characterEngine)}</span>
                   <span class="badge ${s.hasAudio ? "ok" : "err"}">${s.hasAudio ? "🔊 БГ глас" : "🔇 Стар без глас"}</span>
@@ -1984,7 +2251,12 @@
                   ${
                     playUrl
                       ? `<button type="button" class="btn btn-emerald" style="flex:1;" onclick="window.__hfPlayMp4('${escapeHtml(s.id)}', '${escapeHtml(playUrl)}')">▶️ Гледай</button>
-                         <a class="btn btn-outline" href="${escapeHtml(downloadUrl)}" download="video.mp4" rel="noopener">📥 Свали MP4</a>`
+                         <button type="button" class="btn btn-emerald" style="flex:1; background:rgba(245,199,107,0.2); color:#fde68a; border-color:rgba(245,199,107,0.5);" onclick="window.__hfShareToGallery('${escapeHtml(s.id)}', '${escapeHtml(playUrl)}', '${jsTitle}', this)">📤 Запази в Галерия</button>`
+                      : ""
+                  }
+                  ${
+                    downloadUrl
+                      ? `<a class="btn btn-outline" href="${escapeHtml(downloadUrl)}" download="video.mp4" rel="noopener">📥 MP4</a>`
                       : ""
                   }
                   <button type="button" class="btn btn-outline" onclick="window.__hfToggleTtGuide('${escapeHtml(s.id)}', this)">📱 TikTok Рамка</button>
@@ -2032,11 +2304,16 @@
                 }
 
                 <div style="display:flex; flex-wrap:wrap; gap:8px; padding-top:6px; border-top:1px solid rgba(148,163,184,0.16);">
-                  <button type="button" class="btn btn-primary" style="margin-top:0; flex:1; min-width:180px; padding:9px 12px; font-size:12.5px;" onclick="window.__hfApproveSlot('${escapeHtml(s.id)}', 'DIRECT_POST', '${jsTitle}')">
-                    ${isPub ? "🔄 Качи повторно (Публично)" : "🚀 Одобри и качи в TikTok (Публично)"}
+                  ${
+                    isQueued
+                      ? `<button type="button" class="btn btn-emerald" style="flex:1; min-width:180px; background:rgba(16,185,129,0.24); color:#a7f3d0; border-color:rgba(52,211,153,0.65);" onclick="window.__hfToggleScheduleQueue('${escapeHtml(s.id)}', false)">✅ В графика (#${qInfo.pos} • ${escapeHtml(qInfo.label)}) — ✖️ Махни</button>`
+                      : `<button type="button" class="btn btn-primary" style="margin-top:0; flex:1; min-width:200px; padding:10px 12px; font-size:12.5px; background:linear-gradient(135deg,#10b981,#059669); color:#fff;" onclick="window.__hfToggleScheduleQueue('${escapeHtml(s.id)}', true)">📅 Одобри за графика (Слот #${nextSlotPos} • ${escapeHtml(nextSlotLabel)})</button>`
+                  }
+                  <button type="button" class="btn btn-outline" style="border-color:rgba(245,199,107,0.55); color:#fde68a;" onclick="window.__hfApproveSlot('${escapeHtml(s.id)}', 'DIRECT_POST', '${jsTitle}')">
+                    ${isPub ? "🔄 Качи пак СЕГА" : "🚀 Качи СЕГА"}
                   </button>
                   <button type="button" class="btn btn-outline" onclick="window.__hfApproveSlot('${escapeHtml(s.id)}', 'SELF_ONLY', '${jsTitle}')">
-                    🔒 Одобри (TikTok Чернова)
+                    🔒 Чернова СЕГА
                   </button>
                 </div>
               </div>

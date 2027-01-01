@@ -386,8 +386,228 @@ async function main() {
     matchedPostSlotKey = matched.postSlotKey;
     process.env.NUR_EXACT_PUBLISH_SLOT_BG = matchedSlot;
     console.log(
-      `⏰ Активен български слот по график: ${matchedSlot} ч. (${matchedCanonicalKey}) -> ранен рендер (1080p60) + точно качване в TikTok в ${matchedSlot}:00 ч. БГ!`,
+      `⏰ Активен български слот по график: ${matchedSlot} ч. (${matchedCanonicalKey}) -> проверка на опашката с одобрени видеа...`,
     );
+
+    // 2.5 PRIORITY FIFO QUEUE: Check if the user pre-approved HyperFrames video(s) for the next scheduled slot!
+    const ghToken = (process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "").trim();
+    const ghRepo = (process.env.GITHUB_REPOSITORY || "orhanislam/islamicreelsupdated").trim();
+    if (ghToken) {
+      try {
+        const ghHdrs = {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${ghToken}`,
+          "User-Agent": "nur-autopilot-queue",
+        };
+        const relRes = await fetch(
+          `https://api.github.com/repos/${ghRepo}/releases?per_page=100`,
+          { headers: ghHdrs },
+        );
+        if (relRes.ok) {
+          const rels: any[] = await relRes.json();
+          const queuedItems: Array<{ rel: any; meta: any }> = [];
+          for (const rel of rels || []) {
+            if (!String(rel.tag_name || "").startsWith("hf-slot-")) continue;
+            const m = String(rel.body || "").match(/```json\s*([\s\S]*?)```/i);
+            if (!m) continue;
+            try {
+              const meta = JSON.parse(m[1]);
+              if (meta && meta.queuedForSchedule === true && !meta.tiktokPublished && meta.status === "scheduled") {
+                queuedItems.push({ rel, meta });
+              }
+            } catch {}
+          }
+
+          queuedItems.sort((a, b) => {
+            const oa = Number(a.meta.queueOrder) || 999999;
+            const ob = Number(b.meta.queueOrder) || 999999;
+            if (oa !== ob) return oa - ob;
+            return (Number(a.meta.queuedAt) || Number(a.meta.createdAt) || 0) -
+              (Number(b.meta.queuedAt) || Number(b.meta.createdAt) || 0);
+          });
+
+          if (queuedItems.length > 0) {
+            const { rel, meta } = queuedItems[0];
+            console.log(
+              `📅 [ОПАШКА] Намерено предварително одобрено видео #1/${queuedItems.length}: „${meta.title}“ (${rel.tag_name}) -> ще бъде качено точно в ${matchedSlot} ч. БГ!`,
+            );
+
+            const mp4Asset = (rel.assets || []).find((a: any) => a.name === "video.mp4");
+            const thumbAsset = (rel.assets || []).find((a: any) => a.name === "thumb.jpg");
+            if (!mp4Asset) {
+              throw new Error(`Queued release ${rel.tag_name} has no video.mp4 asset.`);
+            }
+
+            const outDir = path.resolve(process.cwd(), "autopilot_artifacts");
+            await fs.mkdir(outDir, { recursive: true });
+            const localMp4 = path.join(outDir, `${meta.id || rel.tag_name}.mp4`);
+            const localThumb = path.join(outDir, `${meta.id || rel.tag_name}_cover.jpg`);
+
+            const dlMp4 = await fetch(mp4Asset.url, {
+              headers: { Authorization: `Bearer ${ghToken}`, Accept: "application/octet-stream", "User-Agent": "nur-autopilot-queue" },
+            });
+            if (!dlMp4.ok) throw new Error(`Failed downloading queued video.mp4: HTTP ${dlMp4.status}`);
+            await fs.writeFile(localMp4, Buffer.from(await dlMp4.arrayBuffer()));
+
+            if (thumbAsset) {
+              const dlThumb = await fetch(thumbAsset.url, {
+                headers: { Authorization: `Bearer ${ghToken}`, Accept: "application/octet-stream", "User-Agent": "nur-autopilot-queue" },
+              }).catch(() => null);
+              if (dlThumb && dlThumb.ok) {
+                await fs.writeFile(localThumb, Buffer.from(await dlThumb.arrayBuffer()));
+              }
+            }
+
+            // Wait cleanly until the exact Bulgarian schedule minute (e.g. 11:00 or 21:00 BG) if pre-triggered early
+            const [targetH, targetM] = matchedSlot.split(":").map((n) => Number(n));
+            const targetMinOfDay = targetH * 60 + targetM;
+            const waitStart = Date.now();
+            while (Date.now() - waitStart < 29 * 60 * 1000) {
+              const curBg = getBulgarianTime();
+              const [curH, curM] = curBg.timeHm.split(":").map((n) => Number(n));
+              const curMinOfDay = curH * 60 + curM;
+              const diffMin = targetMinOfDay - curMinOfDay;
+              if (diffMin <= 0 || diffMin > 60) break;
+              console.log(`⏳ Изчакване на точния час ${matchedSlot}:00 ч. БГ (остават ~${diffMin} мин, сега е ${curBg.timeHm} ч.)...`);
+              await sleep(Math.min(20_000, diffMin * 30_000));
+            }
+
+            const postMode = String(meta.scheduledPostMode || cfg.tiktokPostMode || "DIRECT_POST");
+            const caption = String(meta.caption || `${meta.title} #ислям #напомняне #българия`);
+            let published = false;
+            let publishError = "";
+
+            if (!renderOnly && hasTikTokCredentials) {
+              // 1. Local Playwright TikTok daemon (127.0.0.1:8787)
+              try {
+                const health = await fetch("http://127.0.0.1:8787/health").catch(() => null);
+                if (health && health.ok) {
+                  const upRes = await fetch("http://127.0.0.1:8787/upload", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      video_path: localMp4,
+                      description: caption,
+                      privacy_level: postMode === "SELF_ONLY" ? "SELF_ONLY" : "PUBLIC_TO_EVERYONE",
+                      post_mode: postMode,
+                    }),
+                  });
+                  const upJson: any = await upRes.json().catch(() => ({}));
+                  if (upRes.ok && (upJson.ok || upJson.success)) {
+                    published = true;
+                    console.log(`🚀 [ОПАШКА] Успешно качено в TikTok (Playwright ${postMode}) в ${getBulgarianTime().timeHm} ч. БГ!`);
+                  } else {
+                    publishError = String(upJson.error || upJson.detail || `Playwright HTTP ${upRes.status}`);
+                  }
+                }
+              } catch (e: any) {
+                publishError = String(e?.message || e);
+              }
+
+              // 2. Fallback: Upload-Post API
+              if (!published && process.env.UPLOAD_POST_API_KEY) {
+                const up2 = await publishVideoViaUploadPostDirect({
+                  mp4Path: localMp4,
+                  title: String(meta.title || "Напомняне"),
+                  caption,
+                  privacyLevel: postMode === "SELF_ONLY" ? "SELF_ONLY" : "PUBLIC_TO_EVERYONE",
+                }).catch((e: any) => ({ success: false, error: String(e?.message || e) }));
+                if (up2 && (up2 as any).success) {
+                  published = true;
+                  publishError = "";
+                  console.log(`🚀 [ОПАШКА] Успешно качено в TikTok (Upload-Post ${postMode})!`);
+                } else {
+                  publishError = publishError || String((up2 as any)?.error || "Upload-Post failed");
+                }
+              }
+            }
+
+            if (!renderOnly && hasTikTokCredentials && !published) {
+              throw new Error(`Одобреното видео „${meta.title}“ не успя да се качи в TikTok: ${publishError || "неизвестна грешка"}`);
+            }
+
+            // Mark the HyperFrames Release slot as published and remove from schedule queue
+            const updatedMeta = {
+              ...meta,
+              status: "published",
+              queuedForSchedule: false,
+              tiktokPublished: !renderOnly,
+              tiktokPostMode: postMode,
+              tiktokError: undefined,
+              publishedSlotBg: matchedCanonicalKey,
+              updatedAt: Date.now(),
+              chatHistory: [
+                ...(Array.isArray(meta.chatHistory) ? meta.chatHistory : []),
+                {
+                  role: "assistant",
+                  text: `🚀 Автоматично качено в TikTok по график (${matchedSlot} ч. БГ • ${postMode})!`,
+                  createdAt: Date.now(),
+                },
+              ],
+            };
+            const newBody = `HYPERFRAMES_SLOT_META_JSON:\n\`\`\`json\n${JSON.stringify(updatedMeta, null, 2)}\n\`\`\``;
+            await fetch(`https://api.github.com/repos/${ghRepo}/releases/${rel.id}`, {
+              method: "PATCH",
+              headers: { ...ghHdrs, "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name: `[v${updatedMeta.revision || 1}] ${updatedMeta.title}`,
+                body: newBody,
+              }),
+            });
+
+            // Mark today's scheduled slot done in Autopilot config
+            const nextDone = Array.from(
+              new Set(
+                [
+                  ...(cfg.completedScheduleSlots || []),
+                  matchedCanonicalKey,
+                  matchedPrepSlotKey,
+                  matchedPostSlotKey,
+                ].filter(Boolean) as string[],
+              ),
+            ).slice(-60);
+            await writeAutopilotConfigDirect({
+              ...(matchedPostSlotKey ? { lastRunScheduleSlot: matchedPostSlotKey } : {}),
+              completedScheduleSlots: nextDone,
+            }).catch(() => {});
+            await syncStudioStateWithSupabaseDirect("push").catch(() => {});
+
+            await fs.writeFile(
+              path.join(outDir, "CAPTION_AND_METADATA.txt"),
+              `Заглавие: ${meta.title}\nСлот: ${matchedCanonicalKey}\nРежим: ${postMode}\n\n${caption}\n`,
+              "utf-8",
+            );
+            await fs.writeFile(
+              path.join(outDir, "summary.json"),
+              JSON.stringify(
+                {
+                  engine: "HyperFrames Pre-Approved Scheduled Queue",
+                  slotTag: rel.tag_name,
+                  title: meta.title,
+                  scheduledSlot: matchedSlot,
+                  published,
+                  postMode,
+                  remainingInQueue: Math.max(0, queuedItems.length - 1),
+                  completedAtIso: new Date().toISOString(),
+                },
+                null,
+                2,
+              ),
+              "utf-8",
+            );
+            console.log(
+              `🎉 [ОПАШКА] Слот ${matchedSlot} ч. изпълнен с одобреното видео „${meta.title}“! Оставащи в опашката: ${Math.max(0, queuedItems.length - 1)}.`,
+            );
+            return;
+          } else {
+            console.log("ℹ️ Няма предварително одобрени видеа в графика — продължавам с автоматичен 24/7 рендер...");
+          }
+        }
+      } catch (qErr) {
+        console.error("❌ Грешка при обработка на одобрената опашка за графика:", qErr);
+        throw qErr;
+      }
+    }
   }
 
   // 3. Configure safe timeouts & QA repair deadline (fits comfortably inside 45m CI job timeout incl. QA self-heal & exact-time wait)

@@ -52,7 +52,12 @@ interface SlotMeta {
   hasAudio?: boolean;
   voiceProvider?: string;
   streamUrl?: string;
-  status: "awaiting_approval" | "published" | "error";
+  queuedForSchedule?: boolean;
+  queueOrder?: number;
+  queuedAt?: number;
+  scheduledPostMode?: string;
+  publishedSlotBg?: string;
+  status: "awaiting_approval" | "scheduled" | "published" | "error";
   revision: number;
   mp4SizeBytes: number;
   renderMs: number;
