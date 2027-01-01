@@ -48,6 +48,8 @@ interface SlotMeta {
   fps: 30 | 60;
   totalDurationSec: number;
   sceneCount?: number;
+  hasAudio?: boolean;
+  voiceProvider?: string;
   status: "awaiting_approval" | "published" | "error";
   revision: number;
   mp4SizeBytes: number;
@@ -221,7 +223,7 @@ Return STRICT JSON ONLY:
           "durationSec": 3.5,
           "allowCharacter": true,
           "suggestedAction": "lantern_walk | dua_raised | read_mushaf | light_courtyard_lantern | open_sanctuary_doors | gaze_horizon_contemplate | cradle_light | stand_humble | walk_storm | set_down_burden_relief | give_sadaqah_chest | write_reflection_qalam | plant_olive_sapling | study_celestial_astrolabe | weigh_just_balance | draw_well_water | pour_tea_hospitality",
-          "visualDirection": "Concrete English visual description for HyperFrames SVG+GSAP art (100% Salafi Halal: zero faces, zero animals/birds, zero tasbih, zero magic lamps; marble floor at y=1440px when allowCharacter=true)"
+          "visualDirection": "Concrete English visual description for HyperFrames SVG+GSAP art (100% Salafi Halal: zero faces, zero animals/birds, zero tasbih, zero magic lamps; marble floor at y=1380px when allowCharacter=true; keep y=0..290px and x=900..1080px and y=1480..1920px clear for TikTok UI)"
         }
       ]
     }
@@ -335,23 +337,24 @@ async function handleCreate() {
       };
     });
 
-    const totalDur = Number(Math.max(4, cursor).toFixed(2));
+    const plannedDur = Number(Math.max(4, cursor).toFixed(2));
     const tmpDir = path.join(os.tmpdir(), `hf_slot_${slotId}`);
     const mp4Path = path.join(artifactsDir, `${slotId}.mp4`);
     const sheetPath = path.join(artifactsDir, `${slotId}_sheet.png`);
     const thumbPath = path.join(artifactsDir, `${slotId}_thumb.jpg`);
     const metaPath = path.join(artifactsDir, `${slotId}_meta.json`);
 
-    console.log(`\n🎬 [${i + 1}/${blueprints.length}] Rendering "${bp.title}" (${slotEngine}, ${totalDur}s @ ${fps}fps)...`);
+    console.log(`\n🎬 [${i + 1}/${blueprints.length}] Rendering "${bp.title}" (${slotEngine}, ${beats.length} scenes, planned ~${plannedDur}s @ ${fps}fps + BG Voice)...`);
     const res = await generateAndRenderHyperFramesLiveVideo({
       title: String(bp.title || `Видео #${i + 1}`),
       scriptText: String(bp.scriptText || beats.map((b) => b.text).join(" ")),
       beats,
       mode: slotMode,
       characterEngine: slotEngine,
-      totalDurationSec: totalDur,
+      totalDurationSec: plannedDur,
       fps,
       quality: "looks",
+      voiceEnabled: true,
       outputMp4Path: mp4Path,
       workDir: tmpDir,
       extractContactSheetPath: sheetPath,
@@ -361,7 +364,9 @@ async function handleCreate() {
       throw new Error(`Render failed for "${bp.title}": ${res.error}`);
     }
 
-    await extractThumbnail(mp4Path, thumbPath, totalDur);
+    const finalDur = res.totalDurationSec || plannedDur;
+    const hasAudio = Boolean(res.audioMp3Path && fs.existsSync(res.audioMp3Path));
+    await extractThumbnail(mp4Path, thumbPath, finalDur);
 
     const meta: SlotMeta = {
       id: slotId,
@@ -372,8 +377,10 @@ async function handleCreate() {
       mode: slotMode,
       characterEngine: slotEngine,
       fps,
-      totalDurationSec: totalDur,
-      sceneCount: beats.length,
+      totalDurationSec: finalDur,
+      sceneCount: (res.syncedBeats || beats).length,
+      hasAudio,
+      voiceProvider: res.voiceProvider,
       status: "awaiting_approval",
       revision: 1,
       mp4SizeBytes: res.mp4SizeBytes,
@@ -385,7 +392,7 @@ async function handleCreate() {
         { role: "user", text: prompt, createdAt: now },
         {
           role: "assistant",
-          text: `✅ Готово е видео v1 („${bp.title}“, ${beats.length} сцени, ${totalDur}s, ${(res.timings.renderMs / 1000).toFixed(1)}s рендер). Чака Вашето одобрение преди качване — ако искате промяна, напишете ми тук!`,
+          text: `✅ Готово е видео v1 („${bp.title}“, ${(res.syncedBeats || beats).length} сцени, ${finalDur}s${hasAudio ? ", 🔊 БГ студиен глас" : ""}, TikTok Safe Zone ✓). Чака Вашето одобрение преди качване!`,
           createdAt: Date.now(),
           revision: 1,
         },
@@ -402,9 +409,12 @@ async function handleCreate() {
       if (fs.existsSync(sheetPath)) {
         await replaceReleaseAsset(release, "sheet.png", sheetPath, "image/png");
       }
+      if (hasAudio && res.audioMp3Path) {
+        await replaceReleaseAsset(release, "narration.mp3", res.audioMp3Path, "audio/mpeg");
+      }
       await replaceReleaseAsset(release, "index.html", res.htmlPath, "text/html");
       await replaceReleaseAsset(release, "meta.json", metaPath, "application/json");
-      console.log(`✅ Published approval slot ${tag} (${(res.mp4SizeBytes / 1024 / 1024).toFixed(1)} MB)`);
+      console.log(`✅ Published approval slot ${tag} (${(res.mp4SizeBytes / 1024 / 1024).toFixed(1)} MB, audio=${hasAudio})`);
     }
   }
 }
@@ -421,9 +431,11 @@ async function handleRevise() {
   await fsp.mkdir(tmpDir, { recursive: true });
   const metaFile = path.join(tmpDir, "meta.json");
   const htmlFile = path.join(tmpDir, "index.html");
+  const audioFile = path.join(tmpDir, "narration.mp3");
 
   const okMeta = await downloadReleaseAsset(release, "meta.json", metaFile);
   const okHtml = await downloadReleaseAsset(release, "index.html", htmlFile);
+  const okAudio = await downloadReleaseAsset(release, "narration.mp3", audioFile);
   if (!okMeta || !okHtml) throw new Error(`Missing meta.json or index.html in release ${tag}`);
 
   const meta: SlotMeta = JSON.parse(await fsp.readFile(metaFile, "utf-8"));
@@ -442,7 +454,7 @@ async function handleRevise() {
   const sheetPath = path.join(artifactsDir, `${slotId}_sheet.png`);
   const thumbPath = path.join(artifactsDir, `${slotId}_thumb.jpg`);
 
-  console.log(`✏️ Revising slot ${tag} -> v${meta.revision + 1} (${nextEngine}): "${instruction}"`);
+  console.log(`✏️ Revising slot ${tag} -> v${meta.revision + 1} (${nextEngine}, existingAudio=${okAudio}): "${instruction}"`);
   const res = await editHyperFramesLiveVideo({
     currentHtml,
     instruction,
@@ -453,6 +465,8 @@ async function handleRevise() {
     totalDurationSec: meta.totalDurationSec,
     fps,
     quality: "looks",
+    existingAudioPath: okAudio ? audioFile : undefined,
+    voiceEnabled: true,
     outputMp4Path: mp4Path,
     workDir: path.join(tmpDir, "work"),
     extractContactSheetPath: sheetPath,
@@ -462,11 +476,15 @@ async function handleRevise() {
 
   await extractThumbnail(mp4Path, thumbPath, res.totalDurationSec);
 
+  const hasAudio = Boolean(res.audioMp3Path && fs.existsSync(res.audioMp3Path));
   const nextRev = (meta.revision || 1) + 1;
   const updatedMeta: SlotMeta = {
     ...meta,
     characterEngine: nextEngine,
     fps,
+    totalDurationSec: res.totalDurationSec,
+    hasAudio,
+    voiceProvider: res.voiceProvider || meta.voiceProvider,
     status: "awaiting_approval",
     revision: nextRev,
     mp4SizeBytes: res.mp4SizeBytes,
@@ -481,7 +499,7 @@ async function handleRevise() {
       { role: "user", text: instruction, createdAt: Date.now() - 1 },
       {
         role: "assistant",
-        text: `✅ Готова е версия v${nextRev} (${(res.timings.renderMs / 1000).toFixed(1)}s рендер). Провери кадрите и ми пиши ако искаш още промени, или натисни „Одобри и качи“!`,
+        text: `✅ Готова е версия v${nextRev} (${res.totalDurationSec}s${hasAudio ? ", 🔊 БГ глас" : ""}, TikTok Safe Zone ✓, ${(res.timings.renderMs / 1000).toFixed(1)}s рендер). Провери с „📱 TikTok Рамка“ и натисни „Одобри и качи“!`,
         createdAt: Date.now(),
         revision: nextRev,
       },
@@ -495,9 +513,12 @@ async function handleRevise() {
   if (fs.existsSync(sheetPath)) {
     await replaceReleaseAsset(updatedRelease, "sheet.png", sheetPath, "image/png");
   }
+  if (hasAudio && res.audioMp3Path) {
+    await replaceReleaseAsset(updatedRelease, "narration.mp3", res.audioMp3Path, "audio/mpeg");
+  }
   await replaceReleaseAsset(updatedRelease, "index.html", res.htmlPath, "text/html");
   await replaceReleaseAsset(updatedRelease, "meta.json", metaFile, "application/json");
-  console.log(`✅ Updated slot ${tag} to v${nextRev}!`);
+  console.log(`✅ Updated slot ${tag} to v${nextRev} (audio=${hasAudio})!`);
 }
 
 async function handleApproveUpload() {

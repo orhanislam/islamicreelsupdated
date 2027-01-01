@@ -256,6 +256,8 @@ async function processHyperFramesQueue(): Promise<void> {
 
       try {
         let result;
+        const path = await import("node:path");
+        const existingAudioPath = path.join(workDir, "narration.mp3");
         if (task.kind === "revise" && slot.htmlPath) {
           const fs = (await import("node:fs")).promises;
           const currentHtml = await fs.readFile(slot.htmlPath, "utf-8");
@@ -269,6 +271,8 @@ async function processHyperFramesQueue(): Promise<void> {
             totalDurationSec: slot.totalDurationSec,
             fps: slot.fps,
             quality: "looks",
+            existingAudioPath,
+            voiceEnabled: true,
             outputMp4Path: mp4Path,
             workDir,
           });
@@ -282,6 +286,7 @@ async function processHyperFramesQueue(): Promise<void> {
             totalDurationSec: slot.totalDurationSec,
             fps: slot.fps,
             quality: "looks",
+            voiceEnabled: true,
             outputMp4Path: mp4Path,
             workDir,
           });
@@ -331,6 +336,8 @@ async function processHyperFramesQueue(): Promise<void> {
                   : "Без герой (Символика)";
             updated = {
               ...s,
+              beats: result.syncedBeats && result.syncedBeats.length > 0 ? result.syncedBeats : s.beats,
+              totalDurationSec: result.totalDurationSec,
               status: "awaiting_approval",
               revision: nextRev,
               progressText: undefined,
@@ -464,7 +471,7 @@ Return STRICT JSON ONLY with this exact schema:
           "durationSec": 3.5,
           "allowCharacter": true,
           "suggestedAction": "lantern_walk | dua_raised | read_mushaf | light_courtyard_lantern | open_sanctuary_doors | gaze_horizon_contemplate | cradle_light | stand_humble | walk_storm | set_down_burden_relief | give_sadaqah_chest | write_reflection_qalam | plant_olive_sapling | study_celestial_astrolabe | weigh_just_balance | draw_well_water | pour_tea_hospitality",
-          "visualDirection": "Concrete English visual description for HyperFrames SVG+GSAP art (100% Salafi Halal: zero faces, zero animals/birds, zero tasbih, zero magic lamps; marble floor at y=1440px when allowCharacter=true)"
+          "visualDirection": "Concrete English visual description for HyperFrames SVG+GSAP art (100% Salafi Halal: zero faces, zero animals/birds, zero tasbih, zero magic lamps; marble floor at y=1380px when allowCharacter=true; keep y=0..290px, x=900..1080px, and y=1480..1920px clear for TikTok UI)"
         }
       ]
     }

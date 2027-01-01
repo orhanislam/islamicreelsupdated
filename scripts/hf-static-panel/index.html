@@ -161,6 +161,28 @@
       overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center;
     }
     .hf-media-box video, .hf-media-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .hf-tt-overlay {
+      position: absolute; inset: 0; pointer-events: none; z-index: 5; display: none;
+    }
+    .hf-media-box.show-tt-guide .hf-tt-overlay { display: block; }
+    .hf-tt-top {
+      position: absolute; top: 0; left: 0; right: 0; height: 15.1%;
+      background: rgba(239,68,68,0.28); border-bottom: 1.5px dashed rgba(252,165,165,0.9);
+      display: flex; align-items: flex-end; justify-content: center; padding-bottom: 3px;
+      font-size: 9px; font-weight: 800; color: #fecaca; text-shadow: 0 1px 3px #000;
+    }
+    .hf-tt-right {
+      position: absolute; top: 40%; right: 0; width: 16.7%; height: 37%;
+      background: rgba(239,68,68,0.26); border-left: 1.5px dashed rgba(252,165,165,0.9);
+      display: flex; align-items: center; justify-content: center; text-align: center;
+      font-size: 9px; font-weight: 800; color: #fecaca; line-height: 1.35; text-shadow: 0 1px 3px #000;
+    }
+    .hf-tt-bottom {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 22.9%;
+      background: rgba(239,68,68,0.28); border-top: 1.5px dashed rgba(252,165,165,0.9);
+      display: flex; align-items: flex-start; justify-content: center; padding-top: 3px;
+      font-size: 9px; font-weight: 800; color: #fecaca; text-shadow: 0 1px 3px #000;
+    }
     .hf-chat-log {
       max-height: 160px; overflow-y: auto; background: rgba(5,10,21,0.75);
       border: 1px solid rgba(148,163,184,0.2); border-radius: 11px; padding: 9px;
@@ -1815,10 +1837,30 @@
       }
     };
 
+    const HF_TT_OVERLAY_HTML =
+      '<div class="hf-tt-overlay">' +
+      '<div class="hf-tt-top">🔍 TikTok Search Bar</div>' +
+      '<div class="hf-tt-right">❤️<br/>💬<br/>🔖<br/>↗️</div>' +
+      '<div class="hf-tt-bottom">📝 TikTok Описание &amp; Меню</div>' +
+      "</div>";
+
     window.__hfPlayMp4 = function (slotId, url) {
       const box = document.getElementById(`hf-media-${slotId}`);
       if (!box || !url) return;
-      box.innerHTML = `<video controls autoplay playsinline src="${escapeHtml(url)}" style="width:100%;height:100%;object-fit:cover;"></video>`;
+      box.innerHTML =
+        `<video controls autoplay playsinline src="${escapeHtml(url)}" style="width:100%;height:100%;object-fit:cover;"></video>` +
+        HF_TT_OVERLAY_HTML;
+    };
+
+    window.__hfToggleTtGuide = function (slotId, btn) {
+      const box = document.getElementById(`hf-media-${slotId}`);
+      if (!box) return;
+      const active = box.classList.toggle("show-tt-guide");
+      if (btn) {
+        btn.style.background = active ? "rgba(239,68,68,0.25)" : "";
+        btn.style.borderColor = active ? "rgba(252,165,165,0.75)" : "";
+        btn.textContent = active ? "📱 Скрий TikTok Рамка" : "📱 TikTok Рамка";
+      }
     };
 
     function renderHyperFramesSlots() {
@@ -1875,6 +1917,7 @@
                   <span class="badge ${statusCls}">${statusTxt}</span>
                   <span class="badge ok" style="background:rgba(245,199,107,0.18); color:#fde68a;">v${s.revision || 1}</span>
                   <span class="badge ok">${hfEngineLabel(s.characterEngine)}</span>
+                  <span class="badge ${s.hasAudio ? "ok" : "err"}">${s.hasAudio ? "🔊 БГ глас" : "🔇 Стар без глас"}</span>
                 </div>
                 <div class="run-title" style="font-size:14.5px;">${safeTitle}</div>
                 <div class="run-meta">${s.sceneCount ? s.sceneCount + " сцени • " : ""}${s.totalDurationSec || 30}s • ${s.fps || 30}fps ${mb ? "• " + mb : ""} ${renderSec ? "• рендер " + renderSec : ""}</div>
@@ -1890,6 +1933,7 @@
                       ? `<img src="${escapeHtml(thumbUrl)}" alt="${safeTitle}" loading="lazy" />`
                       : '<div class="hint" style="padding:12px; text-align:center;">🎬 Готово MP4</div>'
                   }
+                  ${HF_TT_OVERLAY_HTML}
                 </div>
                 <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center;">
                   ${
@@ -1898,6 +1942,7 @@
                          <a class="btn btn-outline" href="${escapeHtml(mp4Url)}" target="_blank" rel="noopener">📥 MP4</a>`
                       : ""
                   }
+                  <button type="button" class="btn btn-outline" onclick="window.__hfToggleTtGuide('${escapeHtml(s.id)}', this)">📱 TikTok Рамка</button>
                   ${
                     sheetUrl
                       ? `<a class="btn btn-outline" href="${escapeHtml(sheetUrl)}" target="_blank" rel="noopener">🖼️ 3×3 Кадри</a>`
@@ -1919,6 +1964,7 @@
                 <div class="hf-chat-log">${chatHtml || '<div class="hint">Пиши на AI какво да промени...</div>'}</div>
 
                 <div class="chips" style="margin-top:0;">
+                  <button type="button" class="chip gold" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Добави български студиен глас и премести всички заглавия (top: 295px, width: 818px), героя (floorY: 1380, x: 470) и водния знак (top: 1430px) 100% вътре в TikTok Safe Zone, за да не се крие нищо от Search bar и бутоните.')">🔊 Добави глас + TikTok рамка</button>
                   <button type="button" class="chip" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Смени действието на героя на dua_raised (вдигнати ръце в дуа) с мека златиста светлина.')">🤲 Герой в дуа</button>
                   <button type="button" class="chip" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Смени действието на героя в първата сцена на lantern_walk (върви с фенер).')">🏮 С фенер</button>
                   <button type="button" class="chip" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Направи цветовете по-наситено изумрудено-златисти и увеличи контраста на текста.')">🟢 По-изумрудено</button>

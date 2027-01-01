@@ -49,6 +49,10 @@ export interface HyperFramesLiveRequest {
   quality?: "draft" | "looks" | "standard" | "high" | "delivery";
   watermark?: string;
   maxRepairRounds?: number;
+  /** Enable automatic Bulgarian studio voiceover & exact beat-to-speech sync. Defaults to true. */
+  voiceEnabled?: boolean;
+  /** Gemini TTS prebuilt voice name (default: "Charon"). */
+  voiceName?: string;
   outputMp4Path: string;
   workDir?: string;
   extractContactSheetPath?: string;
@@ -76,6 +80,11 @@ export interface HyperFramesLiveEditRequest {
   quality?: "draft" | "looks" | "standard" | "high" | "delivery";
   watermark?: string;
   maxRepairRounds?: number;
+  /** Optional existing narration.mp3 path to preserve voiceover during visual edits. */
+  existingAudioPath?: string;
+  /** Enable Bulgarian voiceover if existingAudioPath is missing. Defaults to true. */
+  voiceEnabled?: boolean;
+  voiceName?: string;
   outputMp4Path: string;
   workDir?: string;
   extractContactSheetPath?: string;
@@ -91,6 +100,9 @@ export interface HyperFramesLiveResult {
   html: string;
   mp4Path: string;
   mp4SizeBytes: number;
+  audioMp3Path?: string;
+  voiceProvider?: string;
+  syncedBeats?: HyperFramesLiveBeat[];
   contactSheetPath?: string;
   totalDurationSec: number;
   fps: number;
@@ -99,6 +111,7 @@ export interface HyperFramesLiveResult {
   lintPassed: boolean;
   checkPassed: boolean;
   timings: {
+    ttsMs?: number;
     llmMs: number;
     lintCheckMs: number;
     renderMs: number;
@@ -261,6 +274,49 @@ export function validateHyperFramesHtml(params: {
     }
   }
 
+  // Deterministic TikTok 9:16 Safe Zone guardrails:
+  // 1) Catch caption/eyebrow/headline CSS blocks placed inside TikTok's top Search bar danger zone (y < 275px)
+  const cssCaptionTopRe =
+    /\.(?:caption|headline|eyebrow|text-box|text-wrap|title-box|quote-box|subtitles?)[^{]*\{[^}]*?\btop\s*:\s*(\d{1,3})px/gi;
+  let mCap: RegExpExecArray | null;
+  while ((mCap = cssCaptionTopRe.exec(html)) !== null) {
+    const topPx = Number(mCap[1]);
+    if (Number.isFinite(topPx) && topPx < 275) {
+      structuralErrors.push(
+        `TikTok Top Safe Zone violation: caption/eyebrow CSS sets top:${topPx}px (< 275px), which gets hidden behind TikTok's top Search bar & header! Move ALL caption/eyebrow containers to top >= 295px.`,
+      );
+      break;
+    }
+  }
+
+  // 2) Catch watermark placed inside TikTok's bottom UI overlay (y > 1475px or bottom < 430px)
+  const cssWmTopRe = /\.watermark[^{]*\{[^}]*?\btop\s*:\s*(\d{3,4})px/i;
+  const mWmTop = html.match(cssWmTopRe);
+  if (mWmTop && Number(mWmTop[1]) > 1475) {
+    structuralErrors.push(
+      `TikTok Bottom Safe Zone violation: .watermark sets top:${mWmTop[1]}px (> 1475px), which is covered by TikTok's bottom caption & nav bar! Move .watermark to top: 1430px.`,
+    );
+  }
+  const cssWmBotRe = /\.watermark[^{]*\{[^}]*?\bbottom\s*:\s*(\d{1,3})px/i;
+  const mWmBot = html.match(cssWmBotRe);
+  if (mWmBot && Number(mWmBot[1]) < 430) {
+    structuralErrors.push(
+      `TikTok Bottom Safe Zone violation: .watermark sets bottom:${mWmBot[1]}px (< 430px), which is covered by TikTok's bottom caption & nav bar! Place .watermark at top: 1430px (or bottom >= 455px).`,
+    );
+  }
+
+  // 3) Catch Sabr IK hero floorY placed too low into TikTok bottom caption zone (> 1410px)
+  const floorYMatches = html.matchAll(/\bfloorY\s*:\s*(\d{3,4})/g);
+  for (const fm of floorYMatches) {
+    const fy = Number(fm[1]);
+    if (Number.isFinite(fy) && fy > 1410) {
+      structuralErrors.push(
+        `TikTok Bottom Safe Zone violation: hero floorY:${fy} (> 1410px) sits too close to TikTok's bottom caption overlay. Use floorY: 1380 with matching marble floor horizon at y=1380px.`,
+      );
+      break;
+    }
+  }
+
   return { salafiViolations, structuralErrors };
 }
 
@@ -292,16 +348,17 @@ You MUST integrate the studio's real 60fps Sabr 2D IK character engine seamlessl
 2. Place ONE shared transparent 1080×1920 <canvas> layer inside #stage (above the SVG background scenes, BELOW the top captions!):
    <canvas id="sabr-actor-canvas" width="1080" height="1920" style="position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none;z-index:20;"></canvas>
    Give every scene's caption box z-index: 30 so Bulgarian captions ALWAYS stay crisp on top, and every scene's architectural/geometric SVG z-index: 10 behind the hero!
-3. Draw a visible ground/floor horizon line in your SVG architecture at y = 1440px (inside the safe zone, well above y = 1620px!) so the hero's feet stand solidly on the marble/courtyard floor with ZERO floating!
-4. Define a scene-actor schedule array in JS matching each timed scene's [start, end] and call \`window.SabrRig.drawSabr2DStickman(ctx, opts)\` inside the GSAP timeline's \`onUpdate\` hook!
+3. Draw a visible ground/floor horizon line in your SVG architecture at **y = 1380px** (strictly above TikTok's bottom caption/nav danger zone y = 1480..1920px!) so the hero's feet and floor reflection stay 100% visible with ZERO floating!
+4. Keep hero horizontal placement centered slightly left-of-center at **x = 470** (within x = 240..760px, well left of TikTok's right-side Like/Comment rail at x >= 900px!), with **scale: 1.15 to 1.22** and **floorY: 1380**.
+5. Define a scene-actor schedule array in JS matching each timed scene's [start, end] and call \`window.SabrRig.drawSabr2DStickman(ctx, opts)\` inside the GSAP timeline's \`onUpdate\` hook!
    EXACT WORKING PATTERN (follow this closely so HyperFrames frame-by-frame seeking is 100% deterministic!):
    \`\`\`js
    const actorCanvas = document.getElementById('sabr-actor-canvas');
    const actorCtx = actorCanvas.getContext('2d');
    const ACTOR_SCENES = [
-     // For scenes where allowCharacter is true:
-     { start: 0, end: 3.5, action: 'lantern_walk', x: 520, floorY: 1440, scale: 1.25, facing: 1, style: 'cel_outlined', kufiColor: 'gold', garmentColor: 'ivory', garmentMode: 'flowing_thobe', drawReflection: true },
-     { start: 3.5, end: 7.0, action: 'dua_raised', x: 520, floorY: 1440, scale: 1.28, facing: 1, style: 'cel_outlined', kufiColor: 'gold', garmentColor: 'emerald', garmentMode: 'flowing_thobe', drawReflection: true },
+     // For scenes where allowCharacter is true (ALWAYS use floorY: 1380 and x around 470!):
+     { start: 0, end: 3.5, action: 'lantern_walk', x: 470, floorY: 1380, scale: 1.18, facing: 1, style: 'cel_outlined', kufiColor: 'gold', garmentColor: 'ivory', garmentMode: 'flowing_thobe', drawReflection: true },
+     { start: 3.5, end: 7.0, action: 'dua_raised', x: 470, floorY: 1380, scale: 1.2, facing: 1, style: 'cel_outlined', kufiColor: 'gold', garmentColor: 'emerald', garmentMode: 'flowing_thobe', drawReflection: true },
      // For sacred-locked scenes (Quran Ayah / Prophet / Angels): OMIT or set action: null!
    ];
    function renderActorsAt(t) {
@@ -353,22 +410,22 @@ You MUST integrate the studio's real 60fps Sabr 2D IK character engine seamlessl
    // IMPORTANT: add a full-duration tween on a dummy object { v: 0 } -> { v: 1, duration: TOTAL_SECONDS } at t=0
    // so tl.time() updates smoothly on EVERY frame from 0 to TOTAL_SECONDS!
    \`\`\`
-5. Style guidelines for Variant B: ${styleNote}.
-6. SACRED LOCK (MANDATORY): Whenever a scene has \`allowCharacter: false\` (e.g., Quran Ayah, Prophet ﷺ, Angels, Sahabah), DO NOT include it in ACTOR_SCENES (set \`action: null\`) — show ONLY pure majestic inanimate SVG art (Mushaf on rehal, light shafts, architecture, geometry)!
+6. Style guidelines for Variant B: ${styleNote}.
+7. SACRED LOCK (MANDATORY): Whenever a scene has \`allowCharacter: false\` (e.g., Quran Ayah, Prophet ﷺ, Angels, Sahabah), DO NOT include it in ACTOR_SCENES (set \`action: null\`) — show ONLY pure majestic inanimate SVG art (Mushaf on rehal, light shafts, architecture, geometry)!
 ${CURATED_SABR_IK_ACTIONS_PROMPT_LIST}`;
   }
 
   // Variant A: Locked Faceless Articulated SVG+GSAP Rig
   return `CHARACTER MODE: VARIANT A — LOCKED SALAFI HALAL ARTICULATED SVG + GSAP HERO RIG
-For every scene where \`allowCharacter: true\`, include a crisp, stylized, 100% BLANK-HEADED male silhouette hero built as an articulated inline SVG group \`<g data-sabr-svg-rig="true" class="hero-rig">\` standing solidly on the floor (y = 1440px, height ~380px) and animate its articulated parts smoothly with GSAP \`tl.fromTo(...)\` / \`tl.to(...)\`:
+For every scene where \`allowCharacter: true\`, include a crisp, stylized, 100% BLANK-HEADED male silhouette hero built as an articulated inline SVG group \`<g data-sabr-svg-rig="true" class="hero-rig">\` standing solidly on the floor at **x = 470px, y = 1380px** (height ~350px, strictly clear of TikTok's right buttons and bottom caption bar!) and animate its articulated parts smoothly with GSAP \`tl.fromTo(...)\` / \`tl.to(...)\`:
 - **STRICT ANATOMY LOCK (ZERO TASWIR):**
-  • Head MUST be a 100% smooth, blank alabaster/ivory oval/circle (\`<circle cx="0" cy="-315" r="34" fill="url(#heroSkinGrad)" stroke="#0B0E14" stroke-width="5"/>\`) with **ABSOLUTELY ZERO eyes, ZERO eyebrows, ZERO nose, ZERO mouth, ZERO ears, ZERO beard lines, ZERO facial marks**!
+  • Head MUST be a 100% smooth, blank alabaster/ivory oval/circle (\`<circle cx="0" cy="-300" r="32" fill="url(#heroSkinGrad)" stroke="#0B0E14" stroke-width="5"/>\`) with **ABSOLUTELY ZERO eyes, ZERO eyebrows, ZERO nose, ZERO mouth, ZERO ears, ZERO beard lines, ZERO facial marks**!
   • ${mode === "dawah" ? "Add a clean fitted golden dome Kufi cap on top of the blank head and a modest flowing ivory/emerald thobe silhouette with soft directional rim-light." : "No religious cap/thobe — clean modern smart-casual tunic silhouette."}
   • Separate articulated SVG sub-groups with explicit \`transform-origin\` at joints so GSAP rotates them naturally:
     - \`g.hero-torso\` (gentle breathing sway & subtle forward/back lean)
     - \`g.hero-head\` (gentle contemplative nod/gaze — NO facial elements inside!)
     - \`g.hero-arm-back\` + \`g.hero-forearm-back\` & \`g.hero-arm-front\` + \`g.hero-forearm-front\` (rounded mitten hand caps — ZERO separated fingers! Animate raising hands for Dua, holding a glowing lantern, or natural walking swing!)
-    - \`g.hero-leg-back\` & \`g.hero-leg-front\` (rounded shoe caps planted solidly on floorY=1440 with a soft elliptical floor shadow beneath)
+    - \`g.hero-leg-back\` & \`g.hero-leg-front\` (rounded shoe caps planted solidly on floorY=1380 with a soft elliptical floor shadow beneath)
 - **SACRED LOCK (MANDATORY):** On any scene where \`allowCharacter: false\` (Quran Ayah, Prophet ﷺ, Angels, Sahabah), DO NOT draw \`hero-rig\` at all — render ONLY pure inanimate sacred architecture, Mushaf on rehal, light shafts, and geometry!`;
 }
 
@@ -387,11 +444,12 @@ function buildHyperFramesSystemPrompt(params: {
 - ZERO tasbih / prayer beads / misbaha.
 - ZERO Aladdin / genie magic oil lamps (ONLY authentic hanging geometric brass mosque lanterns / qandils).
 - ZERO musical instruments, notes, crosses, evil-eye/nazar, zodiac/occult symbols.
-- USE rich, museum-grade inanimate Islamic backdrops: Andalusian/Ottoman marble arches, glowing brass lanterns, 8/12-point Islamic girih star geometry with SVG pathLength="100" draw-on, open parchment Mushaf on carved walnut rehal, starry obsidian night sky, volumetric dawn light shafts, reflective courtyard marble floor at y=1440px.
-- Subtle bottom-center watermark at y=1690px (inside TikTok safe zone): "${watermark}" in small tracked uppercase gold (opacity 0.58).`
+- USE rich, museum-grade inanimate Islamic backdrops: Andalusian/Ottoman marble arches, glowing brass lanterns (placed BELOW y=650px — NEVER overlapping the top caption band!), 8/12-point Islamic girih star geometry with SVG pathLength="100" draw-on, open parchment Mushaf on carved walnut rehal, starry obsidian night sky, volumetric dawn light shafts, reflective courtyard marble floor at y=1380px.
+- Subtle safe-zone watermark: place ".watermark" at **top: 1430px; left: 72px; width: 818px; text-align: center;** (strictly ABOVE TikTok's bottom UI at y >= 1480px — NEVER at y=1690px!): "${watermark}" in small tracked uppercase gold (opacity 0.62).`
       : `STRICT 100% SECULAR COMMERCIAL VISUAL RULES (NUR PAZAR):
 - ZERO religious imagery, mosques, arches, crescents, Arabic calligraphy, or religious words.
-- Modern luxury editorial e-commerce motion graphics: glassmorphism cards, golden amber/emerald bokeh, abstract scent waves, crisp Bulgarian product typography, clean geometric accents.`;
+- Modern luxury editorial e-commerce motion graphics: glassmorphism cards, golden amber/emerald bokeh, abstract scent waves, crisp Bulgarian product typography, clean geometric accents.
+- Subtle safe-zone watermark: place ".watermark" at **top: 1430px; left: 72px; width: 818px; text-align: center;** (strictly ABOVE TikTok's bottom UI at y >= 1480px!): "${watermark}".`;
 
   return `You are an elite Motion Graphics Art Director & HyperFrames Engineer creating a breathtaking 1080×1920 vertical (9:16) TikTok Reel in a SINGLE standalone HTML file for HeyGen HyperFrames.
 
@@ -418,9 +476,21 @@ HYPERFRAMES TECHNICAL CONTRACT (EVERY SINGLE RULE IS MANDATORY):
    // Always add a root progress tween from 0 to TOTAL_SECONDS so tl.duration() === TOTAL_SECONDS and onUpdate fires on every frame.
    window.__timelines = window.__timelines || {};
    window.__timelines.main = tl;
-7. TIKTOK 9:16 SAFE ZONE & TYPOGRAPHY (CRITICAL):
-   - Keep ALL headlines, captions, and focal artwork inside safe margins: left >= 72px, right <= 910px (leave right 170px clear for TikTok like/comment buttons!), top >= 220px, bottom <= 1620px (leave bottom 300px clear for TikTok caption UI).
-   - Put bold Bulgarian captions in the clean upper-center safe band (y: 230px..560px, z-index: 30) and the visual stage + hero in the rich center/lower-middle stage (y: 620px..1480px) so text and artwork NEVER collide!
+7. TIKTOK 9:16 STRICT SAFE ZONE & ZERO-COLLISION BANDS (CRITICAL — ENFORCED BY VALIDATOR!):
+   TikTok covers 3 danger zones on a 1080×1920 phone screen:
+   • TOP DANGER ZONE (y = 0 .. 290px): Phone status bar + "Following | For You | Search 🔍" + TikTok's "Find related content" Search bar!
+     -> Put ZERO text, ZERO eyebrow badges, ZERO hanging lanterns, ZERO rahles, ZERO decorative headers above y = 290px! Only pure dark atmospheric sky/gradient!
+   • RIGHT DANGER ZONE (x = 900 .. 1080px): TikTok Profile Avatar + Like + Comment + Bookmark + Share buttons!
+     -> Keep ALL text boxes, quote cards, AND focal hero/objects strictly inside x = 72px .. 890px (left: 72px; width: 818px;, leaving a full 190px right margin!).
+   • BOTTOM DANGER ZONE (y = 1480 .. 1920px): TikTok @username, description caption, hashtags, sound bar, and bottom navigation bar!
+     -> Put ZERO text, ZERO badges, ZERO watermark, ZERO hero feet below y = 1470px! Only pure dark marble floor fade/vignette!
+   USE THESE EXACT NON-OVERLAPPING VERTICAL BANDS:
+   - Band 1 — Bulgarian Caption Band (top: 295px to 615px, left: 72px, width: 818px, z-index: 30):
+     Eyebrow tag + bold high-contrast Cyrillic headline/quote card (max 3–4 readable lines, 38–44px font-size, dark glass backdrop so text pops cleanly). NEVER place any SVG lantern, rahle, or prop inside y = 0..640px!
+   - Band 2 — Visual Stage & Hero Band (y = 650px to 1380px, x = 72..890px, z-index: 10..20):
+     Architectural arches, glowing lanterns (hanging starting BELOW y = 650px!), sacred geometry, Mushaf on rehal, and the hero standing solidly on the marble floor at y = 1380px (centered around x = 470px).
+   - Band 3 — Safe Watermark Band (top: 1430px, left: 72px, width: 818px):
+     Subtle "${watermark}" strictly above y = 1480px.
    - NEVER abbreviate or mangle Bulgarian text — keep exact Cyrillic spelling from the beats.
 
 ${buildCharacterEnginePromptBlock(characterEngine, mode)}
@@ -428,7 +498,7 @@ ${buildCharacterEnginePromptBlock(characterEngine, mode)}
 ${complianceBlock}
 
 VISUAL QUALITY BAR & MULTI-SCENE SCALABILITY (UNLIMITED SCENES):
-- Studio-grade obsidian-emerald-midnight layered gradients, warm volumetric light rays, crisp multi-layered inline SVGs with gold metallic linearGradients, glowing dust motes animated via GSAP fromTo, architectural marble floor at y=1440px, smooth power3.out entrances, continuous floating/breathing mid-scene motion, and clean fade transitions between scenes.
+- Studio-grade obsidian-emerald-midnight layered gradients, warm volumetric light rays, crisp multi-layered inline SVGs with gold metallic linearGradients, glowing dust motes animated via GSAP fromTo, architectural marble floor at y=1380px, smooth power3.out entrances, continuous floating/breathing mid-scene motion, and clean fade transitions between scenes.
 - When there are many scenes (e.g. 6 to 25+ scenes for a full in-depth explanation), keep the HTML/JS clean, modular, and concise: put shared SVG <defs> gradients in a single hidden <svg width="0" height="0"> once, use clean CSS utility classes for captions/badges, and animate all scenes cleanly in a loop or structured timeline so EVERY single scene is distinct, visually rich, and never truncated!`;
 }
 
@@ -467,21 +537,25 @@ function buildUserPrompt(params: {
 Title / Theme: "${params.title}"
 Total Duration: ${params.totalDurationSec} seconds
 
-Exact Timed Scenes (invent a DISTINCT, bespoke inline SVG environment for EACH scene that literally illustrates its Bulgarian sentence, with a visible architectural floor at y=1440px on scenes where allowCharacter=true):
+Exact Timed Scenes (invent a DISTINCT, bespoke inline SVG environment for EACH scene that literally illustrates its Bulgarian sentence, with a visible architectural floor at y=1380px on scenes where allowCharacter=true):
 ${beatsDesc}
 
 Remember:
 - Exact root: <div id="stage" data-composition-id="main" data-start="0" data-width="1080" data-height="1920" data-duration="${params.totalDurationSec}">
 - Load local <script src="./gsap.min.js"></script>${
     params.characterEngine === "sabr_ik_canvas"
-      ? '\n- Load local <script src="./sabr-rig-browser.js"></script> and render the real Sabr 2D IK character on <canvas id="sabr-actor-canvas" width="1080" height="1920"> inside tl onUpdate!'
+      ? '\n- Load local <script src="./sabr-rig-browser.js"></script> and render the real Sabr 2D IK character on <canvas id="sabr-actor-canvas" width="1080" height="1920"> inside tl onUpdate with floorY: 1380 and x around 470!'
       : params.characterEngine === "svg_rig"
-        ? '\n- Include the locked 100% blank-headed articulated SVG hero (<g data-sabr-svg-rig="true">) on allowCharacter=true scenes and animate its limbs/lantern/body smoothly with GSAP!'
+        ? '\n- Include the locked 100% blank-headed articulated SVG hero (<g data-sabr-svg-rig="true">) on allowCharacter=true scenes at x=470, floorY=1380 and animate its limbs/lantern/body smoothly with GSAP!'
         : ""
   }
 - Register window.__timelines.main = tl with paused: true
 - Use ONLY tl.fromTo(...) and tl.to(...) (NO tl.from)
-- Zero text/artwork overlap: Bulgarian captions in top safe band (y: 230–550px, left: 72px, width: 830px, z-index: 30), visual scene + hero in middle stage (y: 620–1480px).
+- STRICT TIKTOK SAFE ZONES (NO HIDDEN ELEMENTS!):
+  • Top y=0..290px: 100% EMPTY atmospheric background (clear of TikTok Search bar & header — NO captions, NO eyebrows, NO hanging lanterns or rahles here!)
+  • Captions band: top: 295px..615px, left: 72px, width: 818px (right edge <= 890px, clear of TikTok right buttons!), z-index: 30
+  • Visual artwork & hero band: y=650px..1380px, x=72..890px, marble floor horizon at y=1380px
+  • Watermark (.watermark): top: 1430px, left: 72px, width: 818px (strictly ABOVE TikTok's bottom UI at y >= 1480px!)
 - Output ONLY the complete standalone <!DOCTYPE html>...</html> document.`;
 }
 
@@ -593,9 +667,290 @@ async function prepareWorkDirAssets(params: {
   }
 }
 
+async function probeAudioDurationSec(audioPath: string): Promise<number> {
+  const { resolveFfprobeBin } = await import("./ffmpeg-bin");
+  const res = await runCliCommand({
+    cmd: resolveFfprobeBin(),
+    args: [
+      "-v",
+      "error",
+      "-show_entries",
+      "format=duration",
+      "-of",
+      "default=noprint_wrappers=1:nokey=1",
+      audioPath,
+    ],
+    cwd: process.cwd(),
+    timeoutMs: 15_000,
+  });
+  const parsed = parseFloat((res.stdout || "").trim());
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+async function synthesizeSingleBeatMp3(params: {
+  spokenText: string;
+  rawOutPath: string;
+  preferredProvider: "gemini" | "edge";
+  voiceName: string;
+}): Promise<{ ok: boolean; provider: "gemini" | "edge"; label: string }> {
+  const fs = (await import("node:fs")).promises;
+  const { resolveFfmpegBin } = await import("./ffmpeg-bin");
+
+  if (params.preferredProvider === "gemini") {
+    try {
+      const { synthesizeBulgarianGeminiTts } = await import("./gemini-tts");
+      const gRes = await synthesizeBulgarianGeminiTts({
+        text: params.spokenText,
+        voiceName: params.voiceName,
+      });
+      if (gRes && gRes.mp3Buffer.length > 2000) {
+        await fs.writeFile(params.rawOutPath, gRes.mp3Buffer);
+        return { ok: true, provider: "gemini", label: `gemini-tts:${gRes.modelUsed}:${gRes.voiceName}` };
+      }
+    } catch (err) {
+      console.warn("[hyperframes-tts] Gemini TTS failed, falling back to EdgeTTS:", err);
+    }
+  }
+
+  // Fallback: Microsoft Edge Neural Bulgarian male voice (bg-BG-BorislavNeural)
+  try {
+    const { EdgeTTS } = await import("node-edge-tts");
+    const tmpEdgePath = `${params.rawOutPath}.edge.mp3`;
+    const tts = new EdgeTTS({
+      voice: "bg-BG-BorislavNeural",
+      lang: "bg-BG",
+      outputFormat: "audio-24khz-48kbitrate-mono-mp3",
+      rate: "-5%",
+      pitch: "-2Hz",
+    });
+    await tts.ttsPromise(params.spokenText, tmpEdgePath);
+    const masterRes = await runCliCommand({
+      cmd: resolveFfmpegBin(),
+      args: [
+        "-y",
+        "-i",
+        tmpEdgePath,
+        "-af",
+        "silenceremove=start_periods=1:start_silence=0.06:start_threshold=-45dB,highpass=f=65,equalizer=f=125:t=q:w=1.0:g=2.0,equalizer=f=3200:t=q:w=1.2:g=1.2,alimiter=limit=0.95",
+        "-ar",
+        "44100",
+        "-ac",
+        "1",
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        "192k",
+        params.rawOutPath,
+      ],
+      cwd: process.cwd(),
+      timeoutMs: 25_000,
+    });
+    await fs.unlink(tmpEdgePath).catch(() => {});
+    if (masterRes.code === 0) {
+      return { ok: true, provider: "edge", label: "edge-tts:bg-BG-BorislavNeural" };
+    }
+  } catch (err) {
+    console.warn("[hyperframes-tts] node-edge-tts fallback failed:", err);
+  }
+
+  return { ok: false, provider: params.preferredProvider, label: "none" };
+}
+
+/**
+ * Synthesizes studio-grade Bulgarian voiceover per beat, measures exact `ffprobe` durations,
+ * pads with natural studio breath pauses, normalizes loudness (-16 LUFS), and returns
+ * millisecond-accurate `syncedBeats` + `narration.mp3` path.
+ */
+async function synthesizeBeatsNarration(params: {
+  beats: HyperFramesLiveBeat[];
+  mode: SalafiInspectionMode;
+  workDir: string;
+  voiceName?: string;
+}): Promise<{
+  audioMp3Path?: string;
+  voiceProvider?: string;
+  syncedBeats: HyperFramesLiveBeat[];
+  totalDurationSec: number;
+  ttsMs: number;
+  logs: string[];
+}> {
+  const path = await import("node:path");
+  const fs = (await import("node:fs")).promises;
+  const { resolveFfmpegBin } = await import("./ffmpeg-bin");
+  const { sanitizeTheologicalRespect } = await import("./theological-sanitizer");
+  const { normalizeIslamicArabicPhoneticsForTts } = await import("./islamic-phonetics");
+  const { convertBulgarianDigitsToWordsForTts } = await import("./bulgarian-numbers");
+
+  const t0 = Date.now();
+  const logs: string[] = [];
+  const voiceName = params.voiceName || "Charon";
+  const ttsDir = path.join(params.workDir, "_tts_beats");
+  await fs.mkdir(ttsDir, { recursive: true });
+
+  let lockedProvider: "gemini" | "edge" = process.env.GEMINI_API_KEY?.trim() ? "gemini" : "edge";
+  let providerLabel = "none";
+
+  const paddedPaths: string[] = [];
+  const syncedBeats: HyperFramesLiveBeat[] = [];
+  let cursor = 0;
+
+  try {
+    for (let i = 0; i < params.beats.length; i++) {
+      const b = params.beats[i];
+      const isLast = i === params.beats.length - 1;
+      const pauseSec = isLast ? 0.55 : 0.28;
+
+      let spoken = String(b.text || "")
+        .replace(/\[[^\]]*\]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (params.mode === "dawah") {
+        spoken = sanitizeTheologicalRespect(spoken);
+        spoken = normalizeIslamicArabicPhoneticsForTts(spoken);
+      }
+      spoken = convertBulgarianDigitsToWordsForTts(spoken);
+      if (!spoken) spoken = "Търпението е светлина.";
+
+      const rawPath = path.join(ttsDir, `beat_${i}_raw.mp3`);
+      const paddedPath = path.join(ttsDir, `beat_${i}_pad.mp3`);
+
+      const synth = await synthesizeSingleBeatMp3({
+        spokenText: spoken,
+        rawOutPath: rawPath,
+        preferredProvider: lockedProvider,
+        voiceName,
+      });
+
+      if (!synth.ok) {
+        throw new Error(`TTS failed on beat ${i}`);
+      }
+
+      // Lock consistent voice across the entire video from beat 0
+      if (i === 0) {
+        lockedProvider = synth.provider;
+      }
+      providerLabel = synth.label;
+
+      // Normalize format & append natural breath pause so scenes never feel rushed
+      const padRes = await runCliCommand({
+        cmd: resolveFfmpegBin(),
+        args: [
+          "-y",
+          "-i",
+          rawPath,
+          "-af",
+          `apad=pad_dur=${pauseSec}`,
+          "-ar",
+          "44100",
+          "-ac",
+          "1",
+          "-c:a",
+          "libmp3lame",
+          "-b:a",
+          "192k",
+          paddedPath,
+        ],
+        cwd: ttsDir,
+        timeoutMs: 25_000,
+      });
+      if (padRes.code !== 0) {
+        throw new Error(`FFmpeg pad failed on beat ${i}: ${padRes.stderr.slice(0, 200)}`);
+      }
+
+      const exactDur = await probeAudioDurationSec(paddedPath);
+      const safeDur = Number(Math.max(1.8, exactDur || b.durationSec || 3.5).toFixed(2));
+      const startSec = Number(cursor.toFixed(2));
+      cursor = Number((cursor + safeDur).toFixed(2));
+
+      paddedPaths.push(paddedPath);
+      syncedBeats.push({
+        ...b,
+        startSec,
+        durationSec: safeDur,
+      });
+    }
+
+    const concatListPath = path.join(ttsDir, "concat.txt");
+    const concatContent = paddedPaths.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join("\n");
+    await fs.writeFile(concatListPath, concatContent, "utf-8");
+
+    const narrationPath = path.join(params.workDir, "narration.mp3");
+    const concatRes = await runCliCommand({
+      cmd: resolveFfmpegBin(),
+      args: [
+        "-y",
+        "-f",
+        "concat",
+        "-safe",
+        "0",
+        "-i",
+        concatListPath,
+        "-af",
+        "loudnorm=I=-16:TP=-1.5:LRA=11",
+        "-ar",
+        "44100",
+        "-ac",
+        "1",
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        "192k",
+        narrationPath,
+      ],
+      cwd: ttsDir,
+      timeoutMs: 45_000,
+    });
+    if (concatRes.code !== 0) {
+      throw new Error(`FFmpeg concat/loudnorm failed: ${concatRes.stderr.slice(0, 250)}`);
+    }
+
+    const finalAudioDur = await probeAudioDurationSec(narrationPath);
+    // Add 0.15s safety buffer to the last scene so the final spoken word NEVER gets clipped
+    const totalDurationSec = Number(Math.max(cursor, finalAudioDur + 0.15).toFixed(2));
+    if (syncedBeats.length > 0 && totalDurationSec > cursor) {
+      const delta = Number((totalDurationSec - cursor).toFixed(2));
+      syncedBeats[syncedBeats.length - 1] = {
+        ...syncedBeats[syncedBeats.length - 1],
+        durationSec: Number((syncedBeats[syncedBeats.length - 1].durationSec + delta).toFixed(2)),
+      };
+    }
+
+    const ttsMs = Date.now() - t0;
+    logs.push(
+      `[tts] Synthesized ${syncedBeats.length} Bulgarian beats via ${providerLabel} -> ${finalAudioDur.toFixed(2)}s narration.mp3 (video ${totalDurationSec}s) in ${ttsMs}ms`,
+    );
+    return {
+      audioMp3Path: narrationPath,
+      voiceProvider: providerLabel,
+      syncedBeats,
+      totalDurationSec,
+      ttsMs,
+      logs,
+    };
+  } catch (err: any) {
+    const ttsMs = Date.now() - t0;
+    logs.push(`[tts] WARNING: Voice synthesis skipped (${err?.message || err}); falling back to silent timing.`);
+    const fallbackTotal = Number(
+      params.beats.reduce((max, b) => Math.max(max, b.startSec + b.durationSec), 0).toFixed(2),
+    );
+    return {
+      syncedBeats: params.beats,
+      totalDurationSec: Math.max(4, fallbackTotal),
+      ttsMs,
+      logs,
+    };
+  } finally {
+    await fs.rm(ttsDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
 async function auditRepairAndRenderHtml(params: {
   initialHtml: string;
   llmMsInitial: number;
+  ttsMs?: number;
+  audioMp3Path?: string;
+  voiceProvider?: string;
+  syncedBeats?: HyperFramesLiveBeat[];
   mode: SalafiInspectionMode;
   characterEngine: HyperFramesCharacterEngine;
   scriptText: string;
@@ -614,6 +969,7 @@ async function auditRepairAndRenderHtml(params: {
 }): Promise<HyperFramesLiveResult> {
   const path = await import("node:path");
   const fs = (await import("node:fs")).promises;
+  const { resolveFfmpegBin } = await import("./ffmpeg-bin");
 
   const hfBin = path.join(params.engineDir, "node_modules", ".bin", "hyperframes");
   const htmlPath = path.join(params.workDir, "index.html");
@@ -709,13 +1065,16 @@ async function auditRepairAndRenderHtml(params: {
           html: currentHtml,
           mp4Path: params.outputMp4Path,
           mp4SizeBytes: 0,
+          audioMp3Path: params.audioMp3Path,
+          voiceProvider: params.voiceProvider,
+          syncedBeats: params.syncedBeats,
           totalDurationSec: params.totalDurationSec,
           fps: params.fps,
           repairRoundsUsed,
           salafiViolationsFixed,
           lintPassed,
           checkPassed,
-          timings: { llmMs, lintCheckMs, renderMs: 0, totalMs: Date.now() - params.tStart },
+          timings: { ttsMs: params.ttsMs, llmMs, lintCheckMs, renderMs: 0, totalMs: Date.now() - params.tStart },
           logs,
           error: `Fail-closed Salafi Halal block: ${salafiViolations.map((v) => v.violationBg).join("; ")}`,
         };
@@ -756,13 +1115,19 @@ async function auditRepairAndRenderHtml(params: {
   const renderStart = Date.now();
   const absOutMp4 = path.resolve(params.outputMp4Path);
   await fs.mkdir(path.dirname(absOutMp4), { recursive: true });
+
+  const hasAudio = Boolean(
+    params.audioMp3Path && (await fs.stat(params.audioMp3Path).then((s) => s.size > 1000).catch(() => false)),
+  );
+  const renderTargetMp4 = hasAudio ? path.join(params.workDir, "video_silent.mp4") : absOutMp4;
+
   const renderRes = await runCliCommand({
     cmd: hfBin,
     args: [
       "render",
       params.workDir,
       "--output",
-      absOutMp4,
+      renderTargetMp4,
       "--fps",
       String(params.fps),
       "--quality",
@@ -771,12 +1136,12 @@ async function auditRepairAndRenderHtml(params: {
     cwd: params.engineDir,
     timeoutMs: 15 * 60 * 1000,
   });
-  const renderMs = Date.now() - renderStart;
-  logs.push(
-    `[render] exit=${renderRes.code} in ${renderMs}ms\n${(renderRes.stdout + "\n" + renderRes.stderr).trim().slice(0, 1200)}`,
-  );
 
   if (renderRes.code !== 0) {
+    const renderMs = Date.now() - renderStart;
+    logs.push(
+      `[render] exit=${renderRes.code} in ${renderMs}ms\n${(renderRes.stdout + "\n" + renderRes.stderr).trim().slice(0, 1200)}`,
+    );
     return {
       ok: false,
       mode: params.mode,
@@ -786,17 +1151,65 @@ async function auditRepairAndRenderHtml(params: {
       html: currentHtml,
       mp4Path: absOutMp4,
       mp4SizeBytes: 0,
+      audioMp3Path: params.audioMp3Path,
+      voiceProvider: params.voiceProvider,
+      syncedBeats: params.syncedBeats,
       totalDurationSec: params.totalDurationSec,
       fps: params.fps,
       repairRoundsUsed,
       salafiViolationsFixed,
       lintPassed,
       checkPassed,
-      timings: { llmMs, lintCheckMs, renderMs, totalMs: Date.now() - params.tStart },
+      timings: { ttsMs: params.ttsMs, llmMs, lintCheckMs, renderMs, totalMs: Date.now() - params.tStart },
       logs,
       error: `HyperFrames render failed (exit ${renderRes.code}): ${renderRes.stderr || renderRes.stdout}`,
     };
   }
+
+  // Mux studio Bulgarian voiceover cleanly into the rendered 1080x1920 MP4 (AAC 192k stereo + faststart)
+  if (hasAudio && params.audioMp3Path) {
+    const muxRes = await runCliCommand({
+      cmd: resolveFfmpegBin(),
+      args: [
+        "-y",
+        "-i",
+        renderTargetMp4,
+        "-i",
+        params.audioMp3Path,
+        "-map",
+        "0:v:0",
+        "-map",
+        "1:a:0",
+        "-c:v",
+        "copy",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-ar",
+        "44100",
+        "-ac",
+        "2",
+        "-movflags",
+        "+faststart",
+        absOutMp4,
+      ],
+      cwd: params.workDir,
+      timeoutMs: 60_000,
+    });
+    if (muxRes.code !== 0) {
+      logs.push(`[mux] WARNING: FFmpeg audio mux failed (${muxRes.stderr.slice(0, 250)}), keeping silent video.`);
+      await fs.copyFile(renderTargetMp4, absOutMp4);
+    } else {
+      logs.push(`[mux] Muxed Bulgarian studio voiceover (${params.voiceProvider || "narration.mp3"}) into ${absOutMp4}`);
+      await fs.unlink(renderTargetMp4).catch(() => {});
+    }
+  }
+
+  const renderMs = Date.now() - renderStart;
+  logs.push(
+    `[render] exit=${renderRes.code} in ${renderMs}ms\n${(renderRes.stdout + "\n" + renderRes.stderr).trim().slice(0, 1200)}`,
+  );
 
   const stat = await fs.stat(absOutMp4);
   let contactSheetPath: string | undefined;
@@ -806,7 +1219,7 @@ async function auditRepairAndRenderHtml(params: {
     await fs.mkdir(path.dirname(absSheet), { recursive: true });
     const sampleFps = Number((9 / Math.max(1, params.totalDurationSec)).toFixed(4));
     const sheetRes = await runCliCommand({
-      cmd: "ffmpeg",
+      cmd: resolveFfmpegBin(),
       args: [
         "-y",
         "-i",
@@ -835,6 +1248,9 @@ async function auditRepairAndRenderHtml(params: {
     html: currentHtml,
     mp4Path: absOutMp4,
     mp4SizeBytes: stat.size,
+    audioMp3Path: hasAudio ? params.audioMp3Path : undefined,
+    voiceProvider: hasAudio ? params.voiceProvider : undefined,
+    syncedBeats: params.syncedBeats,
     contactSheetPath,
     totalDurationSec: params.totalDurationSec,
     fps: params.fps,
@@ -843,6 +1259,7 @@ async function auditRepairAndRenderHtml(params: {
     lintPassed,
     checkPassed,
     timings: {
+      ttsMs: params.ttsMs,
       llmMs,
       lintCheckMs,
       renderMs,
@@ -854,7 +1271,8 @@ async function auditRepairAndRenderHtml(params: {
 
 /**
  * Generates a brand-new live HyperFrames HTML+SVG+GSAP animation (defaulting to Variant B:
- * hybrid Sabr 2D IK character rig + live HyperFrames world), audits it, and renders a 1080x1920 MP4.
+ * hybrid Sabr 2D IK character rig + live HyperFrames world), synthesizes Bulgarian studio
+ * voiceover synced per beat, audits Salafi Halal + TikTok safe zones, and renders a 1080x1920 MP4.
  */
 export async function generateAndRenderHyperFramesLiveVideo(
   req: HyperFramesLiveRequest,
@@ -869,16 +1287,12 @@ export async function generateAndRenderHyperFramesLiveVideo(
   const quality = req.quality ?? "looks";
   const watermark = req.watermark ?? (mode === "dawah" ? "@ORHAN.ISLAM" : "NURPAZAR.COM");
   const maxRepairRounds = req.maxRepairRounds ?? 2;
-  const beats =
+  const voiceEnabled = req.voiceEnabled !== false;
+
+  const rawBeats =
     req.beats && req.beats.length > 0
       ? req.beats
       : splitScriptIntoHyperFramesBeats(req.scriptText, req.totalDurationSec ?? 10.5);
-  const totalDurationSec = Number(
-    (
-      req.totalDurationSec ??
-      beats.reduce((max, b) => Math.max(max, b.startSec + b.durationSec), 0)
-    ).toFixed(2),
-  );
 
   const repoRoot = process.cwd();
   const engineDir = path.resolve(repoRoot, "hyperframes-engine");
@@ -887,6 +1301,34 @@ export async function generateAndRenderHyperFramesLiveVideo(
     path.join(os.tmpdir(), `hyperframes_live_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
 
   await prepareWorkDirAssets({ repoRoot, engineDir, workDir, characterEngine });
+
+  // Synthesize studio Bulgarian voiceover FIRST so every scene matches the EXACT spoken duration!
+  let beats = rawBeats;
+  let totalDurationSec = Number(
+    (
+      req.totalDurationSec ??
+      beats.reduce((max, b) => Math.max(max, b.startSec + b.durationSec), 0)
+    ).toFixed(2),
+  );
+  let audioMp3Path: string | undefined;
+  let voiceProvider: string | undefined;
+  let ttsMs = 0;
+  const preLogs: string[] = [];
+
+  if (voiceEnabled) {
+    const narration = await synthesizeBeatsNarration({
+      beats: rawBeats,
+      mode,
+      workDir,
+      voiceName: req.voiceName,
+    });
+    beats = narration.syncedBeats;
+    totalDurationSec = narration.totalDurationSec;
+    audioMp3Path = narration.audioMp3Path;
+    voiceProvider = narration.voiceProvider;
+    ttsMs = narration.ttsMs;
+    preLogs.push(...narration.logs);
+  }
 
   const model = req.model ?? "gemini-2.5-flash";
   const systemPrompt = buildHyperFramesSystemPrompt({ mode, characterEngine, watermark });
@@ -915,6 +1357,10 @@ export async function generateAndRenderHyperFramesLiveVideo(
   return auditRepairAndRenderHtml({
     initialHtml,
     llmMsInitial: llmMs,
+    ttsMs,
+    audioMp3Path,
+    voiceProvider,
+    syncedBeats: beats,
     mode,
     characterEngine,
     scriptText: req.scriptText,
@@ -930,6 +1376,7 @@ export async function generateAndRenderHyperFramesLiveVideo(
     quality,
     tStart,
     initialLogs: [
+      ...preLogs,
       `[codegen] Generated HyperFrames HTML (${characterEngine}, ${initialHtml.length} chars) in ${llmMs}ms`,
     ],
   });
@@ -939,13 +1386,15 @@ export async function generateAndRenderHyperFramesLiveVideo(
  * Interactive AI Chat Editor: takes an existing HyperFrames HTML composition + ANY natural
  * Bulgarian (or English) instruction from the user, modifies the animation live on the spot
  * (including switching between Variant A "svg_rig", Variant B "sabr_ik_canvas", or "none"),
- * runs the Salafi Halal + lint/check + self-repair loop, and renders the updated 1080x1920 MP4!
+ * preserves or synthesizes Bulgarian voiceover, enforces Salafi Halal + TikTok safe zones,
+ * and renders the updated 1080x1920 MP4!
  */
 export async function editHyperFramesLiveVideo(
   req: HyperFramesLiveEditRequest,
 ): Promise<HyperFramesLiveResult> {
   const path = await import("node:path");
   const os = await import("node:os");
+  const fs = (await import("node:fs")).promises;
 
   const tStart = Date.now();
   const mode: SalafiInspectionMode = req.mode ?? "dawah";
@@ -954,9 +1403,10 @@ export async function editHyperFramesLiveVideo(
   const quality = req.quality ?? "looks";
   const watermark = req.watermark ?? (mode === "dawah" ? "@ORHAN.ISLAM" : "NURPAZAR.COM");
   const maxRepairRounds = req.maxRepairRounds ?? 2;
+  const voiceEnabled = req.voiceEnabled !== false;
 
   const durationMatch = req.currentHtml.match(/data-duration\s*=\s*["']([0-9.]+)["']/i);
-  const totalDurationSec = Number(
+  let totalDurationSec = Number(
     (req.totalDurationSec ?? (durationMatch ? parseFloat(durationMatch[1]) : 10.5)).toFixed(2),
   );
 
@@ -967,6 +1417,47 @@ export async function editHyperFramesLiveVideo(
     path.join(os.tmpdir(), `hyperframes_edit_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
 
   await prepareWorkDirAssets({ repoRoot, engineDir, workDir, characterEngine });
+
+  // Preserve existing narration.mp3 OR synthesize voiceover if the original slot was silent!
+  let audioMp3Path: string | undefined;
+  let voiceProvider: string | undefined;
+  let ttsMs = 0;
+  const preLogs: string[] = [];
+
+  if (req.existingAudioPath) {
+    const exists = await fs.stat(req.existingAudioPath).then((s) => s.size > 1000).catch(() => false);
+    if (exists) {
+      const targetAudio = path.join(workDir, "narration.mp3");
+      if (path.resolve(req.existingAudioPath) !== path.resolve(targetAudio)) {
+        await fs.copyFile(req.existingAudioPath, targetAudio);
+      }
+      audioMp3Path = targetAudio;
+      voiceProvider = "preserved";
+      preLogs.push(`[tts] Preserved existing Bulgarian voiceover (${req.existingAudioPath})`);
+    }
+  }
+
+  let timingUpdateNote = "";
+  if (!audioMp3Path && voiceEnabled && req.scriptText && req.scriptText.trim().length >= 6) {
+    const fallbackBeats = splitScriptIntoHyperFramesBeats(req.scriptText, totalDurationSec);
+    const narration = await synthesizeBeatsNarration({
+      beats: fallbackBeats,
+      mode,
+      workDir,
+      voiceName: req.voiceName,
+    });
+    if (narration.audioMp3Path) {
+      audioMp3Path = narration.audioMp3Path;
+      voiceProvider = narration.voiceProvider;
+      ttsMs = narration.ttsMs;
+      totalDurationSec = narration.totalDurationSec;
+      preLogs.push(...narration.logs);
+      const beatSchedule = narration.syncedBeats
+        .map((b, idx) => `Scene ${idx}: data-start="${b.startSec}" data-duration="${b.durationSec}"`)
+        .join("; ");
+      timingUpdateNote = `\nAUDIO TIMING UPDATE (IMPORTANT): Bulgarian voiceover was newly synthesized (${totalDurationSec}s total). Update data-duration="${totalDurationSec}" on #stage and align scene/GSAP timings to: ${beatSchedule}.`;
+    }
+  }
 
   const model = req.model ?? "gemini-2.5-flash";
   const systemPrompt = buildHyperFramesSystemPrompt({ mode, characterEngine, watermark });
@@ -981,7 +1472,7 @@ export async function editHyperFramesLiveVideo(
     role: "user",
     content: `Apply the user's live edit request below to the existing HyperFrames HTML composition.
 Target characterEngine: "${characterEngine}" (keep or convert the hero layer to match this characterEngine!).
-Keep ALL HyperFrames technical rules, Salafi Halal guardrails, and TikTok 9:16 safe zones intact.
+Keep ALL HyperFrames technical rules, Salafi Halal guardrails, and STRICT TikTok 9:16 safe zones (top >= 295px for captions, left: 72px width: 818px, floorY: 1380, .watermark top: 1430px) intact.${timingUpdateNote}
 Return ONLY the complete updated <!DOCTYPE html>...</html> document.
 
 USER EDIT REQUEST:
@@ -1003,6 +1494,9 @@ ${req.currentHtml}`,
   return auditRepairAndRenderHtml({
     initialHtml: updatedHtml,
     llmMsInitial: llmMs,
+    ttsMs,
+    audioMp3Path,
+    voiceProvider,
     mode,
     characterEngine,
     scriptText: req.scriptText ?? req.instruction,
@@ -1018,6 +1512,7 @@ ${req.currentHtml}`,
     quality,
     tStart,
     initialLogs: [
+      ...preLogs,
       `[chat-edit] Applied live instruction ("${req.instruction.slice(0, 90)}") -> engine=${characterEngine} (${updatedHtml.length} chars) in ${llmMs}ms`,
     ],
   });

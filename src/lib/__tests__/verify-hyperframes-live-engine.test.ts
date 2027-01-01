@@ -44,7 +44,7 @@ function run() {
   </div>
   <script>
     const ctx = document.getElementById('sabr-actor-canvas').getContext('2d');
-    const tl = gsap.timeline({ paused: true, onUpdate: () => { window.SabrRig.drawSabr2DStickman(ctx, { x: 540, floorY: 1440, scale: 1.2, facing: 1, tSec: tl.time(), beatProgress01: tl.progress(), style: 'cel_outlined', action: 'dua_raised' }); } });
+    const tl = gsap.timeline({ paused: true, onUpdate: () => { window.SabrRig.drawSabr2DStickman(ctx, { x: 470, floorY: 1380, scale: 1.18, facing: 1, tSec: tl.time(), beatProgress01: tl.progress(), style: 'cel_outlined', action: 'dua_raised' }); } });
     tl.fromTo('#scene-0 svg', { scale: 0.9, opacity: 0 }, { scale: 1.05, opacity: 1, duration: 9 }, 0);
     window.__timelines = { main: tl };
   </script>
@@ -69,7 +69,7 @@ function run() {
 <body>
   <div id="stage" data-composition-id="main" data-start="0" data-width="1080" data-height="1920" data-duration="9">
     <section class="clip" id="scene-0" data-start="0" data-duration="9">
-      <svg viewBox="0 0 1080 1920"><g data-sabr-svg-rig="true"><circle cx="540" cy="1120" r="34" fill="#F5E6D3" /></g></svg>
+      <svg viewBox="0 0 1080 1920"><g data-sabr-svg-rig="true"><circle cx="470" cy="1080" r="32" fill="#F5E6D3" /></g></svg>
       <h1>Търпението е светлина</h1>
     </section>
   </div>
@@ -115,7 +115,30 @@ function run() {
     "Expected commercial mode to block religious mixing",
   );
 
-  console.log("✅ HyperFrames Live Engine (Variant A + Variant B + Sacred Lock) verified 100%!");
+  // 7. TikTok Safe Zone checks catch captions behind top Search bar & watermarks in bottom overlay
+  const unsafeTikTokHtml = variantBHtml
+    .replace(".card { backface-visibility: hidden; }", ".caption { position: absolute; top: 140px; } .watermark { position: absolute; top: 1690px; }")
+    .replace("floorY: 1380", "floorY: 1460");
+  const safeRes = validateHyperFramesHtml({
+    html: unsafeTikTokHtml,
+    mode: "dawah",
+    characterEngine: "sabr_ik_canvas",
+    scriptText: "Търпението е светлина",
+  });
+  assert.ok(
+    safeRes.structuralErrors.some((e) => /Top Safe Zone/i.test(e)),
+    "Expected Top Safe Zone violation for caption at top:140px",
+  );
+  assert.ok(
+    safeRes.structuralErrors.some((e) => /watermark.*1690/i.test(e)),
+    "Expected Bottom Safe Zone violation for watermark at top:1690px",
+  );
+  assert.ok(
+    safeRes.structuralErrors.some((e) => /floorY:1460/i.test(e)),
+    "Expected Bottom Safe Zone violation for floorY:1460",
+  );
+
+  console.log("✅ HyperFrames Live Engine (Variant A + Variant B + Sacred Lock + TikTok Safe Zones) verified 100%!");
 }
 
 run();
