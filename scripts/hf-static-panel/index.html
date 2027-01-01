@@ -921,9 +921,17 @@
       }
     }
 
+    function getApprovedQueuedSlotsCount() {
+      return (typeof hfAllSlots !== "undefined" && Array.isArray(hfAllSlots) ? hfAllSlots : []).filter(
+        (s) => Boolean(s.queuedForSchedule) && !s.tiktokPublished && s.status === "scheduled"
+      ).length;
+    }
+
     async function maybeAssistExactBgSlot(timesCsv, postMode) {
       try {
         if (!getToken() || el("apEnabled").value === "false") return;
+        // STRICT APPROVAL-ONLY: Never assist-trigger the schedule when no pre-approved videos are queued!
+        if (getApprovedQueuedSlotsCount() === 0) return;
         const slots = normalizeScheduleTimes(timesCsv).split(",").filter(Boolean);
         const { dateKey, curTotal } = getBgClockParts();
         for (const slot of slots) {
@@ -943,7 +951,7 @@
               if (run.status !== "completed") return true;
               const ageMin = (Date.now() - new Date(run.created_at).getTime()) / 60000;
               const durSec = (new Date(run.updated_at || run.created_at).getTime() - new Date(run.created_at).getTime()) / 1000;
-              return run.conclusion === "success" && ageMin < 55 && durSec >= 120;
+              return run.conclusion === "success" && ageMin < 55 && durSec >= 40;
             });
             if (!recentOrActive) {
               await fetch(
@@ -988,19 +996,28 @@
           ? "🔒 TikTok Чернова (Само за мен)"
           : "📥 Само рендер за сваляне";
       const nextLabel = computeNextBgSlotLabel(times);
+      const queuedCount = getApprovedQueuedSlotsCount();
 
       if (!isEnabled) {
         box.style.background = "rgba(239,68,68,0.10)";
         box.style.borderColor = "rgba(239,68,68,0.35)";
         box.style.color = "#fecaca";
-        box.innerHTML = "⏸️ <strong>Автопилотът е на ПАУЗА.</strong> Избери <strong>„✅ ВКЛЮЧЕН“</strong> по-горе, за да качва и публикува сам в TikTok.";
+        box.innerHTML = "⏸️ <strong>Графикът за качване е на ПАУЗА.</strong> Избери <strong>„✅ ВКЛЮЧЕН“</strong> по-горе, за да качва автоматично одобрените ти видеа в 11:00 / 21:00 ч.";
+        return;
+      }
+
+      if (queuedCount === 0) {
+        box.style.background = "rgba(245,199,107,0.10)";
+        box.style.borderColor = "rgba(245,199,107,0.42)";
+        box.style.color = "#fde68a";
+        box.innerHTML = `🔒 <strong>САМО Одобрени Слотове (БЕЗ авто-генериране): АКТИВЕН</strong><br/>📭 В графика чакат <strong>0 одобрени видеа</strong> — <strong>нищо няма да се генерира или качва само</strong>, докато не натиснеш <strong>„📅 Одобри за графика“</strong> под някое видео!`;
         return;
       }
 
       box.style.background = "rgba(16,185,129,0.09)";
       box.style.borderColor = "rgba(16,185,129,0.35)";
       box.style.color = "#a7f3d0";
-      box.innerHTML = `🟢 <strong>24/7 Облачен Автопилот (16 GB Сървър): АКТИВЕН</strong><br/>📅 Следващо автоматично видео: <strong>${nextLabel || times + " ч."}</strong> • Режим: <strong>${modeLabel}</strong>`;
+      box.innerHTML = `🟢 <strong>САМО Одобрени Слотове (БЕЗ авто-генериране): АКТИВЕН</strong><br/>📅 В опашката чакат <strong>${queuedCount} одобрени видеа</strong> • Следващо авто-качване: <strong>${nextLabel || times + " ч."}</strong> • Режим: <strong>${modeLabel}</strong>`;
       maybeAssistExactBgSlot(times, postMode);
     }
 
@@ -2362,6 +2379,7 @@
           </div>`;
         })
         .join("");
+      refreshClockEngineBanner();
     }
 
     async function loadHyperFramesSlotsAndRuns(forceRender = false) {

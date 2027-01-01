@@ -177,6 +177,7 @@ jobs:
         id: gate
         if: steps.dup.outputs.SKIP != 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           TRIGGER_MODE: ${{ (github.event_name == 'schedule' || github.event.inputs.scheduled_slot != '') && 'schedule' || 'manual' }}
           INPUT_SCHEDULED_SLOT: ${{ github.event.inputs.scheduled_slot }}
           INPUT_AI_TIER: ${{ github.event.inputs.ai_tier }}
