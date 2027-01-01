@@ -460,54 +460,47 @@ function buildCinemaStylePromptBlock(cinemaStyle: HyperFramesCinemaStyle): strin
 - Crisp layered 2D SVG worlds with smooth parallax pans, atmospheric light beams, and marble floor horizon at y=1380px.`;
   }
 
-  return `VISUAL DEPTH MODE: 2.5D LOW-POLY ISOMETRIC DIORAMA MODE (@tanzil_quran STYLE AT 60FPS!)
-You MUST render EVERY scene as a breathtaking stylized low-poly 2.5D isometric diorama using the studio's deterministic local engine \`./diorama-25d-browser.js\` (\`window.Diorama25D\`):
-1. Load the local 2.5D Diorama engine in \`<head>\` right after \`gsap.min.js\`:
-   \`<script src="./diorama-25d-browser.js"></script>\`
-2. Place ONE full-bleed 1080×1920 diorama \`<canvas>\` at z-index: 10 inside \`#stage\` (behind captions at z-index: 30, and behind \`#sabr-actor-canvas\` at z-index: 20 if Variant B is active):
-   \`<canvas id="diorama-25d-canvas" width="1080" height="1920" style="position:absolute;inset:0;width:1080px;height:1920px;z-index:10;"></canvas>\`
-3. Drive \`window.Diorama25D\` deterministically inside the GSAP timeline's \`onUpdate\` hook for EVERY scene (with smooth 60fps virtual camera dolly, subtle 3D orbit yaw, parallax hills/dunes, low-poly faceted trees, stone foundation pad + stepping stones, glowing golden 3D wireframe blueprints assembling piece-by-piece into flat-shaded golden architecture, and floating golden firefly particles!):
-   EXACT WORKING PATTERN:
-   \`\`\`js
-   const dioCanvas = document.getElementById('diorama-25d-canvas');
-   const dioCtx = dioCanvas.getContext('2d');
-   // Available presets: 'jannah_house' | 'mushaf_sanctuary' | 'pillars_steps' | 'olive_grove' | 'scholar_library'
-   // Available palettes (NEVER pitch-black!): 'jannah_sunset' | 'golden_dawn' | 'emerald_twilight' | 'desert_dusk' | 'scholar_warmth' | 'fajr_serenity'
-   const DIORAMA_SCENES = [
-     { start: 0, end: 3.5, preset: 'jannah_house', paletteId: 'jannah_sunset', buildFrom: 0.05, buildTo: 0.35 },
-     { start: 3.5, end: 7.0, preset: 'jannah_house', paletteId: 'jannah_sunset', buildFrom: 0.35, buildTo: 0.78 },
-     { start: 7.0, end: 10.5, preset: 'jannah_house', paletteId: 'golden_dawn', buildFrom: 0.78, buildTo: 1.0 },
-   ];
-   function renderDioramaAt(t) {
-     if (!window.Diorama25D) return;
-     const sc = DIORAMA_SCENES.find(s => t >= s.start && t < s.end) || DIORAMA_SCENES[DIORAMA_SCENES.length - 1];
-     const dur = Math.max(0.1, sc.end - sc.start);
-     const localT = Math.max(0, t - sc.start);
-     const p = Math.max(0, Math.min(1, localT / dur));
-     const buildP = sc.buildFrom !== undefined ? sc.buildFrom + (sc.buildTo - sc.buildFrom) * p : p;
-     window.Diorama25D.renderCompleteDioramaScene(dioCtx, {
-       preset: sc.preset,
-       paletteId: sc.paletteId,
-       progress01: buildP,
-       tSec: t,
-       cam: {
-         panX: Math.sin(t * 0.45) * 22,
-         panY: Math.cos(t * 0.35) * 8,
-         zoom: 1.12 + p * 0.11,
-         yaw: (p - 0.5) * 0.16,
-       },
-     });
-   }
-   \`\`\`
-   - For multi-beat stories (e.g. building a house in Jannah, climbing levels of iman, seeking knowledge, Quran reflection), either progress \`buildFrom -> buildTo\` smoothly across consecutive scenes of the same world OR transition cleanly across presets (\`jannah_house\`, \`pillars_steps\`, \`mushaf_sanctuary\`, \`scholar_library\`, \`olive_grove\`) and rich atmospheric palettes (\`jannah_sunset\`, \`golden_dawn\`, \`emerald_twilight\`, \`desert_dusk\`, \`scholar_warmth\`, \`fajr_serenity\`)!
-   - You can ALSO layer custom 3D isometric blocks (\`Diorama25D.drawIsoBox\`), glowing wireframes (\`Diorama25D.drawWireframeBox\`), domes (\`Diorama25D.drawIsoDome\`), or faceted trees (\`Diorama25D.drawLowPolyTree\`) directly on \`dioCtx\` for bespoke visual metaphors!
+  return `VISUAL DEPTH MODE: LIVE AI-CODED 2.5D LOW-POLY ISOMETRIC 3D ANIMATION (@tanzil_quran STYLE AT 60FPS!)
+CRITICAL CREATIVE RULE — ZERO CANNED PRESETS! YOU MUST **LIVE-CODE** A BESPOKE, ORIGINAL 3D LOW-POLY SCENE FOR EVERY SINGLE BEAT that literally animates the exact Bulgarian sentence (e.g., a tipping golden Balance Scale for deeds, a low-poly ship sailing across faceted ocean waves toward a beacon, a stone bridge assembling across a canyon valley, a golden house/fortress building block-by-block, a desert well & palm oasis, a glowing hourglass, ascending mountain peaks, a sanctuary library, an open Mushaf under a light beam, etc.)!
+
+HOW TO LIVE-CODE 60FPS 2.5D LOW-POLY WORLDS USING \`./diorama-25d-browser.js\` (\`window.Diorama25D\`):
+1. Load \`<script src="./diorama-25d-browser.js"></script>\` right after \`./gsap.min.js\`.
+2. Place ONE full-bleed 1080×1920 \`<canvas id="diorama-25d-canvas" width="1080" height="1920" style="position:absolute;inset:0;width:1080px;height:1920px;z-index:10;"></canvas>\` inside \`#stage\`.
+3. For EVERY beat, write a dedicated JS scene renderer \`renderSceneN(ctx, localT, p, tSec)\` invoked inside GSAP \`tl\` \`onUpdate\` (with smooth crossfade or camera continuity!). Inside each scene renderer:
+   - **Step A — Live Camera**:
+     \`const cam = D.createCamera({ panX: Math.sin(tSec * 0.5) * 24, panY: (0.5 - p) * 14, zoom: 1.12 + p * 0.12, yaw: (p - 0.5) * 0.18 });\`
+   - **Step B — Custom Atmospheric Sky (NEVER boring pitch-black!)**:
+     \`D.drawCustomSky(ctx, { top: '#2E294E', mid: '#7A4B6C', horizon: '#F4A261', sunColor: 'rgba(255,214,138,0.52)', stars: true, crescentMoon: false, clouds: true, tSec, cam });\`
+     (Invent a fitting palette per beat: warm purple-peach sunset, golden fajr dawn, sapphire twilight, amber desert dusk, misty emerald horizon!)
+   - **Step C — Multi-Plane Parallax 3D Terrain** (choose from 7 terrains matching the beat's world!):
+     \`D.drawCustomTerrain(ctx, { style: 'hills' | 'desert_dunes' | 'mountain_peaks' | 'ocean_horizon' | 'courtyard_marble' | 'canyon_valley' | 'night_ridge', palette: 'jannah_sunset' | 'golden_dawn' | 'emerald_twilight' | 'desert_dusk' | 'scholar_warmth' | 'fajr_serenity', tSec, cam });\`
+   - **Step D — LIVE-CODE YOUR BESPOKE 3D LOW-POLY OBJECTS WITH \`const sc = D.createScene(cam)\`** (automatically painter-sorts ALL 3D objects back-to-front & auto-shades sunlit top / warm left / cool right faces from ONE hex \`color\`!):
+     • \`sc.pad({ cx: 0, cz: 0, w: 250, d: 250, steppingStones: true })\` — stone foundation pad + oval stepping stones
+     • \`sc.box({ x, y, z, w, h, d, color: '#F4B942', progress: p01, dropHeight: 140, glow: 0.3 })\` — ANY 3D block, wall, bridge plank, ship hull, book, chest, pillar, step, beam, balance bar
+     • \`sc.wireframe({ x, y, z, w, h, d, color: '#FFD66B', progress: p01, pulseSec: tSec })\` — glowing golden 3D wireframe blueprint draw-on
+     • \`sc.pyramid({ cx, y, cz, r, h, sides: 4, color: '#C89B6E', progress: p01, rotY: 0 })\` — mountain peaks, tents, minarets, spires, crystals, roofs
+     • \`sc.cylinder({ cx, y, cz, rTop, rBot, h, sides: 8, color: '#DDD4C3', progress: p01 })\` — wells, towers, columns, hourglasses, scrolls, lanterns
+     • \`sc.dome({ cx, y, cz, r, h, color: '#F4B942', progress: p01 })\` — faceted golden/ivory domes with finial spire
+     • \`sc.arch({ cx, y, cz, w, h, d, color: '#F2D5A5', progress: p01 })\` — 3D Islamic pointed archway with glowing portal
+     • \`sc.tree({ x, z, scale, style: 'round' | 'pine' | 'palm' | 'olive', palette: 'jannah_sunset', tSec, seed })\` — 4 distinct low-poly tree styles
+     • \`sc.water({ x, y: 2, z, w, d, color: '#3B9AB2', tSec })\` — shimmering animated faceted water pool/river/oasis
+     • \`sc.mushaf({ cx: 0, cz: 0, baseY: 22, progress: p01, tSec })\` — open Mushaf on carved walnut rehal with light aura
+     • \`sc.beam({ cx, y: 20, cz, rBot: 95, rTop: 40, h: 420, color: '#FFE082', alpha: 0.36 })\` — volumetric light shaft from heaven
+     • \`sc.ring({ cx, y: 8, cz, r: 90 + p * 80, color: '#FFD66B', alpha: 1 - p })\` — expanding glowing 3D energy ring
+     • \`sc.poly3D({ pts: [[x1,y1,z1], [x2,y2,z2], [x3,y3,z3]], fill: '#FFF5DC' })\` — ANY custom 3D polygon (boat sails, hanging scale pans, banners, open book leaves, shields!)
+     • Finish with \`sc.render(ctx);\` and \`D.drawGoldenFireflies(ctx, { tSec, count: 24, cam });\`!
+   - **LIVE CHOREOGRAPHY EXAMPLES** (invent YOUR OWN unique 3D choreography for the user's exact topic!):
+     • *Deeds / Justice*: \`terrain='courtyard_marble'\` + tall \`sc.cylinder\` pillar + tilting balance bar (\`sc.box\` / \`sc.poly3D\`) where golden cubes drop onto the right pan and smoothly tip the scale down!
+     • *Storm / Tawakkul*: \`terrain='ocean_horizon'\` + crescent moon + rocking low-poly wooden boat (\`sc.box\` hull + \`sc.cylinder\` mast + \`sc.poly3D\` sunlit sail bobbing with \`Math.sin(tSec*2.5)*10\`) sailing toward a tall stone lighthouse & \`sc.beam\`!
+     • *Overcoming Hardship*: \`terrain='canyon_valley'\` + 7 golden bridge blocks (\`sc.box\`) dropping one-by-one across the chasm toward a glowing \`sc.arch\` on the far sunlit cliff!
+     • *House in Jannah / Prayer*: \`terrain='hills'\` + \`sc.pad\` + \`sc.wireframe\` blueprint -> walls, pillars, and \`sc.dome\` assembling piece-by-piece with \`back.out\` bounce!
 4. SIGNATURE @tanzil_quran CLEAN FLOATING 2-COLOR TYPOGRAPHY (NO DARK GLASS BOXES!):
    - Place each scene's caption strictly inside TikTok Safe Zone: \`top: 300px; left: 72px; width: 818px; text-align: center; z-index: 30;\`
-   - DO NOT wrap captions in a heavy black/glass rectangle! Let the bold typography float cleanly over the warm sunset/twilight sky with crisp shadow (\`text-shadow: 0 4px 20px rgba(16, 12, 28, 0.65)\`):
-     • Small tracked uppercase source / eyebrow tag (\`font-family:'ReelBody'; font-size:24px; letter-spacing:3px; color:rgba(255,240,200,0.92);\`, e.g. \`САХИХ МУСЛИМ 728\`)
-     • Bold ALL-CAPS Cyrillic headline (\`font-family:'ReelDisplay'; font-size:50px..58px; line-height:1.12; color:#FFFFFF;\`) highlighting the 1–2 key words in warm gold (\`<span style="color:#FFD66B">...</span>\`)!
-     • Optional short concise subtitle line below (\`font-family:'ReelBody'; font-size:26px; color:rgba(255,255,255,0.9);\`).
-5. Keep ALL TikTok 9:16 Safe Zones 100% intact: top \`y=0..290px\` pure sky only, captions inside \`y=300..615px, left:72px, width:818px\`, 2.5D isometric diorama centered cleanly in \`y=720..1420px\`, and \`.watermark\` at \`top: 1430px; left: 72px; width: 818px;\`!
+   - DO NOT wrap captions in a heavy black/glass rectangle! Float bold typography cleanly over the sky with crisp \`text-shadow: 0 4px 20px rgba(16, 12, 28, 0.68)\`:
+     • Small tracked uppercase source / eyebrow tag (\`font-family:'ReelBody'; font-size:24px; letter-spacing:3px; color:rgba(255,240,200,0.92);\`)
+     • Bold ALL-CAPS Cyrillic headline (\`font-family:'ReelDisplay'; font-size:48px..56px; line-height:1.12; color:#FFFFFF;\`) highlighting 1–2 key words in warm gold (\`<span style="color:#FFD66B">...</span>\`)!
+     • Short crisp subtitle below (\`font-family:'ReelBody'; font-size:26px; color:rgba(255,255,255,0.9);\`).
+5. Keep ALL TikTok 9:16 Safe Zones 100% intact: top \`y=0..290px\` pure sky only, captions inside \`y=300..615px, left:72px, width:818px\`, 2.5D 3D diorama centered cleanly in \`y=720..1420px\`, and \`.watermark\` at \`top: 1430px; left: 72px; width: 818px;\`!
 6. If Variant B (\`sabr_ik_canvas\`) is ALSO enabled, call BOTH \`renderDioramaAt(tl.time())\` AND \`renderActorsAt(tl.time())\` inside \`tl\`'s \`onUpdate\` callback!`;
 }
 
@@ -639,7 +632,7 @@ function buildUserPrompt(params: {
 Title / Theme: "${params.title}"
 Total Duration: ${params.totalDurationSec} seconds${
     params.cinemaStyle === "cinema_2_5d"
-      ? '\nVISUAL DEPTH: 2.5D LOW-POLY ISOMETRIC DIORAMA MODE (@tanzil_quran style) — load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate via window.Diorama25D (sunset/dawn/twilight hills, faceted trees, stone pad + stepping stones, glowing golden wireframes assembling into 3D golden structures, floating fireflies), and use clean floating 2-color white+gold typography with NO dark glass boxes!'
+      ? '\nVISUAL DEPTH: LIVE AI-CODED 2.5D LOW-POLY 3D ANIMATION (@tanzil_quran style) — load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate, and LIVE-CODE a DIFFERENT bespoke 3D scene per beat using Diorama25D.drawCustomSky + drawCustomTerrain + createScene(cam) (.box, .pyramid, .cylinder, .dome, .arch, .tree, .water, .beam, .ring, .wireframe, .poly3D) — ZERO canned presets! Use clean floating 2-color white+gold typography with NO dark glass boxes!'
       : ""
   }
 

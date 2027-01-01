@@ -482,7 +482,7 @@ function HyperFramesLiveStudioPage() {
               className="h-8 rounded-lg border border-purple-500/45 bg-background px-2.5 text-xs font-semibold text-purple-200"
             >
               <option value="standard_2d">🎨 Класически 2D</option>
-              <option value="cinema_2_5d">🏡 2.5D Диорама (@tanzil_quran)</option>
+              <option value="cinema_2_5d">🏡 2.5D На Живо (AI Low-Poly 3D)</option>
             </select>
 
             <select
