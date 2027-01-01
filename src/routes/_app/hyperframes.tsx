@@ -45,11 +45,11 @@ const STARTER_PROMPTS: Array<{
   cinemaStyle?: HyperFramesCinemaStyle;
 }> = [
   {
-    label: "🎬 2.5D Кино: Търпение и дуа",
+    label: "🏡 2.5D Диорама: Къща в Рая (@tanzil_quran)",
     prompt:
-      "Направи 1 кинематографично 2.5D видео за търпението в трудните моменти, тихата дуа през нощта и аята от Сура Аш-Шарх 94:5 с Вариант Б герой и 4-слоен паралакс.",
+      "Направи 1 стилно 2.5D Low-Poly Диорама видео (@tanzil_quran стил) за 12-те сунна ракята на ден, с които Аллах ти строи къща в Дженнета (Сахих Муслим 728): 2 преди Фаджр, 4 преди и 2 след Зухр, 2 след Магриб, 2 след Иша — златният план на къщата да се изгражда блок по блок с топъл залез и светулки.",
     mode: "dawah",
-    engine: "sabr_ik_canvas",
+    engine: "none",
     cinemaStyle: "cinema_2_5d",
   },
   {
@@ -89,9 +89,10 @@ const QUICK_REVISE_CHIPS: Array<{
   cinemaOverride?: HyperFramesCinemaStyle;
 }> = [
   {
-    label: "🎬 2.5D Кино режим",
+    label: "🏡 2.5D Диорама (@tanzil_quran)",
     instruction:
-      "Преобразувай всички сцени в 2.5D Кино режим с CSS 3D перспектива (1400px), 4 слоя дълбочина (.plane-far, .plane-mid, .plane-stage с 3D мраморен под на y=1380px, .plane-fg с боке) и плавна 60fps виртуална камера.",
+      "Преобразувай всички сцени в 2.5D Low-Poly Изометрична Диорама (@tanzil_quran стил) чрез window.Diorama25D с топъл залез/зора, хълмове, low-poly дървета, златна конструкция на сграда/Мусхаф/стълбове, светулки и чисти плаващи 2-цветни бяло-златни заглавия без тъмни кутии.",
+    engineOverride: "none",
     cinemaOverride: "cinema_2_5d",
   },
   {
@@ -481,7 +482,7 @@ function HyperFramesLiveStudioPage() {
               className="h-8 rounded-lg border border-purple-500/45 bg-background px-2.5 text-xs font-semibold text-purple-200"
             >
               <option value="standard_2d">🎨 Класически 2D</option>
-              <option value="cinema_2_5d">🎬 2.5D Кино (Паралакс)</option>
+              <option value="cinema_2_5d">🏡 2.5D Диорама (@tanzil_quran)</option>
             </select>
 
             <select

@@ -293,7 +293,7 @@ async function handleCreate() {
   const characterEngine = detectEngineFromPrompt(prompt, rawEngine);
   const rawCinema = (process.env.INPUT_CINEMA_STYLE || "").trim();
   const cinemaStyle: HyperFramesCinemaStyle =
-    rawCinema === "cinema_2_5d" || /2\.5\s*d|кино\s*режим|паралакс|parallax/i.test(prompt)
+    rawCinema === "cinema_2_5d" || /2\.5\s*d|диорама|diorama|tanzil|кино\s*режим|паралакс|parallax/i.test(prompt)
       ? "cinema_2_5d"
       : "standard_2d";
   const fps: 30 | 60 = Number(process.env.INPUT_FPS) === 30 ? 30 : 60;
@@ -481,7 +481,7 @@ async function handleRevise() {
       : detectEngineFromPrompt(instruction, meta.characterEngine);
   const explicitCinema = (process.env.INPUT_CINEMA_STYLE || "").trim();
   const nextCinema: HyperFramesCinemaStyle =
-    explicitCinema === "cinema_2_5d" || /2\.5\s*d|кино\s*режим|паралакс|parallax/i.test(instruction)
+    explicitCinema === "cinema_2_5d" || /2\.5\s*d|диорама|diorama|tanzil|кино\s*режим|паралакс|parallax/i.test(instruction)
       ? "cinema_2_5d"
       : explicitCinema === "standard_2d" && /класически\s*2d|обикновен\s*2d/i.test(instruction)
         ? "standard_2d"

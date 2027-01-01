@@ -199,12 +199,19 @@ export function validateHyperFramesHtml(params: {
   html: string;
   mode: SalafiInspectionMode;
   characterEngine?: HyperFramesCharacterEngine;
+  cinemaStyle?: HyperFramesCinemaStyle;
   scriptText: string;
 }): {
   salafiViolations: SalafiBeatViolation[];
   structuralErrors: string[];
 } {
-  const { html, mode, scriptText, characterEngine = "sabr_ik_canvas" } = params;
+  const {
+    html,
+    mode,
+    scriptText,
+    characterEngine = "sabr_ik_canvas",
+    cinemaStyle = "standard_2d",
+  } = params;
   // Normalize benign CSS/SVG/rig tokens that contain substrings like "face" or "portrait"
   const htmlForSalafiAudit = html
     .replace(/@font-face\b/gi, "@font_rule")
@@ -247,7 +254,18 @@ export function validateHyperFramesHtml(params: {
   if (!/\.\/gsap\.min\.js/i.test(html)) {
     structuralErrors.push('Must load local GSAP via <script src="./gsap.min.js"></script>.');
   }
-  if (/<svg[\s\S]*?<\/svg>/i.test(html) === false) {
+
+  if (cinemaStyle === "cinema_2_5d") {
+    if (!/\.\/diorama-25d-browser\.js/i.test(html)) {
+      structuralErrors.push('2.5D Diorama mode ("cinema_2_5d") must load <script src="./diorama-25d-browser.js"></script>.');
+    }
+    if (!/window\.Diorama25D|Diorama25D\./i.test(html)) {
+      structuralErrors.push('2.5D Diorama mode ("cinema_2_5d") must render low-poly 2.5D isometric scenes using window.Diorama25D inside the GSAP timeline onUpdate callback.');
+    }
+    if (!/<canvas\b/i.test(html)) {
+      structuralErrors.push('2.5D Diorama mode ("cinema_2_5d") must include a 1080x1920 <canvas id="diorama-25d-canvas"> layer.');
+    }
+  } else if (/<svg[\s\S]*?<\/svg>/i.test(html) === false) {
     structuralErrors.push("Composition must include rich custom inline <svg> artwork (not text-only slides).");
   }
 
@@ -442,25 +460,55 @@ function buildCinemaStylePromptBlock(cinemaStyle: HyperFramesCinemaStyle): strin
 - Crisp layered 2D SVG worlds with smooth parallax pans, atmospheric light beams, and marble floor horizon at y=1380px.`;
   }
 
-  return `VISUAL DEPTH MODE: 2.5D CINEMA PARALLAX MODE (TRUE MULTI-PLANE CSS 3D DEPTH + VIRTUAL CAMERA AT 60FPS!)
-You MUST engineer EVERY scene with unmistakable theatrical 2.5D Cinema depth using CSS 3D perspective + 4 separated Z-depth parallax planes animated smoothly via GSAP tl.fromTo(...):
-1. Wrap each scene's artwork inside a 3D perspective viewport (keep captions OUTSIDE the 3D camera rig at z-index: 30 so text stays razor-sharp and locked inside top: 295..615px!):
-   .cinema-viewport { position:absolute; inset:0; perspective:1400px; overflow:hidden; z-index:10; }
-   .camera-rig { position:absolute; inset:0; transform-style:preserve-3d; transform-origin:540px 1040px; }
-2. Build 4 TRUE Z-DEPTH LAYERS inside .camera-rig on EVERY scene:
-   • Layer 1 — FAR SKY / CELESTIAL PLANE (.plane-far): transform: translateZ(-360px) scale(1.28);
-     Deep obsidian/emerald night sky, distant starfield/nebula, faint horizon domes/minarets/mountains — drifts slowest!
-   • Layer 2 — MID ARCHITECTURAL PLANE (.plane-mid): transform: translateZ(-140px) scale(1.12);
-     Layered Andalusian/Ottoman arches, vaulted colonnades, carved mashrabiya latticework, glowing volumetric god-rays, hanging brass lanterns (strictly BELOW y=650px!) with soft atmospheric depth-fog gradient separating Far from Mid!
-   • Layer 3 — 3D PERSPECTIVE MARBLE FLOOR + FOCAL STAGE (.plane-stage): transform: translateZ(0px);
-     Include a dramatic 3D receding reflective marble floor plane meeting the exact horizon at y=1380px (drawn with vanishing-point perspective tile lines + golden rim glow + soft mirror reflection directly beneath the hero/object!).
-   • Layer 4 — FOREGROUND SHALLOW DEPTH-OF-FIELD BOKEH (.plane-fg): transform: translateZ(170px) scale(0.88); filter: blur(3.5px); opacity: 0.72; pointer-events: none;
-     Softly blurred foreground framing arch pillars at the outer left/bottom-left edges + warm golden floating bokeh orbs drifting FASTER across the camera to sell rich 2.5D cinema parallax!
-3. ANIMATE THE 2.5D VIRTUAL CAMERA ON EVERY SCENE WITH GSAP tl.fromTo(...):
-   - Smooth cinema dolly-in + subtle 3D parallax pan/yaw across each scene's duration:
-     e.g. tl.fromTo('#scene-0 .camera-rig', { scale: 1.0, x: -16, rotateY: -2.0, rotateX: 0.8 }, { scale: 1.055, x: 16, rotateY: 2.0, rotateX: -0.6, duration: d, ease: 'sine.inOut' }, start);
-   - Also animate .plane-fg drifting 2.2x further horizontally than .plane-far for unmistakable 2.5D cinema parallax!
-4. Keep ALL TikTok 9:16 Safe Zones 100% intact: top y=0..290px stays pure dark sky, captions stay outside .camera-rig at top: 295..615px left: 72px width: 818px z-index: 30, Sabr 2D IK hero stands at floorY=1380 x=470 on #sabr-actor-canvas (z-index: 20), and .watermark stays at top: 1430px!`;
+  return `VISUAL DEPTH MODE: 2.5D LOW-POLY ISOMETRIC DIORAMA MODE (@tanzil_quran STYLE AT 60FPS!)
+You MUST render EVERY scene as a breathtaking stylized low-poly 2.5D isometric diorama using the studio's deterministic local engine \`./diorama-25d-browser.js\` (\`window.Diorama25D\`):
+1. Load the local 2.5D Diorama engine in \`<head>\` right after \`gsap.min.js\`:
+   \`<script src="./diorama-25d-browser.js"></script>\`
+2. Place ONE full-bleed 1080×1920 diorama \`<canvas>\` at z-index: 10 inside \`#stage\` (behind captions at z-index: 30, and behind \`#sabr-actor-canvas\` at z-index: 20 if Variant B is active):
+   \`<canvas id="diorama-25d-canvas" width="1080" height="1920" style="position:absolute;inset:0;width:1080px;height:1920px;z-index:10;"></canvas>\`
+3. Drive \`window.Diorama25D\` deterministically inside the GSAP timeline's \`onUpdate\` hook for EVERY scene (with smooth 60fps virtual camera dolly, subtle 3D orbit yaw, parallax hills/dunes, low-poly faceted trees, stone foundation pad + stepping stones, glowing golden 3D wireframe blueprints assembling piece-by-piece into flat-shaded golden architecture, and floating golden firefly particles!):
+   EXACT WORKING PATTERN:
+   \`\`\`js
+   const dioCanvas = document.getElementById('diorama-25d-canvas');
+   const dioCtx = dioCanvas.getContext('2d');
+   // Available presets: 'jannah_house' | 'mushaf_sanctuary' | 'pillars_steps' | 'olive_grove' | 'scholar_library'
+   // Available palettes (NEVER pitch-black!): 'jannah_sunset' | 'golden_dawn' | 'emerald_twilight' | 'desert_dusk' | 'scholar_warmth' | 'fajr_serenity'
+   const DIORAMA_SCENES = [
+     { start: 0, end: 3.5, preset: 'jannah_house', paletteId: 'jannah_sunset', buildFrom: 0.05, buildTo: 0.35 },
+     { start: 3.5, end: 7.0, preset: 'jannah_house', paletteId: 'jannah_sunset', buildFrom: 0.35, buildTo: 0.78 },
+     { start: 7.0, end: 10.5, preset: 'jannah_house', paletteId: 'golden_dawn', buildFrom: 0.78, buildTo: 1.0 },
+   ];
+   function renderDioramaAt(t) {
+     if (!window.Diorama25D) return;
+     const sc = DIORAMA_SCENES.find(s => t >= s.start && t < s.end) || DIORAMA_SCENES[DIORAMA_SCENES.length - 1];
+     const dur = Math.max(0.1, sc.end - sc.start);
+     const localT = Math.max(0, t - sc.start);
+     const p = Math.max(0, Math.min(1, localT / dur));
+     const buildP = sc.buildFrom !== undefined ? sc.buildFrom + (sc.buildTo - sc.buildFrom) * p : p;
+     window.Diorama25D.renderCompleteDioramaScene(dioCtx, {
+       preset: sc.preset,
+       paletteId: sc.paletteId,
+       progress01: buildP,
+       tSec: t,
+       cam: {
+         panX: Math.sin(t * 0.45) * 22,
+         panY: Math.cos(t * 0.35) * 8,
+         zoom: 1.12 + p * 0.11,
+         yaw: (p - 0.5) * 0.16,
+       },
+     });
+   }
+   \`\`\`
+   - For multi-beat stories (e.g. building a house in Jannah, climbing levels of iman, seeking knowledge, Quran reflection), either progress \`buildFrom -> buildTo\` smoothly across consecutive scenes of the same world OR transition cleanly across presets (\`jannah_house\`, \`pillars_steps\`, \`mushaf_sanctuary\`, \`scholar_library\`, \`olive_grove\`) and rich atmospheric palettes (\`jannah_sunset\`, \`golden_dawn\`, \`emerald_twilight\`, \`desert_dusk\`, \`scholar_warmth\`, \`fajr_serenity\`)!
+   - You can ALSO layer custom 3D isometric blocks (\`Diorama25D.drawIsoBox\`), glowing wireframes (\`Diorama25D.drawWireframeBox\`), domes (\`Diorama25D.drawIsoDome\`), or faceted trees (\`Diorama25D.drawLowPolyTree\`) directly on \`dioCtx\` for bespoke visual metaphors!
+4. SIGNATURE @tanzil_quran CLEAN FLOATING 2-COLOR TYPOGRAPHY (NO DARK GLASS BOXES!):
+   - Place each scene's caption strictly inside TikTok Safe Zone: \`top: 300px; left: 72px; width: 818px; text-align: center; z-index: 30;\`
+   - DO NOT wrap captions in a heavy black/glass rectangle! Let the bold typography float cleanly over the warm sunset/twilight sky with crisp shadow (\`text-shadow: 0 4px 20px rgba(16, 12, 28, 0.65)\`):
+     • Small tracked uppercase source / eyebrow tag (\`font-family:'ReelBody'; font-size:24px; letter-spacing:3px; color:rgba(255,240,200,0.92);\`, e.g. \`САХИХ МУСЛИМ 728\`)
+     • Bold ALL-CAPS Cyrillic headline (\`font-family:'ReelDisplay'; font-size:50px..58px; line-height:1.12; color:#FFFFFF;\`) highlighting the 1–2 key words in warm gold (\`<span style="color:#FFD66B">...</span>\`)!
+     • Optional short concise subtitle line below (\`font-family:'ReelBody'; font-size:26px; color:rgba(255,255,255,0.9);\`).
+5. Keep ALL TikTok 9:16 Safe Zones 100% intact: top \`y=0..290px\` pure sky only, captions inside \`y=300..615px, left:72px, width:818px\`, 2.5D isometric diorama centered cleanly in \`y=720..1420px\`, and \`.watermark\` at \`top: 1430px; left: 72px; width: 818px;\`!
+6. If Variant B (\`sabr_ik_canvas\`) is ALSO enabled, call BOTH \`renderDioramaAt(tl.time())\` AND \`renderActorsAt(tl.time())\` inside \`tl\`'s \`onUpdate\` callback!`;
 }
 
 function buildHyperFramesSystemPrompt(params: {
@@ -479,11 +527,15 @@ function buildHyperFramesSystemPrompt(params: {
 - ZERO tasbih / prayer beads / misbaha.
 - ZERO Aladdin / genie magic oil lamps (ONLY authentic hanging geometric brass mosque lanterns / qandils).
 - ZERO musical instruments, notes, crosses, evil-eye/nazar, zodiac/occult symbols.
-- USE rich, museum-grade inanimate Islamic backdrops: Andalusian/Ottoman marble arches, glowing brass lanterns (placed BELOW y=650px — NEVER overlapping the top caption band!), 8/12-point Islamic girih star geometry with SVG pathLength="100" draw-on, open parchment Mushaf on carved walnut rehal, starry obsidian night sky, volumetric dawn light shafts, reflective courtyard marble floor at y=1380px.
+- ${
+          cinemaStyle === "cinema_2_5d"
+            ? "USE warm stylized 2.5D low-poly isometric worlds via window.Diorama25D (sunset/dawn/twilight skies, rolling hills, faceted trees, stone pads, glowing golden wireframes assembling into 3D houses/domes/pillars/Mushaf/libraries, floating golden fireflies — ZERO birds or animals!)."
+            : "USE rich, museum-grade inanimate Islamic backdrops: Andalusian/Ottoman marble arches, glowing brass lanterns (placed BELOW y=650px — NEVER overlapping the top caption band!), 8/12-point Islamic girih star geometry with SVG pathLength=\"100\" draw-on, open parchment Mushaf on carved walnut rehal, starry obsidian night sky, volumetric dawn light shafts, reflective courtyard marble floor at y=1380px."
+        }
 - Subtle safe-zone watermark: place ".watermark" at **top: 1430px; left: 72px; width: 818px; text-align: center;** (strictly ABOVE TikTok's bottom UI at y >= 1480px — NEVER at y=1690px!): "${watermark}" in small tracked uppercase gold (opacity 0.62).`
       : `STRICT 100% SECULAR COMMERCIAL VISUAL RULES (NUR PAZAR):
 - ZERO religious imagery, mosques, arches, crescents, Arabic calligraphy, or religious words.
-- Modern luxury editorial e-commerce motion graphics: glassmorphism cards, golden amber/emerald bokeh, abstract scent waves, crisp Bulgarian product typography, clean geometric accents.
+- Modern luxury editorial e-commerce motion graphics: clean cards, golden amber/emerald bokeh, abstract scent waves, crisp Bulgarian product typography, clean geometric accents.
 - Subtle safe-zone watermark: place ".watermark" at **top: 1430px; left: 72px; width: 818px; text-align: center;** (strictly ABOVE TikTok's bottom UI at y >= 1480px!): "${watermark}".`;
 
   return `You are an elite Motion Graphics Art Director & HyperFrames Engineer creating a breathtaking 1080×1920 vertical (9:16) TikTok Reel in a SINGLE standalone HTML file for HeyGen HyperFrames.
@@ -498,7 +550,7 @@ HYPERFRAMES TECHNICAL CONTRACT (EVERY SINGLE RULE IS MANDATORY):
    @font-face { font-family: 'ReelSerif'; src: url('./PlayfairDisplay-SemiBoldItalic.ttf') format('truetype'); font-weight: 600; }
    @font-face { font-family: 'ReelBody'; src: url('./Montserrat-SemiBold.ttf') format('truetype'); font-weight: 600; }
 3. Exact root container:
-   body { margin: 0; padding: 0; width: 1080px; height: 1920px; overflow: hidden; background: #060B14; }
+   body { margin: 0; padding: 0; width: 1080px; height: 1920px; overflow: hidden; background: ${cinemaStyle === "cinema_2_5d" ? "#2E294E" : "#060B14"}; }
    <div id="stage" data-composition-id="main" data-start="0" data-width="1080" data-height="1920" data-duration="TOTAL_SECONDS" style="position:relative;width:1080px;height:1920px;overflow:hidden;">
 4. Place a persistent full-bleed animated background layer inside #stage with position:absolute; inset:0;.
 5. Each scene is a contiguous timed clip inside #stage:
@@ -514,16 +566,24 @@ HYPERFRAMES TECHNICAL CONTRACT (EVERY SINGLE RULE IS MANDATORY):
 7. TIKTOK 9:16 STRICT SAFE ZONE & ZERO-COLLISION BANDS (CRITICAL — ENFORCED BY VALIDATOR!):
    TikTok covers 3 danger zones on a 1080×1920 phone screen:
    • TOP DANGER ZONE (y = 0 .. 290px): Phone status bar + "Following | For You | Search 🔍" + TikTok's "Find related content" Search bar!
-     -> Put ZERO text, ZERO eyebrow badges, ZERO hanging lanterns, ZERO rahles, ZERO decorative headers above y = 290px! Only pure dark atmospheric sky/gradient!
+     -> Put ZERO text, ZERO eyebrow badges, ZERO hanging lanterns, ZERO rahles, ZERO decorative headers above y = 290px! Only pure atmospheric sky/gradient!
    • RIGHT DANGER ZONE (x = 900 .. 1080px): TikTok Profile Avatar + Like + Comment + Bookmark + Share buttons!
      -> Keep ALL text boxes, quote cards, AND focal hero/objects strictly inside x = 72px .. 890px (left: 72px; width: 818px;, leaving a full 190px right margin!).
    • BOTTOM DANGER ZONE (y = 1480 .. 1920px): TikTok @username, description caption, hashtags, sound bar, and bottom navigation bar!
-     -> Put ZERO text, ZERO badges, ZERO watermark, ZERO hero feet below y = 1470px! Only pure dark marble floor fade/vignette!
+     -> Put ZERO text, ZERO badges, ZERO watermark, ZERO hero feet below y = 1470px! Only pure floor fade/vignette!
    USE THESE EXACT NON-OVERLAPPING VERTICAL BANDS:
    - Band 1 — Bulgarian Caption Band (top: 295px to 615px, left: 72px, width: 818px, z-index: 30):
-     Eyebrow tag + bold high-contrast Cyrillic headline/quote card (max 3–4 readable lines, 38–44px font-size, dark glass backdrop so text pops cleanly). NEVER place any SVG lantern, rahle, or prop inside y = 0..640px!
+     ${
+       cinemaStyle === "cinema_2_5d"
+         ? "Floating clean @tanzil_quran 2-color typography directly over the sunset/twilight sky (NO dark glass rectangle!): tracked uppercase gold eyebrow/source + bold ALL-CAPS white & gold (#FFD66B) Cyrillic headline (46–56px, crisp text-shadow) + concise subtitle."
+         : "Eyebrow tag + bold high-contrast Cyrillic headline/quote card (max 3–4 readable lines, 38–44px font-size, dark glass backdrop so text pops cleanly). NEVER place any SVG lantern, rahle, or prop inside y = 0..640px!"
+     }
    - Band 2 — Visual Stage & Hero Band (y = 650px to 1380px, x = 72..890px, z-index: 10..20):
-     Architectural arches, glowing lanterns (hanging starting BELOW y = 650px!), sacred geometry, Mushaf on rehal, and the hero standing solidly on the marble floor at y = 1380px (centered around x = 470px).
+     ${
+       cinemaStyle === "cinema_2_5d"
+         ? "Live 60fps window.Diorama25D low-poly 2.5D isometric world (rolling hills, faceted trees, stone foundation pad, glowing golden wireframes & assembling 3D structures, floating fireflies)."
+         : "Architectural arches, glowing lanterns (hanging starting BELOW y = 650px!), sacred geometry, Mushaf on rehal, and the hero standing solidly on the marble floor at y = 1380px (centered around x = 470px)."
+     }
    - Band 3 — Safe Watermark Band (top: 1430px, left: 72px, width: 818px):
      Subtle "${watermark}" strictly above y = 1480px.
    - NEVER abbreviate or mangle Bulgarian text — keep exact Cyrillic spelling from the beats.
@@ -535,8 +595,12 @@ ${buildCharacterEnginePromptBlock(characterEngine, mode)}
 ${complianceBlock}
 
 VISUAL QUALITY BAR & MULTI-SCENE SCALABILITY (UNLIMITED SCENES):
-- Studio-grade obsidian-emerald-midnight layered gradients, warm volumetric light rays, crisp multi-layered inline SVGs with gold metallic linearGradients, glowing dust motes animated via GSAP fromTo, architectural marble floor at y=1380px, smooth power3.out entrances, continuous floating/breathing mid-scene motion, and clean fade transitions between scenes.
-- When there are many scenes (e.g. 6 to 25+ scenes for a full in-depth explanation), keep the HTML/JS clean, modular, and concise: put shared SVG <defs> gradients in a single hidden <svg width="0" height="0"> once, use clean CSS utility classes for captions/badges, and animate all scenes cleanly in a loop or structured timeline so EVERY single scene is distinct, visually rich, and never truncated!`;
+- ${
+    cinemaStyle === "cinema_2_5d"
+      ? "Stylized @tanzil_quran low-poly 2.5D isometric diorama aesthetics: warm atmospheric sunset/dawn/twilight palettes, smooth 60fps virtual camera dolly/orbit, piece-by-piece golden architectural assembly, floating firefly orbs, and razor-sharp floating 2-color Cyrillic headlines!"
+      : "Studio-grade obsidian-emerald-midnight layered gradients, warm volumetric light rays, crisp multi-layered inline SVGs with gold metallic linearGradients, glowing dust motes animated via GSAP fromTo, architectural marble floor at y=1380px, smooth power3.out entrances, continuous floating/breathing mid-scene motion, and clean fade transitions between scenes."
+  }
+- When there are many scenes (e.g. 6 to 25+ scenes for a full in-depth explanation), keep the HTML/JS clean, modular, and concise so EVERY single scene is distinct, visually rich, and never truncated!`;
 }
 
 function buildUserPrompt(params: {
@@ -575,16 +639,20 @@ function buildUserPrompt(params: {
 Title / Theme: "${params.title}"
 Total Duration: ${params.totalDurationSec} seconds${
     params.cinemaStyle === "cinema_2_5d"
-      ? "\nVISUAL DEPTH: 2.5D CINEMA MODE — use CSS 3D perspective (1400px), 4 separated Z-depth parallax planes (.plane-far, .plane-mid, .plane-stage with 3D perspective marble floor at y=1380px, .plane-fg with DoF blur bokeh), and smooth 60fps GSAP virtual dolly + parallax camera movement on EVERY scene!"
+      ? '\nVISUAL DEPTH: 2.5D LOW-POLY ISOMETRIC DIORAMA MODE (@tanzil_quran style) — load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate via window.Diorama25D (sunset/dawn/twilight hills, faceted trees, stone pad + stepping stones, glowing golden wireframes assembling into 3D golden structures, floating fireflies), and use clean floating 2-color white+gold typography with NO dark glass boxes!'
       : ""
   }
 
-Exact Timed Scenes (invent a DISTINCT, bespoke inline SVG environment for EACH scene that literally illustrates its Bulgarian sentence, with a visible architectural floor at y=1380px on scenes where allowCharacter=true):
+Exact Timed Scenes (make EVERY scene visually distinct and tied directly to its Bulgarian sentence):
 ${beatsDesc}
 
 Remember:
 - Exact root: <div id="stage" data-composition-id="main" data-start="0" data-width="1080" data-height="1920" data-duration="${params.totalDurationSec}">
 - Load local <script src="./gsap.min.js"></script>${
+    params.cinemaStyle === "cinema_2_5d"
+      ? '\n- Load local <script src="./diorama-25d-browser.js"></script> and render window.Diorama25D onto <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate!'
+      : ""
+  }${
     params.characterEngine === "sabr_ik_canvas"
       ? '\n- Load local <script src="./sabr-rig-browser.js"></script> and render the real Sabr 2D IK character on <canvas id="sabr-actor-canvas" width="1080" height="1920"> inside tl onUpdate with floorY: 1380 and x around 470!'
       : params.characterEngine === "svg_rig"
@@ -594,9 +662,9 @@ Remember:
 - Register window.__timelines.main = tl with paused: true
 - Use ONLY tl.fromTo(...) and tl.to(...) (NO tl.from)
 - STRICT TIKTOK SAFE ZONES (NO HIDDEN ELEMENTS!):
-  • Top y=0..290px: 100% EMPTY atmospheric background (clear of TikTok Search bar & header — NO captions, NO eyebrows, NO hanging lanterns or rahles here!)
+  • Top y=0..290px: 100% EMPTY atmospheric sky (clear of TikTok Search bar & header!)
   • Captions band: top: 295px..615px, left: 72px, width: 818px (right edge <= 890px, clear of TikTok right buttons!), z-index: 30
-  • Visual artwork & hero band: y=650px..1380px, x=72..890px, marble floor horizon at y=1380px
+  • Visual artwork band: y=650px..1380px, x=72..890px
   • Watermark (.watermark): top: 1430px, left: 72px, width: 818px (strictly ABOVE TikTok's bottom UI at y >= 1480px!)
 - Output ONLY the complete standalone <!DOCTYPE html>...</html> document.`;
 }
@@ -679,11 +747,52 @@ async function ensureSabrRigBrowserBundle(repoRoot: string): Promise<string> {
   return outPath;
 }
 
+/**
+ * Ensures the browser bundle `hyperframes-engine/dist/diorama-25d-browser.js` exists and is up-to-date
+ * with `src/lib/diorama-25d-engine.ts` (`window.Diorama25D`).
+ */
+async function ensureDiorama25DBrowserBundle(repoRoot: string): Promise<string> {
+  const path = await import("node:path");
+  const fs = (await import("node:fs")).promises;
+
+  const srcPath = path.join(repoRoot, "src", "lib", "diorama-25d-engine.ts");
+  const distDir = path.join(repoRoot, "hyperframes-engine", "dist");
+  const outPath = path.join(distDir, "diorama-25d-browser.js");
+
+  let needsRebuild = true;
+  try {
+    const [srcStat, outStat] = await Promise.all([fs.stat(srcPath), fs.stat(outPath)]);
+    if (outStat.size > 8_000 && outStat.mtimeMs >= srcStat.mtimeMs) {
+      needsRebuild = false;
+    }
+  } catch {
+    needsRebuild = true;
+  }
+
+  if (needsRebuild) {
+    const ts = await import("typescript");
+    const src = await fs.readFile(srcPath, "utf-8");
+    const transpiled = ts.transpileModule(src, {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        removeComments: true,
+      },
+    });
+    const iife = `(function(global){ var exports = {};\n${transpiled.outputText}\nglobal.Diorama25D = exports; })(window);\n`;
+    await fs.mkdir(distDir, { recursive: true });
+    await fs.writeFile(outPath, iife, "utf-8");
+  }
+
+  return outPath;
+}
+
 async function prepareWorkDirAssets(params: {
   repoRoot: string;
   engineDir: string;
   workDir: string;
   characterEngine: HyperFramesCharacterEngine;
+  cinemaStyle?: HyperFramesCinemaStyle;
 }): Promise<void> {
   const path = await import("node:path");
   const fs = (await import("node:fs")).promises;
@@ -695,6 +804,11 @@ async function prepareWorkDirAssets(params: {
   if (params.characterEngine === "sabr_ik_canvas") {
     const rigBundlePath = await ensureSabrRigBrowserBundle(params.repoRoot);
     await fs.copyFile(rigBundlePath, path.join(params.workDir, "sabr-rig-browser.js"));
+  }
+
+  if (params.cinemaStyle === "cinema_2_5d") {
+    const dioramaBundlePath = await ensureDiorama25DBrowserBundle(params.repoRoot);
+    await fs.copyFile(dioramaBundlePath, path.join(params.workDir, "diorama-25d-browser.js"));
   }
 
   const fontFiles = [
@@ -1033,6 +1147,7 @@ async function auditRepairAndRenderHtml(params: {
       html: currentHtml,
       mode: params.mode,
       characterEngine: params.characterEngine,
+      cinemaStyle: params.cinemaStyle,
       scriptText: params.scriptText,
     });
 
@@ -1345,7 +1460,7 @@ export async function generateAndRenderHyperFramesLiveVideo(
     req.workDir ??
     path.join(os.tmpdir(), `hyperframes_live_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
 
-  await prepareWorkDirAssets({ repoRoot, engineDir, workDir, characterEngine });
+  await prepareWorkDirAssets({ repoRoot, engineDir, workDir, characterEngine, cinemaStyle });
 
   // Synthesize studio Bulgarian voiceover FIRST so every scene matches the EXACT spoken duration!
   let beats = rawBeats;
@@ -1448,7 +1563,9 @@ export async function editHyperFramesLiveVideo(
   const characterEngine: HyperFramesCharacterEngine = req.characterEngine ?? "sabr_ik_canvas";
   const inferredCinemaStyle: HyperFramesCinemaStyle =
     req.cinemaStyle ??
-    (/2\.5\s*d|кино\s*режим|паралакс|parallax|cinema_2_5d/i.test(req.instruction) ? "cinema_2_5d" : "standard_2d");
+    (/2\.5\s*d|диорама|diorama|tanzil|кино\s*режим|паралакс|parallax|cinema_2_5d/i.test(req.instruction)
+      ? "cinema_2_5d"
+      : "standard_2d");
   const fps = req.fps ?? 60;
   const quality = req.quality ?? "looks";
   const watermark = req.watermark ?? (mode === "dawah" ? "@ORHAN.ISLAM" : "NURPAZAR.COM");
@@ -1466,7 +1583,7 @@ export async function editHyperFramesLiveVideo(
     req.workDir ??
     path.join(os.tmpdir(), `hyperframes_edit_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
 
-  await prepareWorkDirAssets({ repoRoot, engineDir, workDir, characterEngine });
+  await prepareWorkDirAssets({ repoRoot, engineDir, workDir, characterEngine, cinemaStyle: inferredCinemaStyle });
 
   // Preserve existing narration.mp3 OR synthesize voiceover if the original slot was silent!
   let audioMp3Path: string | undefined;
@@ -1529,10 +1646,10 @@ export async function editHyperFramesLiveVideo(
 Target characterEngine: "${characterEngine}" (keep or convert the hero layer to match this characterEngine!).
 Target cinemaStyle: "${inferredCinemaStyle}"${
       inferredCinemaStyle === "cinema_2_5d"
-        ? " (convert scenes to 2.5D CINEMA PARALLAX MODE with CSS 3D perspective 1400px, 4 Z-depth planes .plane-far/.plane-mid/.plane-stage/.plane-fg, 3D perspective marble floor at y=1380px, and smooth GSAP virtual dolly camera!)"
+        ? ' (convert scenes to 2.5D LOW-POLY ISOMETRIC DIORAMA MODE @tanzil_quran style: load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate via window.Diorama25D with warm sunset/dawn hills, faceted trees, stone pad, glowing golden wireframes assembling into 3D structures, fireflies, and clean floating 2-color white+gold typography with NO dark glass boxes!)'
         : ""
     }.
-Keep ALL HyperFrames technical rules, Salafi Halal guardrails, and STRICT TikTok 9:16 safe zones (top >= 295px for captions, left: 72px width: 818px, floorY: 1380, .watermark top: 1430px) intact.${timingUpdateNote}
+Keep ALL HyperFrames technical rules, Salafi Halal guardrails, and STRICT TikTok 9:16 safe zones (top >= 295px for captions, left: 72px width: 818px, .watermark top: 1430px) intact.${timingUpdateNote}
 Return ONLY the complete updated <!DOCTYPE html>...</html> document.
 
 USER EDIT REQUEST:
