@@ -1,0 +1,181 @@
+name: Nur HyperFrames AI Chat & Unlimited Approval Slots
+
+run-name: "🤖 HyperFrames AI (${{ github.event.inputs.action || 'create' }}) — ${{ github.event.inputs.slot_id || github.event.inputs.prompt || 'Ново видео' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Действие (create / revise / approve_upload)"
+        required: true
+        default: "create"
+        type: choice
+        options:
+          - create
+          - revise
+          - approve_upload
+      prompt:
+        description: "Какви видеа да направи AI (за create)"
+        required: false
+        default: ""
+        type: string
+      slot_id:
+        description: "ID на слота (за revise / approve_upload)"
+        required: false
+        default: ""
+        type: string
+      instruction:
+        description: "Какво да поправи AI в това видео (за revise)"
+        required: false
+        default: ""
+        type: string
+      mode:
+        description: "Режим (dawah / commercial_ad)"
+        required: false
+        default: "dawah"
+        type: choice
+        options:
+          - dawah
+          - commercial_ad
+      character_engine:
+        description: "Герой (sabr_ik_canvas = Вариант Б, svg_rig = Вариант А, none = Без герой)"
+        required: false
+        default: "sabr_ik_canvas"
+        type: choice
+        options:
+          - sabr_ik_canvas
+          - svg_rig
+          - none
+      fps:
+        description: "FPS (30 или 60)"
+        required: false
+        default: "30"
+        type: choice
+        options:
+          - "30"
+          - "60"
+      duration:
+        description: "Продължителност на видео (секунди)"
+        required: false
+        default: "10.5"
+        type: string
+      count:
+        description: "Брой видеа (1..20)"
+        required: false
+        default: "1"
+        type: string
+      post_mode:
+        description: "TikTok режим при одобрение (DIRECT_POST / SELF_ONLY / MEDIA_UPLOAD)"
+        required: false
+        default: "DIRECT_POST"
+        type: choice
+        options:
+          - DIRECT_POST
+          - SELF_ONLY
+          - MEDIA_UPLOAD
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  hyperframes-chat-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Cache root Node modules
+        id: cache-root-nm
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nur-node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+
+      - name: Install root Node dependencies
+        if: steps.cache-root-nm.outputs.cache-hit != 'true'
+        run: npm install --no-audit --no-fund
+
+      - name: Cache HyperFrames engine & headless Chrome
+        id: cache-hf
+        if: github.event.inputs.action != 'approve_upload'
+        uses: actions/cache@v4
+        with:
+          path: |
+            hyperframes-engine/node_modules
+            ~/.cache/hyperframes
+          key: nur-hyperframes-v1-${{ runner.os }}-node22-${{ hashFiles('hyperframes-engine/package-lock.json') }}
+
+      - name: Install FFmpeg, Fonts & HyperFrames engine
+        if: github.event.inputs.action != 'approve_upload'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg unzip fontconfig
+          sudo mkdir -p /usr/local/share/fonts/nur-studio
+          sudo cp -f public/fonts/*.ttf /usr/local/share/fonts/nur-studio/ || true
+          sudo fc-cache -f
+          if [ ! -d hyperframes-engine/node_modules ]; then
+            npm --prefix hyperframes-engine install --no-audit --no-fund
+          fi
+          npx --prefix hyperframes-engine hyperframes browser ensure
+
+      - name: Setup Python Playwright for TikTok Upload (approve_upload only)
+        if: github.event.inputs.action == 'approve_upload'
+        run: |
+          python3 -m venv "$HOME/.nur-py-venv"
+          "$HOME/.nur-py-venv/bin/pip" install --quiet fastapi uvicorn pydantic playwright
+          echo "$HOME/.nur-py-venv/bin" >> "$GITHUB_PATH"
+          if [ ! -x /usr/bin/google-chrome ] && [ ! -x /opt/google/chrome/chrome ]; then
+            "$HOME/.nur-py-venv/bin/python3" -m playwright install --with-deps chrome
+          fi
+
+      - name: Execute HyperFrames AI Chat Action
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TIKTOK_COOKIES_TXT: ${{ secrets.TIKTOK_COOKIES_TXT }}
+          TIKTOK_COOKIES_BASE64: ${{ secrets.TIKTOK_COOKIES_BASE64 }}
+          UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
+          UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
+          INPUT_ACTION: ${{ github.event.inputs.action || 'create' }}
+          INPUT_PROMPT: ${{ github.event.inputs.prompt }}
+          INPUT_SLOT_ID: ${{ github.event.inputs.slot_id }}
+          INPUT_INSTRUCTION: ${{ github.event.inputs.instruction }}
+          INPUT_MODE: ${{ github.event.inputs.mode || 'dawah' }}
+          INPUT_CHARACTER_ENGINE: ${{ github.event.inputs.character_engine || 'sabr_ik_canvas' }}
+          INPUT_FPS: ${{ github.event.inputs.fps || '30' }}
+          INPUT_DURATION: ${{ github.event.inputs.duration || '10.5' }}
+          INPUT_COUNT: ${{ github.event.inputs.count || '1' }}
+          INPUT_POST_MODE: ${{ github.event.inputs.post_mode || 'DIRECT_POST' }}
+        run: |
+          UVICORN_PID=""
+          cleanup_daemon() {
+            if [ -n "$UVICORN_PID" ]; then kill "$UVICORN_PID" 2>/dev/null || true; fi
+            pkill -f "uvicorn tiktok_uploader_api" 2>/dev/null || true
+          }
+          trap cleanup_daemon EXIT
+          if [ "$INPUT_ACTION" = "approve_upload" ] && { [ -n "$TIKTOK_COOKIES_TXT" ] || [ -n "$TIKTOK_COOKIES_BASE64" ]; }; then
+            python3 -m uvicorn tiktok_uploader_api:app --app-dir scripts --host 127.0.0.1 --port 8787 </dev/null >/tmp/tiktok_api.log 2>&1 &
+            UVICORN_PID=$!
+            for i in 1 2 3 4 5 6 7 8; do
+              if curl -sf http://127.0.0.1:8787/health >/dev/null 2>&1; then break; fi
+              sleep 1
+            done
+          fi
+          npx tsx scripts/run-github-hyperframes.ts
+
+      - name: Upload HyperFrames Artifact Backup
+        if: always() && github.event.inputs.action != 'approve_upload'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-hyperframes-${{ github.run_number }}
+          path: hyperframes_artifacts/*
+          retention-days: 14
+          if-no-files-found: ignore

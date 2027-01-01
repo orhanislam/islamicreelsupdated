@@ -1,0 +1,577 @@
+/**
+ * GitHub Actions Runner for the Unified Static Control Panel (HF Space / GitHub Pages)
+ *
+ * Powers 3 actions directly from the user's phone panel using unlimited GitHub Releases (`hf-slot-*`):
+ *   1. `create`         — AI Chatbot plans 1..N Bulgarian videos from user prompt, renders each with
+ *                         HyperFrames Live (default Variant B: Sabr 2D IK), saves MP4 + thumbnail +
+ *                         3x3 contact sheet + index.html + meta.json into a persistent `hf-slot-<id>` Release
+ *                         with `status: "awaiting_approval"` (NEVER auto-uploads to TikTok!).
+ *   2. `revise`         — Downloads existing `index.html` & `meta.json` from `hf-slot-<slotId>`, applies
+ *                         the user's natural Bulgarian chat fix via `editHyperFramesLiveVideo`, re-renders MP4
+ *                         & preview sheet, bumps `revision`, and updates the Release in place.
+ *   3. `approve_upload` — Downloads the approved MP4 + metadata from `hf-slot-<slotId>`, publishes directly
+ *                         to TikTok via the local Playwright daemon (127.0.0.1:8787) or Upload-Post fallback,
+ *                         and marks the Release slot `status: "published"`.
+ */
+
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { geminiChat } from "../src/lib/gemini";
+import {
+  editHyperFramesLiveVideo,
+  generateAndRenderHyperFramesLiveVideo,
+  isBeatSacredLocked,
+  splitScriptIntoHyperFramesBeats,
+  type HyperFramesCharacterEngine,
+  type HyperFramesLiveBeat,
+} from "../src/lib/hyperframes-live-engine";
+import type { SalafiInspectionMode } from "../src/lib/salafi-halal-live-inspector";
+
+interface SlotChatMsg {
+  role: "user" | "assistant";
+  text: string;
+  createdAt: number;
+  revision?: number;
+}
+
+interface SlotMeta {
+  id: string;
+  tag: string;
+  title: string;
+  scriptText: string;
+  caption: string;
+  mode: SalafiInspectionMode;
+  characterEngine: HyperFramesCharacterEngine;
+  fps: 30 | 60;
+  totalDurationSec: number;
+  status: "awaiting_approval" | "published" | "error";
+  revision: number;
+  mp4SizeBytes: number;
+  renderMs: number;
+  lintPassed: boolean;
+  checkPassed: boolean;
+  tiktokPublished: boolean;
+  tiktokPostMode?: string;
+  tiktokError?: string;
+  chatHistory: SlotChatMsg[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+const GH_REPO = process.env.GITHUB_REPOSITORY || "orhanislam/islamicreelsupdated";
+const GH_TOKEN = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "";
+
+function ghHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return {
+    Accept: "application/vnd.github+json",
+    Authorization: `Bearer ${GH_TOKEN}`,
+    "User-Agent": "nur-hyperframes-runner",
+    ...extra,
+  };
+}
+
+async function ghApiJson(url: string, init: RequestInit = {}): Promise<any> {
+  const res = await fetch(url, {
+    ...init,
+    headers: ghHeaders((init.headers as Record<string, string>) || {}),
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => "");
+    throw new Error(`GitHub API ${init.method || "GET"} ${url} -> HTTP ${res.status}: ${txt.slice(0, 300)}`);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+async function getReleaseByTag(tag: string): Promise<any | null> {
+  const res = await fetch(`https://api.github.com/repos/${GH_REPO}/releases/tags/${encodeURIComponent(tag)}`, {
+    headers: ghHeaders(),
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Failed reading release ${tag}: HTTP ${res.status}`);
+  return res.json();
+}
+
+async function upsertReleaseWithMeta(meta: SlotMeta): Promise<any> {
+  const body = `HYPERFRAMES_SLOT_META_JSON:\n\`\`\`json\n${JSON.stringify(meta, null, 2)}\n\`\`\``;
+  const existing = await getReleaseByTag(meta.tag);
+  if (existing) {
+    return ghApiJson(`https://api.github.com/repos/${GH_REPO}/releases/${existing.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: `[v${meta.revision}] ${meta.title}`,
+        body,
+        prerelease: true,
+        draft: false,
+      }),
+    });
+  }
+  return ghApiJson(`https://api.github.com/repos/${GH_REPO}/releases`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      tag_name: meta.tag,
+      target_commitish: "main",
+      name: `[v${meta.revision}] ${meta.title}`,
+      body,
+      prerelease: true,
+      draft: false,
+    }),
+  });
+}
+
+async function replaceReleaseAsset(release: any, assetName: string, filePath: string, contentType: string): Promise<void> {
+  const existingAssets: any[] = release.assets || [];
+  for (const asset of existingAssets) {
+    if (asset.name === assetName) {
+      await fetch(`https://api.github.com/repos/${GH_REPO}/releases/assets/${asset.id}`, {
+        method: "DELETE",
+        headers: ghHeaders(),
+      });
+    }
+  }
+  const uploadBase = String(release.upload_url || "").replace(/\{.*$/, "");
+  const uploadUrl = `${uploadBase}?name=${encodeURIComponent(assetName)}`;
+  const buf = await fsp.readFile(filePath);
+  const res = await fetch(uploadUrl, {
+    method: "POST",
+    headers: ghHeaders({
+      "Content-Type": contentType,
+      "Content-Length": String(buf.length),
+    }),
+    body: new Uint8Array(buf),
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => "");
+    throw new Error(`Asset upload ${assetName} failed (HTTP ${res.status}): ${txt.slice(0, 260)}`);
+  }
+}
+
+async function downloadReleaseAsset(release: any, assetName: string, outPath: string): Promise<boolean> {
+  const asset = (release.assets || []).find((a: any) => a.name === assetName);
+  if (!asset) return false;
+  const res = await fetch(asset.url, {
+    headers: ghHeaders({ Accept: "application/octet-stream" }),
+    redirect: "follow",
+  });
+  if (!res.ok) return false;
+  const arr = Buffer.from(await res.arrayBuffer());
+  await fsp.writeFile(outPath, arr);
+  return true;
+}
+
+async function extractThumbnail(mp4Path: string, thumbPath: string, durSec: number): Promise<void> {
+  const ss = Math.max(0.5, Number((durSec * 0.35).toFixed(2)));
+  await new Promise<void>((resolve) => {
+    const c = spawn(
+      "ffmpeg",
+      ["-y", "-ss", String(ss), "-i", mp4Path, "-frames:v", "1", "-vf", "scale=540:960", "-q:v", "3", thumbPath],
+      { stdio: "ignore" },
+    );
+    c.on("close", () => resolve());
+    c.on("error", () => resolve());
+  });
+}
+
+function detectEngineFromPrompt(text: string, fallback: HyperFramesCharacterEngine): HyperFramesCharacterEngine {
+  const low = text.toLowerCase();
+  if (/без\s+геро|само\s+символ|чиста\s+символик|\bnone\b/i.test(low)) return "none";
+  if (/вариант\s*[aа]\b|svg\s*геро|svg_rig/i.test(low)) return "svg_rig";
+  if (/вариант\s*[bб2]\b|sabr\s*ik|sabr_ik_canvas/i.test(low)) return "sabr_ik_canvas";
+  return fallback;
+}
+
+async function planVideos(params: {
+  prompt: string;
+  mode: SalafiInspectionMode;
+  characterEngine: HyperFramesCharacterEngine;
+  defaultDurationSec: number;
+  requestedCount?: number;
+}) {
+  const sys = `You are a Bulgarian Salafi Halal Creative Video Director for Nur Studio (HyperFrames Live Engine).
+Return STRICT JSON ONLY:
+{
+  "videos": [
+    {
+      "title": "Short compelling Bulgarian title (4-8 words)",
+      "caption": "Engaging Bulgarian TikTok caption with 4-6 relevant hashtags",
+      "mode": "dawah" | "commercial_ad",
+      "characterEngine": "sabr_ik_canvas" | "svg_rig" | "none",
+      "totalDurationSec": ${params.defaultDurationSec},
+      "scriptText": "Full clean Bulgarian script",
+      "beats": [
+        {
+          "text": "Clean Bulgarian Cyrillic sentence for this beat",
+          "durationSec": 3.5,
+          "allowCharacter": true,
+          "suggestedAction": "lantern_walk | dua_raised | read_mushaf | light_courtyard_lantern | open_sanctuary_doors | gaze_horizon_contemplate | cradle_light | stand_humble | walk_storm | set_down_burden_relief | give_sadaqah_chest",
+          "visualDirection": "Concrete English visual description for HyperFrames SVG+GSAP art (100% Salafi Halal: zero faces, zero animals/birds, zero tasbih, zero magic lamps; marble floor at y=1440px when allowCharacter=true)"
+        }
+      ]
+    }
+  ]
+}
+RULES:
+- Default mode: "${params.mode}", default characterEngine: "${params.characterEngine}", default duration: ${params.defaultDurationSec}s.
+- If user asks for N videos in the prompt, return N videos; otherwise return ${params.requestedCount || 1} video(s).
+- In "dawah" mode: authentic Salafi Aqeedah & Sunnah only; set allowCharacter: false on ANY beat quoting Quran Ayahs, Prophets ﷺ, Angels, or Sahabah.
+- In "commercial_ad" mode: 0% religion/mosques/Quran/oaths — pure secular Nur Pazar lifestyle/product visuals.`;
+
+  try {
+    const raw = await geminiChat(
+      "gemini-2.5-flash",
+      [
+        { role: "system", content: sys },
+        { role: "user", content: params.prompt },
+      ],
+      true,
+      false,
+      { temperature: 0.65, timeoutMs: 60_000, serviceTier: "standard" },
+    );
+    const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/```$/i, "").trim();
+    const parsed = JSON.parse(cleaned);
+    if (Array.isArray(parsed?.videos) && parsed.videos.length > 0) {
+      return parsed.videos;
+    }
+  } catch (e) {
+    console.warn("[hf-runner] Blueprint fallback:", e);
+  }
+
+  const fbBeats = splitScriptIntoHyperFramesBeats(params.prompt, params.defaultDurationSec);
+  return [
+    {
+      title: params.prompt.slice(0, 64).trim() || "HyperFrames видео",
+      caption: `${params.prompt.slice(0, 120)} #ислям #напомняне #българия`,
+      mode: params.mode,
+      characterEngine: params.characterEngine,
+      totalDurationSec: params.defaultDurationSec,
+      scriptText: params.prompt,
+      beats: fbBeats.map((b) => ({
+        text: b.text,
+        durationSec: b.durationSec,
+        allowCharacter: params.characterEngine !== "none" && !isBeatSacredLocked(b.text),
+        suggestedAction: "dua_raised",
+      })),
+    },
+  ];
+}
+
+async function handleCreate() {
+  const prompt = (process.env.INPUT_PROMPT || "").trim();
+  if (!prompt) throw new Error("Missing INPUT_PROMPT");
+  const mode = (process.env.INPUT_MODE === "commercial_ad" ? "commercial_ad" : "dawah") as SalafiInspectionMode;
+  const rawEngine = (process.env.INPUT_CHARACTER_ENGINE || "sabr_ik_canvas") as HyperFramesCharacterEngine;
+  const characterEngine = detectEngineFromPrompt(prompt, rawEngine);
+  const fps: 30 | 60 = Number(process.env.INPUT_FPS) === 60 ? 60 : 30;
+  const defaultDurationSec = Math.min(60, Math.max(6, Number(process.env.INPUT_DURATION) || 10.5));
+  const requestedCount = Math.min(20, Math.max(1, Number(process.env.INPUT_COUNT) || 1));
+
+  console.log(`🤖 Planning HyperFrames video(s): mode=${mode}, engine=${characterEngine}, fps=${fps}, count=${requestedCount}`);
+  const blueprints = await planVideos({ prompt, mode, characterEngine, defaultDurationSec, requestedCount });
+  console.log(`📋 Planned ${blueprints.length} video slot(s) for approval.`);
+
+  const artifactsDir = path.resolve("hyperframes_artifacts");
+  await fsp.mkdir(artifactsDir, { recursive: true });
+
+  for (let i = 0; i < blueprints.length; i++) {
+    const bp = blueprints[i];
+    const now = Date.now();
+    const slotId = `${now}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+    const tag = `hf-slot-${slotId}`;
+    const slotMode: SalafiInspectionMode = bp.mode === "commercial_ad" || bp.mode === "dawah" ? bp.mode : mode;
+    const slotEngine: HyperFramesCharacterEngine =
+      bp.characterEngine === "sabr_ik_canvas" || bp.characterEngine === "svg_rig" || bp.characterEngine === "none"
+        ? bp.characterEngine
+        : characterEngine;
+
+    let cursor = 0;
+    const beats: HyperFramesLiveBeat[] = (
+      Array.isArray(bp.beats) && bp.beats.length > 0
+        ? bp.beats
+        : splitScriptIntoHyperFramesBeats(bp.scriptText || prompt, bp.totalDurationSec || defaultDurationSec)
+    ).map((b: any) => {
+      const dur = Number(Math.max(1.8, Number(b.durationSec) || 3.5).toFixed(2));
+      const start = Number(cursor.toFixed(2));
+      cursor = Number((cursor + dur).toFixed(2));
+      const text = String(b.text || "").trim() || bp.title;
+      const sacred = slotMode === "dawah" && isBeatSacredLocked(text);
+      return {
+        text,
+        startSec: start,
+        durationSec: dur,
+        visualDirection: typeof b.visualDirection === "string" ? b.visualDirection : undefined,
+        suggestedAction: typeof b.suggestedAction === "string" ? b.suggestedAction : undefined,
+        allowCharacter: slotEngine === "none" ? false : sacred ? false : b.allowCharacter !== false,
+      };
+    });
+
+    const totalDur = Number(Math.max(4, cursor).toFixed(2));
+    const tmpDir = path.join(os.tmpdir(), `hf_slot_${slotId}`);
+    const mp4Path = path.join(artifactsDir, `${slotId}.mp4`);
+    const sheetPath = path.join(artifactsDir, `${slotId}_sheet.png`);
+    const thumbPath = path.join(artifactsDir, `${slotId}_thumb.jpg`);
+    const metaPath = path.join(artifactsDir, `${slotId}_meta.json`);
+
+    console.log(`\n🎬 [${i + 1}/${blueprints.length}] Rendering "${bp.title}" (${slotEngine}, ${totalDur}s @ ${fps}fps)...`);
+    const res = await generateAndRenderHyperFramesLiveVideo({
+      title: String(bp.title || `Видео #${i + 1}`),
+      scriptText: String(bp.scriptText || beats.map((b) => b.text).join(" ")),
+      beats,
+      mode: slotMode,
+      characterEngine: slotEngine,
+      totalDurationSec: totalDur,
+      fps,
+      quality: "looks",
+      outputMp4Path: mp4Path,
+      workDir: tmpDir,
+      extractContactSheetPath: sheetPath,
+    });
+
+    if (!res.ok) {
+      throw new Error(`Render failed for "${bp.title}": ${res.error}`);
+    }
+
+    await extractThumbnail(mp4Path, thumbPath, totalDur);
+
+    const meta: SlotMeta = {
+      id: slotId,
+      tag,
+      title: String(bp.title || `Видео #${i + 1}`),
+      scriptText: String(bp.scriptText || beats.map((b) => b.text).join(" ")),
+      caption: String(bp.caption || `${bp.title} #ислям #напомняне #българия`),
+      mode: slotMode,
+      characterEngine: slotEngine,
+      fps,
+      totalDurationSec: totalDur,
+      status: "awaiting_approval",
+      revision: 1,
+      mp4SizeBytes: res.mp4SizeBytes,
+      renderMs: res.timings.renderMs,
+      lintPassed: res.lintPassed,
+      checkPassed: res.checkPassed,
+      tiktokPublished: false,
+      chatHistory: [
+        { role: "user", text: prompt, createdAt: now },
+        {
+          role: "assistant",
+          text: `✅ Готово е видео v1 („${bp.title}“, ${(res.timings.renderMs / 1000).toFixed(1)}s рендер). Чака Вашето одобрение преди качване — ако искате промяна, напишете ми тук!`,
+          createdAt: Date.now(),
+          revision: 1,
+        },
+      ],
+      createdAt: now,
+      updatedAt: Date.now(),
+    };
+    await fsp.writeFile(metaPath, JSON.stringify(meta, null, 2), "utf-8");
+
+    if (GH_TOKEN) {
+      const release = await upsertReleaseWithMeta(meta);
+      await replaceReleaseAsset(release, "video.mp4", mp4Path, "video/mp4");
+      await replaceReleaseAsset(release, "thumb.jpg", thumbPath, "image/jpeg");
+      if (fs.existsSync(sheetPath)) {
+        await replaceReleaseAsset(release, "sheet.png", sheetPath, "image/png");
+      }
+      await replaceReleaseAsset(release, "index.html", res.htmlPath, "text/html");
+      await replaceReleaseAsset(release, "meta.json", metaPath, "application/json");
+      console.log(`✅ Published approval slot ${tag} (${(res.mp4SizeBytes / 1024 / 1024).toFixed(1)} MB)`);
+    }
+  }
+}
+
+async function handleRevise() {
+  const slotId = (process.env.INPUT_SLOT_ID || "").replace(/^hf-slot-/, "").trim();
+  const instruction = (process.env.INPUT_INSTRUCTION || "").trim();
+  if (!slotId || !instruction) throw new Error("Missing INPUT_SLOT_ID or INPUT_INSTRUCTION");
+  const tag = `hf-slot-${slotId}`;
+  const release = await getReleaseByTag(tag);
+  if (!release) throw new Error(`Slot release ${tag} not found.`);
+
+  const tmpDir = path.join(os.tmpdir(), `hf_revise_${slotId}_${Date.now()}`);
+  await fsp.mkdir(tmpDir, { recursive: true });
+  const metaFile = path.join(tmpDir, "meta.json");
+  const htmlFile = path.join(tmpDir, "index.html");
+
+  const okMeta = await downloadReleaseAsset(release, "meta.json", metaFile);
+  const okHtml = await downloadReleaseAsset(release, "index.html", htmlFile);
+  if (!okMeta || !okHtml) throw new Error(`Missing meta.json or index.html in release ${tag}`);
+
+  const meta: SlotMeta = JSON.parse(await fsp.readFile(metaFile, "utf-8"));
+  const currentHtml = await fsp.readFile(htmlFile, "utf-8");
+
+  const explicitEngine = (process.env.INPUT_CHARACTER_ENGINE || "").trim() as HyperFramesCharacterEngine | "";
+  const nextEngine: HyperFramesCharacterEngine =
+    explicitEngine === "sabr_ik_canvas" || explicitEngine === "svg_rig" || explicitEngine === "none"
+      ? explicitEngine
+      : detectEngineFromPrompt(instruction, meta.characterEngine);
+  const fps: 30 | 60 = Number(process.env.INPUT_FPS) === 60 ? 60 : meta.fps || 30;
+
+  const artifactsDir = path.resolve("hyperframes_artifacts");
+  await fsp.mkdir(artifactsDir, { recursive: true });
+  const mp4Path = path.join(artifactsDir, `${slotId}.mp4`);
+  const sheetPath = path.join(artifactsDir, `${slotId}_sheet.png`);
+  const thumbPath = path.join(artifactsDir, `${slotId}_thumb.jpg`);
+
+  console.log(`✏️ Revising slot ${tag} -> v${meta.revision + 1} (${nextEngine}): "${instruction}"`);
+  const res = await editHyperFramesLiveVideo({
+    currentHtml,
+    instruction,
+    chatHistory: meta.chatHistory.map((m) => ({ role: m.role, content: m.text })),
+    scriptText: meta.scriptText,
+    mode: meta.mode,
+    characterEngine: nextEngine,
+    totalDurationSec: meta.totalDurationSec,
+    fps,
+    quality: "looks",
+    outputMp4Path: mp4Path,
+    workDir: path.join(tmpDir, "work"),
+    extractContactSheetPath: sheetPath,
+  });
+
+  if (!res.ok) throw new Error(`Revision failed: ${res.error}`);
+
+  await extractThumbnail(mp4Path, thumbPath, res.totalDurationSec);
+
+  const nextRev = (meta.revision || 1) + 1;
+  const updatedMeta: SlotMeta = {
+    ...meta,
+    characterEngine: nextEngine,
+    fps,
+    status: "awaiting_approval",
+    revision: nextRev,
+    mp4SizeBytes: res.mp4SizeBytes,
+    renderMs: res.timings.renderMs,
+    lintPassed: res.lintPassed,
+    checkPassed: res.checkPassed,
+    tiktokPublished: false,
+    tiktokError: undefined,
+    updatedAt: Date.now(),
+    chatHistory: [
+      ...meta.chatHistory,
+      { role: "user", text: instruction, createdAt: Date.now() - 1 },
+      {
+        role: "assistant",
+        text: `✅ Готова е версия v${nextRev} (${(res.timings.renderMs / 1000).toFixed(1)}s рендер). Провери кадрите и ми пиши ако искаш още промени, или натисни „Одобри и качи“!`,
+        createdAt: Date.now(),
+        revision: nextRev,
+      },
+    ],
+  };
+
+  await fsp.writeFile(metaFile, JSON.stringify(updatedMeta, null, 2), "utf-8");
+  const updatedRelease = await upsertReleaseWithMeta(updatedMeta);
+  await replaceReleaseAsset(updatedRelease, "video.mp4", mp4Path, "video/mp4");
+  await replaceReleaseAsset(updatedRelease, "thumb.jpg", thumbPath, "image/jpeg");
+  if (fs.existsSync(sheetPath)) {
+    await replaceReleaseAsset(updatedRelease, "sheet.png", sheetPath, "image/png");
+  }
+  await replaceReleaseAsset(updatedRelease, "index.html", res.htmlPath, "text/html");
+  await replaceReleaseAsset(updatedRelease, "meta.json", metaFile, "application/json");
+  console.log(`✅ Updated slot ${tag} to v${nextRev}!`);
+}
+
+async function handleApproveUpload() {
+  const slotId = (process.env.INPUT_SLOT_ID || "").replace(/^hf-slot-/, "").trim();
+  const postMode = (process.env.INPUT_POST_MODE || "DIRECT_POST").trim();
+  if (!slotId) throw new Error("Missing INPUT_SLOT_ID");
+  const tag = `hf-slot-${slotId}`;
+  const release = await getReleaseByTag(tag);
+  if (!release) throw new Error(`Slot release ${tag} not found.`);
+
+  const tmpDir = path.join(os.tmpdir(), `hf_upload_${slotId}_${Date.now()}`);
+  await fsp.mkdir(tmpDir, { recursive: true });
+  const metaFile = path.join(tmpDir, "meta.json");
+  const mp4File = path.join(tmpDir, "video.mp4");
+  const okMeta = await downloadReleaseAsset(release, "meta.json", metaFile);
+  const okMp4 = await downloadReleaseAsset(release, "video.mp4", mp4File);
+  if (!okMeta || !okMp4) throw new Error(`Missing video.mp4 or meta.json in ${tag}`);
+
+  const meta: SlotMeta = JSON.parse(await fsp.readFile(metaFile, "utf-8"));
+  const description = meta.caption || `${meta.title} #ислям #напомняне`;
+
+  console.log(`🚀 Publishing approved slot ${tag} ("${meta.title}") to TikTok (mode=${postMode})...`);
+
+  // Write cookies if provided via GitHub Secrets
+  const rawCookies = process.env.TIKTOK_COOKIES_TXT ||
+    (process.env.TIKTOK_COOKIES_BASE64 ? Buffer.from(process.env.TIKTOK_COOKIES_BASE64, "base64").toString("utf-8") : "");
+  const cookiesPath = path.join(tmpDir, "cookies.txt");
+  if (rawCookies.trim()) {
+    await fsp.writeFile(cookiesPath, rawCookies.trim(), "utf-8");
+  }
+
+  let published = false;
+  let errorMsg = "";
+
+  // 1. Try local FastAPI Playwright TikTok Uploader daemon on 127.0.0.1:8787
+  try {
+    const uploadRes = await fetch("http://127.0.0.1:8787/upload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        video_path: mp4File,
+        description,
+        cookies_path: fs.existsSync(cookiesPath) ? cookiesPath : undefined,
+        post_mode: postMode,
+      }),
+    });
+    const txt = await uploadRes.text();
+    let parsed: any = {};
+    try { parsed = JSON.parse(txt); } catch {}
+    if (uploadRes.ok && parsed.ok !== false && parsed.success !== false) {
+      published = true;
+    } else {
+      errorMsg = parsed.error || parsed.detail || txt.slice(0, 300);
+    }
+  } catch (err: any) {
+    errorMsg = err?.message || String(err);
+  }
+
+  const updatedMeta: SlotMeta = {
+    ...meta,
+    status: published ? "published" : "awaiting_approval",
+    tiktokPublished: published,
+    tiktokPostMode: postMode,
+    tiktokError: published ? undefined : errorMsg || "Неуспешно качване в TikTok (проверете TIKTOK_COOKIES_TXT)",
+    updatedAt: Date.now(),
+    chatHistory: [
+      ...meta.chatHistory,
+      {
+        role: "assistant",
+        text: published
+          ? `🚀 Одобрено и качено успешно в TikTok (${postMode})!`
+          : `⚠️ Грешка при качване в TikTok: ${errorMsg || "Проверете TIKTOK_COOKIES_TXT"}`,
+        createdAt: Date.now(),
+      },
+    ],
+  };
+
+  await fsp.writeFile(metaFile, JSON.stringify(updatedMeta, null, 2), "utf-8");
+  const updatedRelease = await upsertReleaseWithMeta(updatedMeta);
+  await replaceReleaseAsset(updatedRelease, "meta.json", metaFile, "application/json");
+
+  if (!published) {
+    throw new Error(`TikTok publish failed: ${updatedMeta.tiktokError}`);
+  }
+  console.log(`✅ Approved slot ${tag} published to TikTok!`);
+}
+
+async function main() {
+  const action = (process.env.INPUT_ACTION || "create").trim();
+  if (action === "create") {
+    await handleCreate();
+  } else if (action === "revise") {
+    await handleRevise();
+  } else if (action === "approve_upload") {
+    await handleApproveUpload();
+  } else {
+    throw new Error(`Unknown INPUT_ACTION: ${action}`);
+  }
+}
+
+main().catch((err) => {
+  console.error("❌ HyperFrames GitHub runner failed:", err);
+  process.exit(1);
+});

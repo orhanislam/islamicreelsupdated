@@ -122,6 +122,57 @@
     .toast.err { background: rgba(239,68,68,0.16); border: 1px solid rgba(239,68,68,0.45); color: #fecaca; }
     .hint { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin-top: 8px; }
     code { background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 5px; color: #fde68a; }
+    textarea {
+      width: 100%; padding: 10px 12px; border-radius: 11px;
+      border: 1px solid rgba(148,163,184,0.3); background: #050a15; color: #fff;
+      font-size: 13.5px; font-family: inherit; outline: none; resize: vertical;
+    }
+    textarea:focus { border-color: var(--gold); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35);
+      color: #a7f3d0; font-size: 11.5px; font-weight: 700; padding: 5px 10px;
+      border-radius: 999px; cursor: pointer; transition: background 0.15s;
+    }
+    .chip:hover { background: rgba(16,185,129,0.24); }
+    .chip.gold {
+      background: rgba(245,199,107,0.12); border-color: rgba(245,199,107,0.38); color: #fde68a;
+    }
+    .chip.gold:hover { background: rgba(245,199,107,0.25); }
+    .hf-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+    .hf-tab {
+      background: var(--card-2); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.28);
+      padding: 6px 11px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .hf-tab.active {
+      background: rgba(245,199,107,0.2); border-color: rgba(245,199,107,0.6); color: #fde68a;
+    }
+    .hf-slots-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 10px; }
+    .hf-slot {
+      background: linear-gradient(155deg, rgba(15,25,46,0.96), rgba(9,15,28,0.98));
+      border: 1px solid rgba(245,199,107,0.32);
+      border-radius: 16px; padding: 14px; display: grid; gap: 12px;
+    }
+    .hf-slot-body { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 720px) { .hf-slot-body { grid-template-columns: 220px 1fr; } }
+    .hf-media-box {
+      width: 100%; max-width: 240px; margin: 0 auto; aspect-ratio: 9 / 16;
+      background: #040812; border: 1px solid rgba(245,199,107,0.35); border-radius: 13px;
+      overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center;
+    }
+    .hf-media-box video, .hf-media-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .hf-chat-log {
+      max-height: 160px; overflow-y: auto; background: rgba(5,10,21,0.75);
+      border: 1px solid rgba(148,163,184,0.2); border-radius: 11px; padding: 9px;
+      display: grid; gap: 6px;
+    }
+    .hf-msg { font-size: 12px; line-height: 1.4; padding: 6px 9px; border-radius: 9px; }
+    .hf-msg.user { background: rgba(245,199,107,0.16); border: 1px solid rgba(245,199,107,0.35); color: #fef3c7; }
+    .hf-msg.assistant { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); color: #d1fae5; }
+    .btn-danger {
+      background: rgba(239,68,68,0.16); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4);
+      font-size: 12px; padding: 7px 11px; border-radius: 9px;
+    }
   </style>
 </head>
 <body>
@@ -130,13 +181,13 @@
       <div class="brand">
         <div class="logo">ن</div>
         <div>
-          <h1>Nur Islamic Reels — 24/7 Sabr 2D Минималистична Анимация ($0 / 16 GB RAM)</h1>
-          <p class="sub">Pure 2D @sabr.stories4 Skia/Canvas • 352 2D Свята • 54 Sabr + 55 Нур Пазар Действия • 183 Да'уа Теми • 240 Нур Пазар Сцени • 76 Осветления • 67 Прехода (C2/C∞ 60fps • 100% Халал)</p>
+          <h1>Nur Islamic Reels — 24/7 AI Студио &amp; Sabr 2D ($0 / 16 GB RAM)</h1>
+          <p class="sub">HyperFrames Live AI Чатбот + Pure 2D @sabr.stories4 • 641 Sabr Действия • 352 2D Свята • 240 Нур Пазар Сцени • ∞ Неограничени Слотове за Одобрение • 100% Салафи Халал</p>
         </div>
       </div>
       <div class="pills">
         <span class="pill" id="bgClockPill">🇧🇬 Зареждане...</span>
-        <span class="pill gold">⚡ Pure 2D (~2–3 мин) • 16 GB RAM • Безплатен Сървър</span>
+        <span class="pill gold">🤖 AI Чатбот + ∞ Слотове • 16 GB Безплатен Сървър</span>
       </div>
     </header>
 
@@ -181,6 +232,101 @@
       </p>
     </section>
 
+    <!-- =========================================================================
+         AI VIDEO CHATBOT & UNLIMITED APPROVAL SLOTS (HYPERFRAMES + VARIANT B SABR IK)
+         ========================================================================= -->
+    <section class="card highlight" id="aiChatbotCard" style="border: 1.5px solid rgba(245,199,107,0.52); background: linear-gradient(145deg, rgba(10,27,32,0.95), rgba(11,18,34,0.98));">
+      <div class="card-title" style="flex-wrap:wrap;">
+        <span>🤖 AI Чатбот за Видеа &amp; Одобрение преди Качване</span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <span class="pill gold">∞ Неограничени слотове</span>
+          <span class="pill" id="hfPendingBadge">🔒 Чакат одобрение: 0</span>
+        </div>
+      </div>
+      <p class="hint" style="margin-top:0; color:#cbd5e1;">
+        Напиши на AI какви видеа искаш (1, 3, 5 или колкото пожелаеш). Всяко видео се рендира на живо (по подразбиране <strong>Вариант Б — Sabr 2D IK</strong>) и <strong>чака тук за твоето одобрение</strong> — нищо не се качва само! Ако нещо не ти хареса, просто му кажи в чата под видеото и AI ще го поправи.
+      </p>
+
+      <div class="row">
+        <div>
+          <label>🕌 Режим на съдържанието:</label>
+          <select id="hfMode">
+            <option value="dawah" selected>🕌 Salafi Halal Да'уа (100% Халал)</option>
+            <option value="commercial_ad">🛍️ Нур Пазар Реклама (0% религия)</option>
+          </select>
+        </div>
+        <div>
+          <label>🚶 Вариант на героя:</label>
+          <select id="hfCharEngine">
+            <option value="sabr_ik_canvas" selected>🚶 Вариант Б — Sabr 2D IK (641 действия — Препоръчан)</option>
+            <option value="svg_rig">🎨 Вариант А — SVG+GSAP герой</option>
+            <option value="none">✨ Без герой (Чиста символика)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>🔢 Брой видеа (∞ неограничени слотове):</label>
+          <input type="number" id="hfCount" min="1" max="20" value="1" />
+        </div>
+        <div>
+          <label>⏱️ Продължителност и FPS:</label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <select id="hfDuration">
+              <option value="10.5" selected>10.5 сек (3 сцени)</option>
+              <option value="14">14 сек (4 сцени)</option>
+              <option value="21">21 сек (6 сцени)</option>
+            </select>
+            <select id="hfFps">
+              <option value="30" selected>30 fps (бърз)</option>
+              <option value="60">60 fps (плавен)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <label>💬 Пиши на AI Чатбота какво видео искаш да направи:</label>
+      <textarea
+        id="hfChatPrompt"
+        rows="3"
+        placeholder="Напр.: Направи 2 видеа за търпението в трудните моменти и тихата дуа през нощта, с герой и аят от Сура Аш-Шарх накрая..."
+      ></textarea>
+
+      <div class="chips">
+        <button type="button" class="chip" data-hf-starter="Направи 1 видео за търпението в трудните моменти, тихата дуа през нощта и аята от Сура Аш-Шарх 94:5." data-mode="dawah" data-engine="sabr_ik_canvas" data-count="1">🌙 Сабър &amp; Дуа (Вариант Б)</button>
+        <button type="button" class="chip" data-hf-starter="Направи 3 отделни видеа за одобрение: 1) Силата на сабъра, 2) Тихата дуа преди зазоряване, 3) Благодарността носи барака." data-mode="dawah" data-engine="sabr_ik_canvas" data-count="3">📚 3 видеа наведнъж</button>
+        <button type="button" class="chip" data-hf-starter="Направи 1 чисто символно видео с андалуска архитектура, светещи кандила и отворен Мусхаф за сутрешния зикр — без герой." data-mode="dawah" data-engine="none" data-count="1">✨ Само символика</button>
+        <button type="button" class="chip gold" data-hf-starter="Направи 1 модерна продуктова реклама за парфюмно масло Al-Rehab Silver от NurPazar.com — свеж аромат без алкохол." data-mode="commercial_ad" data-engine="sabr_ik_canvas" data-count="1">🛍️ Нур Пазар реклама</button>
+      </div>
+
+      <button class="btn btn-primary" id="hfCreateBtn" type="button">
+        🤖 Изпрати на AI Чатбота — Създай за Одобрение (НЕ качва само)
+      </button>
+      <div id="hfChatToast" class="toast"></div>
+
+      <!-- Active HyperFrames Workflow Runs -->
+      <div id="hfActiveRunsBox" style="margin-top:10px;"></div>
+
+      <!-- Unlimited Approval Slots List -->
+      <div style="margin-top:16px; border-top:1px solid rgba(245,199,107,0.22); padding-top:14px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <strong style="font-size:14px; color:#fde68a;">🔒 Твоите Слотове за Преглед, Поправка с AI и Одобрение:</strong>
+          <button class="btn btn-outline" id="hfRefreshSlotsBtn" type="button">🔄 Обнови слотовете</button>
+        </div>
+
+        <div class="hf-tabs" id="hfFilterTabs">
+          <button type="button" class="hf-tab active" data-hf-filter="all">∞ Всички (<span id="hfCountAll">0</span>)</button>
+          <button type="button" class="hf-tab" data-hf-filter="awaiting_approval">🔒 Чакат одобрение (<span id="hfCountPending">0</span>)</button>
+          <button type="button" class="hf-tab" data-hf-filter="published">🚀 Качени в TikTok (<span id="hfCountPub">0</span>)</button>
+        </div>
+
+        <div id="hfSlotsContainer" class="hf-slots-grid">
+          <div class="hint">Зареждане на слотовете за одобрение...</div>
+        </div>
+      </div>
+    </section>
+
     <div class="grid-2">
       <!-- 1-Click Render & Publish Card -->
       <section class="card highlight">
@@ -209,7 +355,7 @@
               <option value="flat_vector_safideen" selected>🎨 Изчистен 2D вектор (SafiDeen — Препоръчан)</option>
               <option value="storybook_cartoon_saloon">📖 Илюстрована 2D притча</option>
               <option value="painterly_ghibli">🌿 Живописен 2D (Ghibli)</option>
-              <option value="safideen_velvet_gold">✨ SafiDeen Кадифе & Злато</option>
+              <option value="safideen_velvet_gold">✨ SafiDeen Кадифе &amp; Злато</option>
               <option value="auto_live_rotate">🔄 Авто-ротация</option>
             </select>
           </div>
@@ -227,10 +373,10 @@
           <div>
             <label>📤 Качване в TikTok:</label>
             <select id="postMode">
-              <option value="DIRECT_POST" selected>🚀 TikTok Директно Публично</option>
+              <option value="RENDER_ONLY">🔒 Само рендер за одобрение/сваляне (Без авто-качване)</option>
               <option value="SELF_ONLY">🔒 TikTok Чернова (Само за мен)</option>
               <option value="MEDIA_UPLOAD">📱 TikTok Inbox Чернова</option>
-              <option value="RENDER_ONLY">📥 Само рендер за сваляне (Тест без TikTok)</option>
+              <option value="DIRECT_POST" selected>🚀 TikTok Директно Публично</option>
             </select>
           </div>
         </div>
@@ -250,12 +396,8 @@
           </div>
         </div>
 
-        <label>🔢 Брой видеа:</label>
-        <select id="countInput">
-          <option value="1" selected>1 видео (1080p60)</option>
-          <option value="2">2 видеа</option>
-          <option value="3">3 видеа</option>
-        </select>
+        <label>🔢 Брой видеа (∞ без лимит 1–20 на пускане):</label>
+        <input type="number" id="countInput" min="1" max="20" value="1" />
 
         <button class="btn btn-primary" id="startRenderBtn" type="button">
           🚀 Стартирай 1080p60 Sabr 2D Анимация на 16 GB Сървъра
@@ -276,14 +418,14 @@
           <option value="false">⏸️ ПАУЗА (Само ръчно пускане)</option>
         </select>
 
-        <label>⏰ Часове за автоматично рендиране и качване (БГ време):</label>
-        <input type="text" id="apScheduleTimes" value="11:00, 21:00" placeholder="11:00, 21:00" />
+        <label>⏰ Часови слотове (∞ неограничени, разделени със запетая — БГ време):</label>
+        <input type="text" id="apScheduleTimes" value="11:00, 21:00" placeholder="09:00, 12:00, 16:00, 21:00..." />
 
-        <label>🎯 Режим на автоматично качване в TikTok:</label>
+        <label>🎯 Режим на качване (одобрение или автоматично):</label>
         <select id="apPostMode">
-          <option value="DIRECT_POST" selected>🚀 Директно Публично (PUBLIC)</option>
-          <option value="SELF_ONLY">🔒 Чернова (Само за мен — SELF_ONLY)</option>
-          <option value="RENDER_ONLY">📥 Само рендер за сваляне в панела</option>
+          <option value="RENDER_ONLY">🔒 Одобрение първо — Само рендер за преглед (НЕ качва само)</option>
+          <option value="SELF_ONLY">🔒 TikTok Чернова (Само за мен — одобряваш в TikTok)</option>
+          <option value="DIRECT_POST" selected>🚀 Директно Публично в TikTok (PUBLIC)</option>
         </select>
 
         <button class="btn btn-emerald" style="width:100%; margin-top:14px; padding:10px;" id="saveAutopilotBtn" type="button">
@@ -1482,12 +1624,395 @@
       }
     });
 
+    // =========================================================================
+    // HYPERFRAMES LIVE AI CHATBOT & UNLIMITED APPROVAL SLOTS CONTROLLER
+    // =========================================================================
+    const HF_CHAT_WORKFLOW = "nur-hyperframes-chat.yml";
+    let hfAllSlots = [];
+    let hfActiveFilter = "all";
+
+    function escapeHtml(s) {
+      return String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function hfEngineLabel(eng) {
+      if (eng === "sabr_ik_canvas") return "🚶 Вариант Б: Sabr 2D IK";
+      if (eng === "svg_rig") return "🎨 Вариант А: SVG+GSAP";
+      return "✨ Без герой (Символика)";
+    }
+
+    function parseSlotMetaFromRelease(rel) {
+      const body = String(rel.body || "");
+      const m = body.match(/```json\s*([\s\S]*?)```/i);
+      if (!m) return null;
+      try {
+        const meta = JSON.parse(m[1]);
+        const assets = rel.assets || [];
+        const findAsset = (name) => assets.find((a) => a.name === name) || null;
+        return {
+          ...meta,
+          releaseId: rel.id,
+          releaseUrl: rel.html_url,
+          tagName: rel.tag_name,
+          mp4Asset: findAsset("video.mp4"),
+          thumbAsset: findAsset("thumb.jpg"),
+          sheetAsset: findAsset("sheet.png"),
+        };
+      } catch {
+        return null;
+      }
+    }
+
+    async function dispatchHyperFramesAction(inputs) {
+      if (!getToken()) {
+        throw new Error("Първо постави и запази своя GitHub Token най-горе!");
+      }
+      const res = await fetch(
+        `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${HF_CHAT_WORKFLOW}/dispatches`,
+        {
+          method: "POST",
+          headers: { ...ghHeaders(true), "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({ ref: "main", inputs }),
+        }
+      );
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(`HTTP ${res.status}: ${txt.slice(0, 160)}`);
+      }
+    }
+
+    // Quick starter prompt chips
+    document.querySelectorAll("[data-hf-starter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        el("hfChatPrompt").value = btn.getAttribute("data-hf-starter") || "";
+        const m = btn.getAttribute("data-mode");
+        const e = btn.getAttribute("data-engine");
+        const c = btn.getAttribute("data-count");
+        if (m) el("hfMode").value = m;
+        if (e) el("hfCharEngine").value = e;
+        if (c) el("hfCount").value = c;
+      });
+    });
+
+    // Filter tabs
+    document.querySelectorAll("[data-hf-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        hfActiveFilter = btn.getAttribute("data-hf-filter") || "all";
+        document.querySelectorAll("[data-hf-filter]").forEach((b) =>
+          b.classList.toggle("active", b === btn)
+        );
+        renderHyperFramesSlots();
+      });
+    });
+
+    // Send prompt to AI Chatbot -> Create 1..N approval slots
+    el("hfCreateBtn")?.addEventListener("click", async () => {
+      const prompt = (el("hfChatPrompt")?.value || "").trim();
+      if (prompt.length < 3) {
+        showToast("hfChatToast", "⚠️ Напиши на AI Чатбота какво видео искаш да направи.", false);
+        return;
+      }
+      const btn = el("hfCreateBtn");
+      btn.disabled = true;
+      try {
+        const count = String(Math.min(20, Math.max(1, Number(el("hfCount")?.value) || 1)));
+        await dispatchHyperFramesAction({
+          action: "create",
+          prompt,
+          mode: el("hfMode")?.value || "dawah",
+          character_engine: el("hfCharEngine")?.value || "sabr_ik_canvas",
+          fps: el("hfFps")?.value || "30",
+          duration: el("hfDuration")?.value || "10.5",
+          count,
+        });
+        showToast(
+          "hfChatToast",
+          `🤖 Изпратено към AI Чатбота (${count} слот/а)! Генерира се и ще се появи долу за преглед и одобрение след ~1–2 мин.`,
+          true
+        );
+        el("hfChatPrompt").value = "";
+        setTimeout(loadHyperFramesSlotsAndRuns, 4000);
+      } catch (err) {
+        showToast("hfChatToast", "❌ " + (err.message || err), false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    window.__hfReviseSlot = async function (slotId, presetInstruction, presetEngine) {
+      const inp = document.getElementById(`hf-rev-in-${slotId}`);
+      const engSel = document.getElementById(`hf-rev-eng-${slotId}`);
+      const instruction = (presetInstruction || (inp ? inp.value : "") || "").trim();
+      if (instruction.length < 2) {
+        showToast("hfChatToast", "⚠️ Напиши какво искаш AI да поправи в това видео.", false);
+        return;
+      }
+      const engine = presetEngine || (engSel ? engSel.value : "sabr_ik_canvas");
+      try {
+        await dispatchHyperFramesAction({
+          action: "revise",
+          slot_id: slotId,
+          instruction,
+          character_engine: engine,
+        });
+        if (inp && !presetInstruction) inp.value = "";
+        showToast(
+          "hfChatToast",
+          `✏️ Изпратено! AI поправя видеото („${instruction.slice(0, 60)}...“) и ще обнови слота до ~1–2 мин.`,
+          true
+        );
+        setTimeout(loadHyperFramesSlotsAndRuns, 4000);
+      } catch (err) {
+        showToast("hfChatToast", "❌ Грешка при поправка: " + (err.message || err), false);
+      }
+    };
+
+    window.__hfApproveSlot = async function (slotId, postMode, title) {
+      const modeLabel = postMode === "SELF_ONLY" ? "TikTok Чернова (Само за мен)" : "TikTok Публично";
+      if (!confirm(`Одобряваш ли „${title}“ за качване като ${modeLabel}?`)) return;
+      try {
+        await dispatchHyperFramesAction({
+          action: "approve_upload",
+          slot_id: slotId,
+          post_mode: postMode,
+        });
+        showToast(
+          "hfChatToast",
+          `🚀 Одобрено! Стартирано е качването на „${title}“ в ${modeLabel}...`,
+          true
+        );
+        setTimeout(loadHyperFramesSlotsAndRuns, 4000);
+      } catch (err) {
+        showToast("hfChatToast", "❌ Грешка при одобрение: " + (err.message || err), false);
+      }
+    };
+
+    window.__hfDeleteSlot = async function (releaseId, tagName, title) {
+      if (!getToken()) {
+        showToast("hfChatToast", "⚠️ Първо свържи GitHub токена най-горе.", false);
+        return;
+      }
+      if (!confirm(`Сигурни ли сте, че искате да изтриете слот „${title}“?`)) return;
+      try {
+        await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/releases/${releaseId}`, {
+          method: "DELETE",
+          headers: ghHeaders(true),
+        });
+        await fetch(
+          `https://api.github.com/repos/${OWNER}/${REPO}/git/refs/tags/${encodeURIComponent(tagName)}`,
+          { method: "DELETE", headers: ghHeaders(true) }
+        ).catch(() => {});
+        showToast("hfChatToast", `🗑️ Слот „${title}“ е изтрит.`, true);
+        await loadHyperFramesSlotsAndRuns();
+      } catch (err) {
+        showToast("hfChatToast", "❌ Грешка при изтриване: " + (err.message || err), false);
+      }
+    };
+
+    window.__hfPlayMp4 = function (slotId, url) {
+      const box = document.getElementById(`hf-media-${slotId}`);
+      if (!box || !url) return;
+      box.innerHTML = `<video controls autoplay playsinline src="${escapeHtml(url)}" style="width:100%;height:100%;object-fit:cover;"></video>`;
+    };
+
+    function renderHyperFramesSlots() {
+      const box = el("hfSlotsContainer");
+      if (!box) return;
+      const pending = hfAllSlots.filter((s) => !s.tiktokPublished);
+      const published = hfAllSlots.filter((s) => Boolean(s.tiktokPublished));
+
+      if (el("hfCountAll")) el("hfCountAll").textContent = String(hfAllSlots.length);
+      if (el("hfCountPending")) el("hfCountPending").textContent = String(pending.length);
+      if (el("hfCountPub")) el("hfCountPub").textContent = String(published.length);
+      if (el("hfPendingBadge")) el("hfPendingBadge").textContent = `🔒 Чакат одобрение: ${pending.length}`;
+
+      const list =
+        hfActiveFilter === "awaiting_approval"
+          ? pending
+          : hfActiveFilter === "published"
+          ? published
+          : hfAllSlots;
+
+      if (list.length === 0) {
+        box.innerHTML =
+          '<div class="hint">Няма слотове в този раздел. Напиши на <strong>AI Чатбота</strong> по-горе какви видеа искаш и те ще се появят тук за преглед, поправка и одобрение!</div>';
+        return;
+      }
+
+      box.innerHTML = list
+        .map((s) => {
+          const isPub = Boolean(s.tiktokPublished);
+          const statusCls = isPub ? "ok" : "run";
+          const statusTxt = isPub ? "🚀 Качено в TikTok" : "🔒 Чака Вашето одобрение";
+          const mb = s.mp4SizeBytes ? (s.mp4SizeBytes / (1024 * 1024)).toFixed(1) + " MB" : "";
+          const renderSec = s.renderMs ? (s.renderMs / 1000).toFixed(1) + "s" : "";
+          const thumbUrl = s.thumbAsset?.browser_download_url || s.sheetAsset?.browser_download_url || "";
+          const sheetUrl = s.sheetAsset?.browser_download_url || "";
+          const mp4Url = s.mp4Asset?.browser_download_url || "";
+          const safeTitle = escapeHtml(s.title || "HyperFrames видео");
+          const jsTitle = String(s.title || "Видео").replace(/['\\]/g, "");
+
+          const chatHtml = (s.chatHistory || [])
+            .slice(-6)
+            .map(
+              (m) =>
+                `<div class="hf-msg ${m.role === "user" ? "user" : "assistant"}"><strong>${
+                  m.role === "user" ? "Ти:" : "AI:"
+                }</strong> ${escapeHtml(m.text)}</div>`
+            )
+            .join("");
+
+          return `<div class="hf-slot">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+              <div>
+                <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:4px;">
+                  <span class="badge ${statusCls}">${statusTxt}</span>
+                  <span class="badge ok" style="background:rgba(245,199,107,0.18); color:#fde68a;">v${s.revision || 1}</span>
+                  <span class="badge ok">${hfEngineLabel(s.characterEngine)}</span>
+                </div>
+                <div class="run-title" style="font-size:14.5px;">${safeTitle}</div>
+                <div class="run-meta">${s.totalDurationSec || 10.5}s • ${s.fps || 30}fps ${mb ? "• " + mb : ""} ${renderSec ? "• рендер " + renderSec : ""}</div>
+              </div>
+              <button type="button" class="btn btn-danger" onclick="window.__hfDeleteSlot(${s.releaseId}, '${escapeHtml(s.tagName)}', '${jsTitle}')">🗑️ Изтрий</button>
+            </div>
+
+            <div class="hf-slot-body">
+              <div style="display:grid; gap:8px; align-content:start;">
+                <div class="hf-media-box" id="hf-media-${escapeHtml(s.id)}">
+                  ${
+                    thumbUrl
+                      ? `<img src="${escapeHtml(thumbUrl)}" alt="${safeTitle}" loading="lazy" />`
+                      : '<div class="hint" style="padding:12px; text-align:center;">🎬 Готово MP4</div>'
+                  }
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center;">
+                  ${
+                    mp4Url
+                      ? `<button type="button" class="btn btn-emerald" style="flex:1;" onclick="window.__hfPlayMp4('${escapeHtml(s.id)}', '${escapeHtml(mp4Url)}')">▶️ Гледай</button>
+                         <a class="btn btn-outline" href="${escapeHtml(mp4Url)}" target="_blank" rel="noopener">📥 MP4</a>`
+                      : ""
+                  }
+                  ${
+                    sheetUrl
+                      ? `<a class="btn btn-outline" href="${escapeHtml(sheetUrl)}" target="_blank" rel="noopener">🖼️ 3×3 Кадри</a>`
+                      : ""
+                  }
+                </div>
+              </div>
+
+              <div style="display:grid; gap:8px; align-content:start;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                  <strong style="font-size:12px; color:#6ee7b7;">💬 AI Чат за поправка на това видео:</strong>
+                  <select id="hf-rev-eng-${escapeHtml(s.id)}" style="width:auto; padding:4px 8px; font-size:11.5px;">
+                    <option value="sabr_ik_canvas" ${s.characterEngine === "sabr_ik_canvas" ? "selected" : ""}>Вариант Б (Sabr IK)</option>
+                    <option value="svg_rig" ${s.characterEngine === "svg_rig" ? "selected" : ""}>Вариант А (SVG)</option>
+                    <option value="none" ${s.characterEngine === "none" ? "selected" : ""}>Без герой</option>
+                  </select>
+                </div>
+
+                <div class="hf-chat-log">${chatHtml || '<div class="hint">Пиши на AI какво да промени...</div>'}</div>
+
+                <div class="chips" style="margin-top:0;">
+                  <button type="button" class="chip" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Смени действието на героя на dua_raised (вдигнати ръце в дуа) с мека златиста светлина.')">🤲 Герой в дуа</button>
+                  <button type="button" class="chip" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Смени действието на героя в първата сцена на lantern_walk (върви с фенер).')">🏮 С фенер</button>
+                  <button type="button" class="chip" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Направи цветовете по-наситено изумрудено-златисти и увеличи контраста на текста.')">🟢 По-изумрудено</button>
+                  <button type="button" class="chip" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Уголеми българския текст с 15% и сложи по-тъмна стъклена подложка.')">🔠 По-едър текст</button>
+                  <button type="button" class="chip gold" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Превключи героя на Вариант Б (Sabr 2D IK) с плавно движение.', 'sabr_ik_canvas')">🚶 Вариант Б</button>
+                  <button type="button" class="chip gold" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Превключи героя на Вариант А (SVG+GSAP).', 'svg_rig')">🎨 Вариант А</button>
+                  <button type="button" class="chip" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Премахни героя и остави само ислямска архитектура и светлина.', 'none')">✨ Без герой</button>
+                </div>
+
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <input type="text" id="hf-rev-in-${escapeHtml(s.id)}" placeholder="Не ти харесва нещо? Кажи на AI какво да поправи..." style="flex:1; min-width:180px;" />
+                  <button type="button" class="btn btn-emerald" style="background:rgba(245,199,107,0.22); color:#fde68a; border-color:rgba(245,199,107,0.5);" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}')">✏️ Поправи с AI</button>
+                </div>
+
+                ${
+                  s.tiktokError && !isPub
+                    ? `<div class="toast show err" style="margin-top:0;">⚠️ TikTok: ${escapeHtml(s.tiktokError)}</div>`
+                    : ""
+                }
+
+                <div style="display:flex; flex-wrap:wrap; gap:8px; padding-top:6px; border-top:1px solid rgba(148,163,184,0.16);">
+                  <button type="button" class="btn btn-primary" style="margin-top:0; flex:1; min-width:180px; padding:9px 12px; font-size:12.5px;" onclick="window.__hfApproveSlot('${escapeHtml(s.id)}', 'DIRECT_POST', '${jsTitle}')">
+                    ${isPub ? "🔄 Качи повторно (Публично)" : "🚀 Одобри и качи в TikTok (Публично)"}
+                  </button>
+                  <button type="button" class="btn btn-outline" onclick="window.__hfApproveSlot('${escapeHtml(s.id)}', 'SELF_ONLY', '${jsTitle}')">
+                    🔒 Одобри (TikTok Чернова)
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>`;
+        })
+        .join("");
+    }
+
+    async function loadHyperFramesSlotsAndRuns() {
+      const hasTok = Boolean(getToken());
+      // 1. Active workflow runs banner
+      try {
+        const rRuns = await fetch(
+          `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${HF_CHAT_WORKFLOW}/runs?per_page=5&_=${Date.now()}`,
+          { headers: ghHeaders(hasTok), cache: "no-store" }
+        );
+        const activeBox = el("hfActiveRunsBox");
+        if (rRuns.ok && activeBox) {
+          const d = await rRuns.json();
+          const active = (d.workflow_runs || []).filter((r) => r.status !== "completed");
+          if (active.length > 0) {
+            activeBox.innerHTML = active
+              .map(
+                (r) =>
+                  `<div class="run-item" style="border-color:rgba(245,199,107,0.45); background:rgba(245,199,107,0.08);">
+                    <div>
+                      <div class="run-title">🤖 ${escapeHtml(r.display_title || "HyperFrames AI задача")} <span class="badge run">🟡 Работи на 16 GB сървъра...</span></div>
+                      <div class="run-meta">Ще се появи автоматично долу в слотовете за одобрение след приключване.</div>
+                    </div>
+                    <a class="btn btn-outline" href="${r.html_url}" target="_blank" rel="noopener">📜 Лог на живо</a>
+                  </div>`
+              )
+              .join("");
+          } else {
+            activeBox.innerHTML = "";
+          }
+        }
+      } catch {}
+
+      // 2. Unlimited persistent slots from GitHub Releases (hf-slot-*)
+      try {
+        const rRel = await fetch(
+          `https://api.github.com/repos/${OWNER}/${REPO}/releases?per_page=100&_=${Date.now()}`,
+          { headers: ghHeaders(hasTok), cache: "no-store" }
+        );
+        if (rRel.ok) {
+          const rels = await rRel.json();
+          const parsed = [];
+          for (const rel of rels || []) {
+            if (String(rel.tag_name || "").startsWith("hf-slot-")) {
+              const meta = parseSlotMetaFromRelease(rel);
+              if (meta) parsed.push(meta);
+            }
+          }
+          hfAllSlots = parsed.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+          renderHyperFramesSlots();
+        }
+      } catch {}
+    }
+
+    el("hfRefreshSlotsBtn")?.addEventListener("click", loadHyperFramesSlotsAndRuns);
     el("refreshNpAdsBtn")?.addEventListener("click", loadNurPazarAdRuns);
     el("refreshRunsBtn").addEventListener("click", loadRuns);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
         hydrateTokenForever().then(() => {
           verifyAuthAndLoadVars({ force: false });
+          loadHyperFramesSlotsAndRuns();
           loadRuns();
           loadNurPazarAdRuns();
         });
@@ -1497,9 +2022,11 @@
     (async function boot() {
       await hydrateTokenForever();
       await verifyAuthAndLoadVars({ force: true });
+      loadHyperFramesSlotsAndRuns();
       loadRuns();
       loadNurPazarAdRuns();
       setInterval(() => {
+        loadHyperFramesSlotsAndRuns();
         loadRuns();
         loadNurPazarAdRuns();
       }, 14000);
