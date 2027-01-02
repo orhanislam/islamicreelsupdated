@@ -86,6 +86,10 @@ permissions:
   contents: write
   actions: read
 
+concurrency:
+  group: nur-hyperframes-${{ github.event.inputs.action || 'create' }}-${{ github.event.inputs.slot_id || 'new' }}
+  cancel-in-progress: ${{ (github.event.inputs.action || 'create') == 'revise' }}
+
 jobs:
   hyperframes-chat-worker:
     runs-on: ubuntu-latest

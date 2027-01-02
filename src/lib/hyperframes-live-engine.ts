@@ -148,6 +148,9 @@ const EXPLICIT_SVG_RIG_RE =
 const EXPLICIT_SABR_IK_CHARACTER_RE =
   /(?:вариант\s*[bб2](?!\p{L})|\bvariant\s*[b2]\b|sabr\s*ik|sabr_ik_canvas|2d\s*ik|(?<!\p{L})(?:геро[йяи]|героят|героите|персонаж\p{L}*|стикмен\p{L}*)(?!\p{L})|\b(?:geroi|geroy|geroya|geroq|geroqt|geroite|personaj|personaji|character|characters|hero|heroes|stickman|stikmen)\b|(?:(?:с|със|има|добави|сложи|слагай|покажи|върни|включи|искам[^,.!?]{0,28}|s|sus|ima|dobavi|sloji|slagai|pokaji|vurni|vkluchi|iskam[^,.!?]{0,28})\s+(?:човек\p{L}*|chovek\w*|мъж\p{L}*|muj\w*|актьор\p{L}*)))/iu;
 
+const SACRED_CLAUSE_NO_HERO_RE =
+  /(?:(?:в|на|при|за|само\s+в|освен\s+в)\s+(?:свещени(?:те)?|коран\p{L}*|аят\p{L}*|хадис\p{L}*)\s+(?:сцени\p{L}*|кадр\p{L}*|момент\p{L}*)[^,.!?()]{0,28}(?:без\s+геро\p{L}*|bez\s+gero\w*)|(?:без\s+геро\p{L}*|bez\s+gero\w*)\s+(?:в|на|при|само\s+в)\s+(?:свещени(?:те)?|коран\p{L}*|аят\p{L}*|хадис\p{L}*))/giu;
+
 /**
  * Detects whether a user prompt or chat revision instruction (Bulgarian Cyrillic, Latin/Shlyokavitsa,
  * or English) explicitly requests adding/switching/removing a character. Returns `null` if the text
@@ -156,7 +159,8 @@ const EXPLICIT_SABR_IK_CHARACTER_RE =
 export function hasExplicitCharacterRequest(text: string): HyperFramesCharacterEngine | null {
   const cleaned = (text || "").trim();
   if (!cleaned) return null;
-  if (EXPLICIT_NO_CHARACTER_RE.test(cleaned)) return "none";
+  const withoutSacredNoHero = cleaned.replace(SACRED_CLAUSE_NO_HERO_RE, " ");
+  if (EXPLICIT_NO_CHARACTER_RE.test(withoutSacredNoHero)) return "none";
   if (EXPLICIT_SVG_RIG_RE.test(cleaned)) return "svg_rig";
   if (EXPLICIT_SABR_IK_CHARACTER_RE.test(cleaned)) return "sabr_ik_canvas";
   return null;
@@ -1484,7 +1488,13 @@ async function auditRepairAndRenderHtml(params: {
       ],
       false,
       false,
-      { temperature: 0.3, timeoutMs: 150_000, serviceTier: "standard" },
+      {
+        models: [params.model, "gemini-4-hydrogen"],
+        thinkingLevel: "medium",
+        temperature: 0.3,
+        timeoutMs: 210_000,
+        flexTimeoutMs: 150_000,
+      },
     );
     llmMs += Date.now() - repairStart;
     currentHtml = extractHtmlFromLlmOutput(fixedRaw);
@@ -1668,7 +1678,7 @@ export async function generateAndRenderHyperFramesLiveVideo(
   const fps = req.fps ?? 60;
   const quality = req.quality ?? "looks";
   const watermark = req.watermark ?? (mode === "dawah" ? "@ORHAN.ISLAM" : "NURPAZAR.COM");
-  const maxRepairRounds = req.maxRepairRounds ?? 2;
+  const maxRepairRounds = req.maxRepairRounds ?? 1;
   const voiceEnabled = req.voiceEnabled !== false;
 
   const rawBeats =
@@ -1712,7 +1722,7 @@ export async function generateAndRenderHyperFramesLiveVideo(
     preLogs.push(...narration.logs);
   }
 
-  const model = req.model ?? "gemini-2.5-flash";
+  const model = req.model ?? "gemini-4-neon";
   const systemPrompt = buildHyperFramesSystemPrompt({ mode, characterEngine, cinemaStyle, watermark });
   const userPrompt = buildUserPrompt({
     title: req.title,
@@ -1732,7 +1742,13 @@ export async function generateAndRenderHyperFramesLiveVideo(
     ],
     false,
     false,
-    { temperature: 0.6, timeoutMs: 150_000, serviceTier: "standard" },
+    {
+      models: [model, "gemini-4-hydrogen"],
+      thinkingLevel: "high",
+      temperature: 0.6,
+      timeoutMs: 240_000,
+      flexTimeoutMs: 180_000,
+    },
   );
   const llmMs = Date.now() - llmStart;
   const initialHtml = extractHtmlFromLlmOutput(rawHtml);
@@ -1793,7 +1809,7 @@ export async function editHyperFramesLiveVideo(
   const fps = req.fps ?? 60;
   const quality = req.quality ?? "looks";
   const watermark = req.watermark ?? (mode === "dawah" ? "@ORHAN.ISLAM" : "NURPAZAR.COM");
-  const maxRepairRounds = req.maxRepairRounds ?? 2;
+  const maxRepairRounds = req.maxRepairRounds ?? 1;
   const voiceEnabled = req.voiceEnabled !== false;
 
   const durationMatch = req.currentHtml.match(/data-duration\s*=\s*["']([0-9.]+)["']/i);
@@ -1850,7 +1866,7 @@ export async function editHyperFramesLiveVideo(
     }
   }
 
-  const model = req.model ?? "gemini-2.5-flash";
+  const model = req.model ?? "gemini-4-neon";
   const systemPrompt = buildHyperFramesSystemPrompt({
     mode,
     characterEngine,
@@ -1900,9 +1916,11 @@ ${req.currentHtml}`,
 
   const llmStart = Date.now();
   const rawHtml = await geminiChat(model, messages, false, false, {
+    models: [model, "gemini-4-hydrogen"],
+    thinkingLevel: "high",
     temperature: 0.45,
-    timeoutMs: 150_000,
-    serviceTier: "standard",
+    timeoutMs: 240_000,
+    flexTimeoutMs: 180_000,
   });
   const llmMs = Date.now() - llmStart;
   const updatedHtml = extractHtmlFromLlmOutput(rawHtml);

@@ -19,7 +19,11 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { geminiChat } from "../src/lib/gemini";
+import {
+  formatGeminiUsageSummaryBg,
+  geminiChat,
+  resetGeminiUsageSummary,
+} from "../src/lib/gemini";
 import {
   detectCharacterEngineFromText,
   editHyperFramesLiveVideo,
@@ -141,7 +145,13 @@ async function upsertReleaseWithMeta(meta: SlotMeta): Promise<any> {
 }
 
 async function replaceReleaseAsset(release: any, assetName: string, filePath: string, contentType: string): Promise<void> {
-  const existingAssets: any[] = release.assets || [];
+  let existingAssets: any[] = release.assets || [];
+  try {
+    const freshAssets = await ghApiJson(`https://api.github.com/repos/${GH_REPO}/releases/${release.id}/assets`);
+    if (Array.isArray(freshAssets)) existingAssets = freshAssets;
+  } catch {
+    // Fall back to cached release.assets list if assets endpoint transiently fails
+  }
   for (const asset of existingAssets) {
     if (asset.name === assetName) {
       await fetch(`https://api.github.com/repos/${GH_REPO}/releases/assets/${asset.id}`, {
@@ -261,14 +271,20 @@ RULES:
 
   try {
     const raw = await geminiChat(
-      "gemini-2.5-flash",
+      "gemini-4-neon",
       [
         { role: "system", content: sys },
         { role: "user", content: params.prompt },
       ],
       true,
       false,
-      { temperature: 0.68, timeoutMs: 90_000, serviceTier: "standard" },
+      {
+        models: ["gemini-4-neon", "gemini-4-hydrogen"],
+        thinkingLevel: "high",
+        temperature: 0.68,
+        timeoutMs: 180_000,
+        flexTimeoutMs: 150_000,
+      },
     );
     const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/```$/i, "").trim();
     const parsed = JSON.parse(cleaned);
@@ -781,15 +797,20 @@ async function handleApproveUpload() {
 }
 
 async function main() {
+  resetGeminiUsageSummary();
   const action = (process.env.INPUT_ACTION || "create").trim();
-  if (action === "create") {
-    await handleCreate();
-  } else if (action === "revise") {
-    await handleRevise();
-  } else if (action === "approve_upload") {
-    await handleApproveUpload();
-  } else {
-    throw new Error(`Unknown INPUT_ACTION: ${action}`);
+  try {
+    if (action === "create") {
+      await handleCreate();
+    } else if (action === "revise") {
+      await handleRevise();
+    } else if (action === "approve_upload") {
+      await handleApproveUpload();
+    } else {
+      throw new Error(`Unknown INPUT_ACTION: ${action}`);
+    }
+  } finally {
+    console.log(formatGeminiUsageSummaryBg());
   }
 }
 

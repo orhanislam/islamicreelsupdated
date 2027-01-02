@@ -195,7 +195,7 @@ export function recordGeminiUsage(
   return rec;
 }
 
-const GEMINI_FLEX_COOLDOWN_MS = 10 * 60_000;
+const GEMINI_FLEX_COOLDOWN_MS = 30 * 60_000;
 const GEMINI_FLEX_CONSECUTIVE_FAIL_THRESHOLD = 2;
 
 interface GeminiFlexCircuitState {
@@ -312,7 +312,8 @@ export async function postGeminiGenerateContentWithFlexFallback(params: {
       const envFlexTimeout = Number(
         (typeof process !== "undefined" && process.env?.GEMINI_FLEX_TIMEOUT_MS) || 0,
       );
-      const configuredFlexMs = params.flexTimeoutMs ?? Math.min(params.flexMinTimeoutMs ?? 25_000, 45_000);
+      const configuredFlexMs =
+        params.flexTimeoutMs ?? Math.max(timeoutMs, Math.min(params.flexMinTimeoutMs ?? 90_000, 180_000));
       const flexTimeoutMs = isTestEnv
         ? Math.min(timeoutMs, params.flexTimeoutMs ?? timeoutMs)
         : envFlexTimeout >= 5_000
@@ -420,6 +421,7 @@ export async function geminiChat(
   options?: {
     temperature?: number;
     timeoutMs?: number;
+    flexTimeoutMs?: number;
     models?: string[];
     role?: "orchestrator" | "executor";
     thinkingLevel?: "low" | "medium" | "high";
@@ -498,12 +500,20 @@ export async function geminiChat(
 
     const isOrchestratorModel =
       options?.role === "orchestrator" || /carbon|neon|argon/i.test(modelName);
+    const reqTimeoutMs = options?.timeoutMs ?? GEMINI_CHAT_TIMEOUT_MS;
+    const resolvedFlexTimeoutMs =
+      options?.flexTimeoutMs ??
+      (options?.thinkingLevel === "high"
+        ? Math.max(reqTimeoutMs, 180_000)
+        : isOrchestratorModel
+          ? Math.max(reqTimeoutMs, 120_000)
+          : Math.max(reqTimeoutMs, 90_000));
     return postGeminiGenerateContentWithFlexFallback({
       model: modelName,
       apiKey,
       body,
-      timeoutMs: options?.timeoutMs ?? GEMINI_CHAT_TIMEOUT_MS,
-      flexTimeoutMs: isOrchestratorModel ? 35_000 : 25_000,
+      timeoutMs: reqTimeoutMs,
+      flexTimeoutMs: resolvedFlexTimeoutMs,
       serviceTier: overrideTier ?? options?.serviceTier,
       onTimeout: (tier, ms) => {
         lastErrorMsg = `[${modelName}/${tier}] timeout ${ms}ms`;
@@ -626,7 +636,7 @@ export async function geminiImageAnalysis(
           apiKey,
           body,
           timeoutMs: options?.timeoutMs ?? GEMINI_VISION_TIMEOUT_MS,
-          flexTimeoutMs: 25_000,
+          flexTimeoutMs: Math.max(options?.timeoutMs ?? GEMINI_VISION_TIMEOUT_MS, 75_000),
           serviceTier: options?.serviceTier,
         });
         const res = attempt.res;

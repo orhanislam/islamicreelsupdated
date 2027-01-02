@@ -484,14 +484,20 @@ RULES:
 
   try {
     const raw = await geminiChat(
-      "gemini-2.5-flash",
+      "gemini-4-neon",
       [
         { role: "system", content: sys },
         { role: "user", content: params.prompt },
       ],
       true,
       false,
-      { temperature: 0.68, timeoutMs: 90_000, serviceTier: "standard" },
+      {
+        models: ["gemini-4-neon", "gemini-4-hydrogen"],
+        thinkingLevel: "high",
+        temperature: 0.68,
+        timeoutMs: 180_000,
+        flexTimeoutMs: 150_000,
+      },
     );
     const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/```$/i, "").trim();
     const parsed = JSON.parse(cleaned);

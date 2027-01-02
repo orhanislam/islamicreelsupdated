@@ -1815,7 +1815,11 @@
     function detectClientCharEngineIntent(text) {
       const s = String(text || "").trim();
       if (!s) return null;
-      if (/(?:(?:без|махни|премахни|махай|никакъв)\s+(?:геро|човек|персонаж|стикмен)|(?:bez|mahni|premahni|mahai|nikakuv)\s+(?:gero|chovek|personaj|stickman|stikmen)|\b(?:no|without|remove)\s+(?:character|hero|human)\b|само\s+символ|samo\s+simvol|чиста\s+символик|само\s+архитектур|\bnone\b)/i.test(s)) {
+      const withoutSacredNoHero = s.replace(
+        /(?:(?:в|на|при|за|само\s+в|освен\s+в)\s+(?:свещени(?:те)?|коран\S*|аят\S*|хадис\S*)\s+(?:сцени\S*|кадр\S*|момент\S*)[^,.!?()]{0,28}(?:без\s+геро\S*|bez\s+gero\w*)|(?:без\s+геро\S*|bez\s+gero\w*)\s+(?:в|на|при|само\s+в)\s+(?:свещени(?:те)?|коран\S*|аят\S*|хадис\S*))/gi,
+        " "
+      );
+      if (/(?:(?:без|махни|премахни|махай|никакъв)\s+(?:геро|човек|персонаж|стикмен)|(?:bez|mahni|premahni|mahai|nikakuv)\s+(?:gero|chovek|personaj|stickman|stikmen)|\b(?:no|without|remove)\s+(?:character|hero|human)\b|само\s+символ|samo\s+simvol|чиста\s+символик|само\s+архитектур|\bnone\b)/i.test(withoutSacredNoHero)) {
         return "none";
       }
       if (/(?:вариант\s*[aа]\b|\bvariant\s*a\b|svg\s*(?:геро|gero|rig)|svg_rig)/i.test(s)) {
@@ -1927,7 +1931,7 @@
         setSlotInlineStatus(slotId, okMsg, false);
         showToast("hfChatToast", okMsg, true);
         setTimeout(loadHyperFramesSlotsAndRuns, 4000);
-        setTimeout(() => { delete hfBusySlots[slotId]; }, 10000);
+        setTimeout(() => { delete hfBusySlots[slotId]; }, 45000);
       } catch (err) {
         delete hfBusySlots[slotId];
         const errMsg = "❌ Грешка при поправка: " + escapeHtml(err.message || err);

@@ -251,6 +251,11 @@ function run() {
   assert.equal(hasExplicitCharacterRequest("bez geroi, samo simvolika"), "none");
   assert.equal(hasExplicitCharacterRequest("mahni geroq"), "none");
   assert.equal(hasExplicitCharacterRequest("Направи цветовете по-изумрудени"), null);
+  assert.equal(
+    hasExplicitCharacterRequest("Добави живия Sabr 2D IK герой във всяка несвещена сцена (отворен Мусхаф в свещените сцени без герой)."),
+    "sabr_ik_canvas",
+    "Sacred-lock qualifier 'в свещените сцени без герой' must NOT override explicit hero addition",
+  );
   assert.equal(detectCharacterEngineFromText("iskam da ima geroi", "none"), "sabr_ik_canvas");
   assert.equal(detectCharacterEngineFromText("Уголеми текста с 15%", "sabr_ik_canvas"), "sabr_ik_canvas");
 
