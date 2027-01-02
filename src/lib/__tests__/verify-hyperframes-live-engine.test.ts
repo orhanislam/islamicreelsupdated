@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import {
+  detectCharacterEngineFromText,
   extractHtmlFromLlmOutput,
+  hasExplicitCharacterRequest,
   isBeatSacredLocked,
   splitScriptIntoHyperFramesBeats,
   validateHyperFramesHtml,
@@ -240,7 +242,72 @@ function run() {
   assert.equal(np25dRes.salafiViolations.length, 0, `Expected 0 violations on secular 2.5D Nur Pazar ad, got: ${np25dRes.salafiViolations.map((v) => v.violationBg).join(", ")}`);
   assert.equal(np25dRes.structuralErrors.length, 0, `Expected 0 structural errors on 2.5D Nur Pazar ad, got: ${np25dRes.structuralErrors.join(", ")}`);
 
-  console.log("✅ HyperFrames Live Engine (Da'wah + Nur Pazar 2.5D Live + Sacred Lock + TikTok Safe Zones + Render Sanitizer) verified 100%!");
+  // 11. Bulgarian Cyrillic, Shlyokavitsa (Latin-BG), and English character requests MUST override stale "none"
+  assert.equal(hasExplicitCharacterRequest("iskam da ima geroi po realistichni kadri"), "sabr_ik_canvas");
+  assert.equal(hasExplicitCharacterRequest("сложи герой в кадрите"), "sabr_ik_canvas");
+  assert.equal(hasExplicitCharacterRequest("добави човек да прави дуа"), "sabr_ik_canvas");
+  assert.equal(hasExplicitCharacterRequest("Превключи на Вариант А"), "svg_rig");
+  assert.equal(hasExplicitCharacterRequest("без герой, само архитектура"), "none");
+  assert.equal(hasExplicitCharacterRequest("bez geroi, samo simvolika"), "none");
+  assert.equal(hasExplicitCharacterRequest("mahni geroq"), "none");
+  assert.equal(hasExplicitCharacterRequest("Направи цветовете по-изумрудени"), null);
+  assert.equal(detectCharacterEngineFromText("iskam da ima geroi", "none"), "sabr_ik_canvas");
+  assert.equal(detectCharacterEngineFromText("Уголеми текста с 15%", "sabr_ik_canvas"), "sabr_ik_canvas");
+
+  // 12. Dual-canvas 2.5D World + Sabr 2D IK Hero validation catches missing actor canvas and passes when both exist
+  const dawah25dWithHeroHtml = `<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <style>@font-face { font-family: 'ReelDisplay'; src: url('./Montserrat-ExtraBold.ttf'); } .watermark { position: absolute; top: 1430px; left: 72px; width: 818px; }</style>
+  <script src="./gsap.min.js"></script>
+  <script src="./diorama-25d-browser.js"></script>
+  <script src="./sabr-rig-browser.js"></script>
+</head>
+<body>
+  <div id="stage" data-composition-id="main" data-start="0" data-width="1080" data-height="1920" data-duration="9">
+    <canvas id="diorama-25d-canvas" width="1080" height="1920" style="z-index:10"></canvas>
+    <canvas id="sabr-actor-canvas" width="1080" height="1920" style="z-index:20"></canvas>
+    <section class="clip" id="scene-0" data-start="0" data-duration="9"><h1>Не спирай да правиш дуа</h1></section>
+    <div class="watermark">@ORHAN.ISLAM</div>
+  </div>
+  <script>
+    const dCtx = document.getElementById('diorama-25d-canvas').getContext('2d');
+    const aCtx = document.getElementById('sabr-actor-canvas').getContext('2d');
+    const ACTOR_SCENES = [{ start: 0, end: 9, action: 'dua_raised', x: 470, floorY: 1380, scale: 1.2, facing: 1 }];
+    const tl = gsap.timeline({ paused: true, onUpdate: () => {
+      const D = window.Diorama25D;
+      const cam = D.createCamera({ zoom: 1.35 });
+      D.createScene(cam).arch({ cx: 120, y: 0, cz: -100 }).render(dCtx);
+      window.SabrRig.drawSabr2DStickman(aCtx, { x: 470, floorY: 1380, scale: 1.2, facing: 1, tSec: tl.time(), beatProgress01: tl.progress(), style: 'cel_outlined', action: 'dua_raised' });
+    } });
+    tl.fromTo({ v: 0 }, { v: 0 }, { v: 1, duration: 9 }, 0);
+    window.__timelines = { main: tl };
+  </script>
+</body>
+</html>`;
+  const dualRes = validateHyperFramesHtml({
+    html: dawah25dWithHeroHtml,
+    mode: "dawah",
+    characterEngine: "sabr_ik_canvas",
+    cinemaStyle: "cinema_2_5d",
+    scriptText: "Не спирай да правиш дуа",
+  });
+  assert.equal(dualRes.salafiViolations.length, 0, `Expected 0 Salafi violations on 2.5D+Hero HTML, got: ${dualRes.salafiViolations.map((v) => v.violationBg).join(", ")}`);
+  assert.equal(dualRes.structuralErrors.length, 0, `Expected 0 structural errors on 2.5D+Hero HTML, got: ${dualRes.structuralErrors.join(", ")}`);
+
+  const missingActorCanvasRes = validateHyperFramesHtml({
+    html: dawah25dWithHeroHtml.replace('<canvas id="sabr-actor-canvas" width="1080" height="1920" style="z-index:20"></canvas>', ""),
+    mode: "dawah",
+    characterEngine: "sabr_ik_canvas",
+    cinemaStyle: "cinema_2_5d",
+    scriptText: "Не спирай да правиш дуа",
+  });
+  assert.ok(
+    missingActorCanvasRes.structuralErrors.some((e) => /sabr-actor-canvas/i.test(e)),
+    "Expected structural error when sabr-actor-canvas is missing in 2.5D + sabr_ik_canvas mode",
+  );
+
+  console.log("✅ HyperFrames Live Engine (Da'wah 2.5D + Live Sabr Hero + Shlyokavitsa Detection + Nur Pazar + Safe Zones) verified 100%!");
 }
 
 run();

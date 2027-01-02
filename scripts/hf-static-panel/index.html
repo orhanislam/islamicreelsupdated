@@ -280,9 +280,9 @@
         <div>
           <label>🚶 Вариант на героя:</label>
           <select id="hfCharEngine">
-            <option value="none" selected>✨ Чиста 2.5D 3D Диорама (без 2D стикмен — Препоръчан за 2.5D)</option>
-            <option value="sabr_ik_canvas">🚶 Вариант Б — Sabr 2D IK (641 действия)</option>
+            <option value="sabr_ik_canvas" selected>🚶 Вариант Б — Sabr 2D IK + 2.5D Свят (641 действия — Препоръчан)</option>
             <option value="svg_rig">🎨 Вариант А — SVG+GSAP герой</option>
+            <option value="none">✨ Без герой (Само 2.5D архитектура / Продукт)</option>
           </select>
         </div>
       </div>
@@ -1812,14 +1812,29 @@
       });
     });
 
-    // Keep character engine synced sensibly when toggling between 2.5D Low-Poly Diorama and Classic 2D
-    el("hfCinemaStyle")?.addEventListener("change", () => {
-      const style = el("hfCinemaStyle")?.value;
+    function detectClientCharEngineIntent(text) {
+      const s = String(text || "").trim();
+      if (!s) return null;
+      if (/(?:(?:без|махни|премахни|махай|никакъв)\s+(?:геро|човек|персонаж|стикмен)|(?:bez|mahni|premahni|mahai|nikakuv)\s+(?:gero|chovek|personaj|stickman|stikmen)|\b(?:no|without|remove)\s+(?:character|hero|human)\b|само\s+символ|samo\s+simvol|чиста\s+символик|само\s+архитектур|\bnone\b)/i.test(s)) {
+        return "none";
+      }
+      if (/(?:вариант\s*[aа]\b|\bvariant\s*a\b|svg\s*(?:геро|gero|rig)|svg_rig)/i.test(s)) {
+        return "svg_rig";
+      }
+      if (/(?:вариант\s*[bб2]\b|\bvariant\s*[b2]\b|sabr\s*ik|sabr_ik_canvas|(?:^|[^а-яa-z])(?:геро[йяи]|героят|героите|персонаж|стикмен|geroi|geroy|geroya|geroq|geroqt|personaj|character|hero|stickman)(?:[^а-яa-z]|$)|(?:с|със|има|добави|сложи|покажи|върни|включи|искам[^,.!?]{0,28}|s|sus|ima|dobavi|sloji|pokaji|vurni|iskam[^,.!?]{0,28})\s+(?:човек|chovek|мъж|muj))/i.test(s)) {
+        return "sabr_ik_canvas";
+      }
+      return null;
+    }
+
+    // Sync sensible hero default when switching between Da'wah (hero ON) and Commercial product showcase (product focus)
+    el("hfMode")?.addEventListener("change", () => {
+      const modeVal = el("hfMode")?.value;
       const eng = el("hfCharEngine");
       if (!eng) return;
-      if (style === "cinema_2_5d" && eng.value === "sabr_ik_canvas") {
+      if (modeVal === "commercial_ad" && eng.value === "sabr_ik_canvas") {
         eng.value = "none";
-      } else if (style === "standard_2d" && eng.value === "none") {
+      } else if (modeVal === "dawah" && eng.value === "none") {
         eng.value = "sabr_ik_canvas";
       }
     });
@@ -1835,13 +1850,17 @@
       btn.disabled = true;
       try {
         const count = String(Math.min(20, Math.max(1, Number(el("hfCount")?.value) || 1)));
+        const modeVal = el("hfMode")?.value || "dawah";
         const cinemaStyle = el("hfCinemaStyle")?.value || "cinema_2_5d";
         const fpsVal = el("hfFps")?.value || "60";
+        const detectedEng = detectClientCharEngineIntent(prompt);
+        const defaultEng = modeVal === "commercial_ad" ? "none" : "sabr_ik_canvas";
+        const selectedEng = detectedEng || el("hfCharEngine")?.value || defaultEng;
         await dispatchHyperFramesAction({
           action: "create",
           prompt,
-          mode: el("hfMode")?.value || "dawah",
-          character_engine: el("hfCharEngine")?.value || (cinemaStyle === "cinema_2_5d" ? "none" : "sabr_ik_canvas"),
+          mode: modeVal,
+          character_engine: selectedEng,
           cinema_style: cinemaStyle,
           fps: fpsVal,
           duration: el("hfDuration")?.value || "auto",
@@ -1849,7 +1868,7 @@
         });
         showToast(
           "hfChatToast",
-          `🤖 Изпратено към AI Чатбота (${count} слот/а • ${fpsVal}fps${cinemaStyle === "cinema_2_5d" ? " • 🏡 2.5D На Живо" : ""})! Генерира се и ще се появи долу за преглед и одобрение след ~1–3 мин.`,
+          `🤖 Изпратено към AI Чатбота (${count} слот/а • ${fpsVal}fps${cinemaStyle === "cinema_2_5d" ? " • 🏡 2.5D На Живо" : ""}${selectedEng !== "none" ? " • 🚶 с герой" : ""})! Генерира се и ще се появи долу за преглед и одобрение след ~1–3 мин.`,
           true
         );
         el("hfChatPrompt").value = "";
@@ -1884,7 +1903,11 @@
         showToast("hfChatToast", "⚠️ Напиши какво искаш AI да поправи в това видео.", false);
         return;
       }
-      const engine = presetEngine || (engSel ? engSel.value : "sabr_ik_canvas");
+      const detectedFromText = detectClientCharEngineIntent(instruction);
+      const engine = presetEngine || detectedFromText || (engSel ? engSel.value : "sabr_ik_canvas");
+      if (engSel && engine && engSel.value !== engine) {
+        engSel.value = engine;
+      }
       hfBusySlots[slotId] = true;
       setSlotInlineStatus(slotId, "⏳ Изпращане към 16 GB сървъра...", false);
       try {
@@ -2430,7 +2453,7 @@
                 <div id="hf-slot-status-${escapeHtml(s.id)}" class="toast" style="margin-top:0;"></div>
 
                 <div class="chips" style="margin-top:0;">
-                  <button type="button" class="chip gold" style="background:rgba(168,85,247,0.22); border-color:rgba(192,132,252,0.55); color:#e9d5ff;" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', '${s.mode === "commercial_ad" ? "Преобразувай всички сцени в 2.5D Low-Poly 3D бутикова реклама (0% религия!) чрез window.Diorama25D с 3D флакон муск, разгъващ се кадифен килим, подаръчна кутия, топло студийно осветление и чисти плаващи 2-цветни бяло-златни заглавия без тъмни кутии." : "Преобразувай всички сцени в 2.5D Low-Poly Изометрична Диорама (@tanzil_quran стил) чрез window.Diorama25D с топъл залез/зора, хълмове, low-poly дървета, златна конструкция на сграда/Мусхаф/стълбове, светулки и чисти плаващи 2-цветни бяло-златни заглавия без тъмни кутии."}', 'none', 'cinema_2_5d')">🏡 ${s.mode === "commercial_ad" ? "2.5D На Живо (Нур Пазар)" : "2.5D Диорама (@tanzil_quran)"}</button>
+                  <button type="button" class="chip gold" style="background:rgba(168,85,247,0.22); border-color:rgba(192,132,252,0.55); color:#e9d5ff;" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', '${s.mode === "commercial_ad" ? "Преобразувай всички сцени в 2.5D Low-Poly 3D бутикова реклама (0% религия!) чрез window.Diorama25D с 3D флакон муск, разгъващ се кадифен килим, подаръчна кутия, топло студийно осветление и чисти плаващи 2-цветни бяло-златни заглавия без тъмни кутии." : "Преобразувай всички сцени в жив 2.5D свят чрез window.Diorama25D (разнообразни атмосферни сцени — залез, хълмове, арки, оазис, светулки, без повтарящо се строене на блокчета) СЪС живия Sabr 2D IK герой на преден план (#sabr-actor-canvas, floorY: 1380) във всяка несвещена сцена и чисти плаващи 2-цветни бяло-златни заглавия без тъмни кутии."}', '${s.mode === "commercial_ad" ? "none" : (s.characterEngine === "svg_rig" ? "svg_rig" : "sabr_ik_canvas")}', 'cinema_2_5d')">🏡 ${s.mode === "commercial_ad" ? "2.5D На Живо (Нур Пазар)" : "2.5D Свят + Герой"}</button>
                   <button type="button" class="chip gold" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Добави български студиен глас и премести всички заглавия (top: 295px, width: 818px), героя (floorY: 1380, x: 470) и водния знак (top: 1430px) 100% вътре в TikTok Safe Zone, за да не се крие нищо от Search bar и бутоните.')">🔊 Добави глас + TikTok рамка</button>
                   ${s.mode === "commercial_ad"
                     ? `<button type="button" class="chip" onclick="window.__hfReviseSlot('${escapeHtml(s.id)}', 'Увеличи фокуса върху 3D флакона (sc.perfumeBottle) и цената 9 € / −2 € за следващ продукт с по-ярко златно сияние и 0% религия.', 'none', 'cinema_2_5d')">🧴 По-голям 3D флакон</button>

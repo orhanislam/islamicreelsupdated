@@ -139,6 +139,40 @@ export function isBeatSacredLocked(beatText: string): boolean {
   return SACRED_BEAT_NO_ACTOR_RE.test(beatText || "");
 }
 
+const EXPLICIT_NO_CHARACTER_RE =
+  /(?:(?:без|махни|премахни|махай|никакъв|никакви|без\s+никакъв)\s+(?:геро\p{L}*|човек\p{L}*|персонаж\p{L}*|стикмен\p{L}*|актьор\p{L}*)|(?:bez|mahni|premahni|mahai|nikakuv|nikakvi)\s+(?:gero\w*|chovek\w*|personaj\w*|stickman\w*|stikmen\w*)|\b(?:no|without|remove)\s+(?:character|hero|human|actor|stickman)\b|само\s+символ\p{L}*|samo\s+simvol\w*|чиста\s+символик\p{L}*|chista\s+simvolik\w*|само\s+архитектур\p{L}*|samo\s+arhitektur\w*|\bcharacterEngine\s*[:=]\s*["']?none["']?\b|\bnone\b)/iu;
+
+const EXPLICIT_SVG_RIG_RE =
+  /(?:вариант\s*[aа](?!\p{L})|\bvariant\s*a\b|svg\s*(?:геро\p{L}*|gero\w*|rig)|svg_rig|векторен\s+геро\p{L}*)/iu;
+
+const EXPLICIT_SABR_IK_CHARACTER_RE =
+  /(?:вариант\s*[bб2](?!\p{L})|\bvariant\s*[b2]\b|sabr\s*ik|sabr_ik_canvas|2d\s*ik|(?<!\p{L})(?:геро[йяи]|героят|героите|персонаж\p{L}*|стикмен\p{L}*)(?!\p{L})|\b(?:geroi|geroy|geroya|geroq|geroqt|geroite|personaj|personaji|character|characters|hero|heroes|stickman|stikmen)\b|(?:(?:с|със|има|добави|сложи|слагай|покажи|върни|включи|искам[^,.!?]{0,28}|s|sus|ima|dobavi|sloji|slagai|pokaji|vurni|vkluchi|iskam[^,.!?]{0,28})\s+(?:човек\p{L}*|chovek\w*|мъж\p{L}*|muj\w*|актьор\p{L}*)))/iu;
+
+/**
+ * Detects whether a user prompt or chat revision instruction (Bulgarian Cyrillic, Latin/Shlyokavitsa,
+ * or English) explicitly requests adding/switching/removing a character. Returns `null` if the text
+ * makes no explicit mention of a character engine.
+ */
+export function hasExplicitCharacterRequest(text: string): HyperFramesCharacterEngine | null {
+  const cleaned = (text || "").trim();
+  if (!cleaned) return null;
+  if (EXPLICIT_NO_CHARACTER_RE.test(cleaned)) return "none";
+  if (EXPLICIT_SVG_RIG_RE.test(cleaned)) return "svg_rig";
+  if (EXPLICIT_SABR_IK_CHARACTER_RE.test(cleaned)) return "sabr_ik_canvas";
+  return null;
+}
+
+/**
+ * Resolves the target character engine from user text, falling back to `fallback` when no explicit
+ * character preference was expressed in the text.
+ */
+export function detectCharacterEngineFromText(
+  text: string,
+  fallback: HyperFramesCharacterEngine,
+): HyperFramesCharacterEngine {
+  return hasExplicitCharacterRequest(text) ?? fallback;
+}
+
 /**
  * Splits a Bulgarian script into balanced 3–4 second visual beats when explicit timings are not provided.
  */
@@ -398,6 +432,12 @@ export function validateHyperFramesHtml(params: {
     if (!/<canvas\b/i.test(html)) {
       structuralErrors.push('Variant B ("sabr_ik_canvas") must include a transparent 1080x1920 <canvas> layer for the Sabr 2D IK character.');
     }
+    if (cinemaStyle === "cinema_2_5d" && !/id\s*=\s*["']sabr-actor-canvas["']/i.test(html)) {
+      structuralErrors.push('When combining 2.5D Diorama ("cinema_2_5d") with Variant B ("sabr_ik_canvas"), include a dedicated transparent <canvas id="sabr-actor-canvas" width="1080" height="1920" style="position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none;z-index:20;"></canvas> above #diorama-25d-canvas so the character renders cleanly over the 2.5D world without clearing the diorama.');
+    }
+    if (!/\baction\s*:\s*['"][a-z0-9_]+['"]/i.test(html)) {
+      structuralErrors.push('Variant B ("sabr_ik_canvas") must schedule at least one real Sabr 2D IK action string (e.g. action: "dua_raised", "lantern_walk", "gaze_horizon_contemplate") on non-sacred scenes — do not leave all actions null/empty.');
+    }
   } else if (characterEngine === "svg_rig") {
     if (!/data-sabr-svg-rig|id=["'][^"']*hero[^"']*["']/i.test(html)) {
       structuralErrors.push('Variant A ("svg_rig") must include the locked faceless articulated SVG hero rig (<g data-sabr-svg-rig="true">).');
@@ -620,48 +660,56 @@ HOW TO LIVE-CODE 60FPS 2.5D LOW-POLY COMMERCIAL SCENES USING \`./diorama-25d-bro
 5. Keep ALL TikTok 9:16 Safe Zones 100% intact: top \`y=0..290px\` pure sky only, captions inside \`y=300..615px, left:72px, width:818px\`, 2.5D 3D product stage centered in \`y=720..1420px\`, and \`.watermark\` (\`NURPAZAR.COM\`) at \`top: 1430px; left: 72px; width: 818px;\`!`;
   }
 
-  return `VISUAL DEPTH MODE: LIVE AI-CODED 2.5D LOW-POLY ISOMETRIC 3D ANIMATION (@tanzil_quran STYLE AT 60FPS!)
-CRITICAL CREATIVE RULE — ZERO CANNED PRESETS! YOU MUST **LIVE-CODE** A BESPOKE, ORIGINAL 3D LOW-POLY SCENE FOR EVERY SINGLE BEAT that literally animates the exact Bulgarian sentence (e.g., a tipping golden Balance Scale for deeds, a low-poly ship sailing across faceted ocean waves toward a beacon, a stone bridge assembling across a canyon valley, a golden house/fortress building block-by-block, a desert well & palm oasis, a glowing hourglass, ascending mountain peaks, a sanctuary library, an open Mushaf under a light beam, etc.)!
+  return `VISUAL DEPTH MODE: LIVE AI-CODED 2.5D CINEMATIC LOW-POLY 3D WORLDS (@tanzil_quran + STORYTELLING AT 60FPS!)
+CRITICAL CREATIVE RULE — NO REPETITIVE ARCHITECTURE BUILDING ON EVERY SCENE!
+- NEVER repeat the same tiny square \`sc.pad()\` with yellow blocks/domes assembling on every beat!
+- Reserve architectural wireframe/block building (\`sc.wireframe\`, block-by-block house assembly) ONLY for scenes whose spoken sentence is LITERALLY about building a house/structure (e.g., 12 Sunnah rak'ahs building a house in Jannah).
+- For emotional, Dua, Sabr, everyday-story, and Islamic reminder scenes: build **grounded, cinematic, varied, larger-framed environments** (use \`zoom: 1.28..1.52\` and rich layered backgrounds!) that literally fit the emotion of each beat:
+  • Quiet twilight courtyard with warm lantern glow & marble archway behind the hero
+  • Rolling sunset hills with olive trees, golden light shafts, and floating fireflies
+  • Desert oasis well & palm silhouettes under an amber dusk sky
+  • Stormy dark-indigo ocean/horizon clearing into warm golden dawn rays
+  • Peaceful hillside garden where a young olive tree / seed grows under sunlit rain/motes
+  • Candlelit sanctuary with an open Mushaf on carved rehal under a soft volumetric light beam (for Sacred Lock Quran/Hadith beats!)
 
-HOW TO LIVE-CODE 60FPS 2.5D LOW-POLY WORLDS USING \`./diorama-25d-browser.js\` (\`window.Diorama25D\`):
+HOW TO LIVE-CODE 60FPS 2.5D WORLDS USING \`./diorama-25d-browser.js\` (\`window.Diorama25D\`):
 1. Load \`<script src="./diorama-25d-browser.js"></script>\` right after \`./gsap.min.js\`.
 2. Place ONE full-bleed 1080×1920 \`<canvas id="diorama-25d-canvas" width="1080" height="1920" style="position:absolute;inset:0;width:1080px;height:1920px;z-index:10;"></canvas>\` inside \`#stage\`.
 3. For EVERY beat, write a dedicated JS scene renderer \`renderSceneN(ctx, localT, p, tSec)\` invoked inside GSAP \`tl\` \`onUpdate\` (with smooth crossfade or camera continuity!). Inside each scene renderer:
-   - **Step A — Live Camera**:
-     \`const cam = D.createCamera({ panX: Math.sin(tSec * 0.5) * 24, panY: (0.5 - p) * 14, zoom: 1.12 + p * 0.12, yaw: (p - 0.5) * 0.18 });\`
+   - **Step A — Live Camera** (frame larger and closer for cinematic presence, NOT tiny distant islands!):
+     \`const cam = D.createCamera({ originX: 495, originY: 1290, panX: Math.sin(tSec * 0.45) * 26, panY: (0.5 - p) * 14, zoom: 1.32 + p * 0.14, yaw: (p - 0.5) * 0.16 });\`
    - **Step B — Custom Atmospheric Sky (NEVER boring pitch-black!)**:
      \`D.drawCustomSky(ctx, { top: '#2E294E', mid: '#7A4B6C', horizon: '#F4A261', sunColor: 'rgba(255,214,138,0.52)', stars: true, crescentMoon: false, clouds: true, tSec, cam });\`
-     (Invent a fitting palette per beat: warm purple-peach sunset, golden fajr dawn, sapphire twilight, amber desert dusk, misty emerald horizon!)
-   - **Step C — Multi-Plane Parallax 3D Terrain** (choose from 7 terrains matching the beat's world!):
+     (Shift palette naturally with the story's emotional arc: indigo storm/twilight -> warm amber reflection -> emerald tranquility -> golden sunrise!)
+   - **Step C — Multi-Plane Parallax 3D Terrain** (vary across scenes from all 7 terrains!):
      \`D.drawCustomTerrain(ctx, { style: 'hills' | 'desert_dunes' | 'mountain_peaks' | 'ocean_horizon' | 'courtyard_marble' | 'canyon_valley' | 'night_ridge', palette: 'jannah_sunset' | 'golden_dawn' | 'emerald_twilight' | 'desert_dusk' | 'scholar_warmth' | 'fajr_serenity', tSec, cam });\`
-   - **Step D — LIVE-CODE YOUR BESPOKE 3D LOW-POLY OBJECTS WITH \`const sc = D.createScene(cam)\`** (automatically painter-sorts ALL 3D objects back-to-front & auto-shades sunlit top / warm left / cool right faces from ONE hex \`color\`!):
-     • \`sc.pad({ cx: 0, cz: 0, w: 250, d: 250, steppingStones: true })\` — stone foundation pad + oval stepping stones
-     • \`sc.box({ x, y, z, w, h, d, color: '#F4B942', progress: p01, dropHeight: 140, glow: 0.3 })\` — ANY 3D block, wall, bridge plank, ship hull, book, chest, pillar, step, beam, balance bar
-     • \`sc.wireframe({ x, y, z, w, h, d, color: '#FFD66B', progress: p01, pulseSec: tSec })\` — glowing golden 3D wireframe blueprint draw-on
-     • \`sc.pyramid({ cx, y, cz, r, h, sides: 4, color: '#C89B6E', progress: p01, rotY: 0 })\` — mountain peaks, tents, minarets, spires, crystals, roofs
-     • \`sc.cylinder({ cx, y, cz, rTop, rBot, h, sides: 8, color: '#DDD4C3', progress: p01 })\` — wells, towers, columns, hourglasses, scrolls, lanterns
-     • \`sc.dome({ cx, y, cz, r, h, color: '#F4B942', progress: p01 })\` — faceted golden/ivory domes with finial spire
-     • \`sc.arch({ cx, y, cz, w, h, d, color: '#F2D5A5', progress: p01 })\` — 3D Islamic pointed archway with glowing portal
-     • \`sc.tree({ x, z, scale, style: 'round' | 'pine' | 'palm' | 'olive', palette: 'jannah_sunset', tSec, seed })\` — 4 distinct low-poly tree styles
-     • \`sc.water({ x, y: 2, z, w, d, color: '#3B9AB2', tSec })\` — shimmering animated faceted water pool/river/oasis
-     • \`sc.mushaf({ cx: 0, cz: 0, baseY: 22, progress: p01, tSec })\` — open Mushaf on carved walnut rehal with light aura
-     • \`sc.beam({ cx, y: 20, cz, rBot: 95, rTop: 40, h: 420, color: '#FFE082', alpha: 0.36 })\` — volumetric light shaft from heaven
-     • \`sc.ring({ cx, y: 8, cz, r: 90 + p * 80, color: '#FFD66B', alpha: 1 - p })\` — expanding glowing 3D energy ring
-     • \`sc.poly3D({ pts: [[x1,y1,z1], [x2,y2,z2], [x3,y3,z3]], fill: '#FFF5DC' })\` — ANY custom 3D polygon (boat sails, hanging scale pans, banners, open book leaves, shields!)
+   - **Step D — LIVE-CODE GROUNDED 3D ENVIRONMENT PROPS WITH \`const sc = D.createScene(cam)\`**:
+     • \`sc.pad({ cx: 0, cz: 0, w: 280, d: 280, steppingStones: true })\` — optional courtyard terrace / stone floor (DO NOT overuse on nature/hill/ocean scenes!)
+     • \`sc.arch({ cx, y, cz, w, h, d, color: '#F2D5A5', progress: p01 })\` — monumental Islamic pointed archway / sanctuary entrance with warm portal glow
+     • \`sc.tree({ x, z, scale, style: 'round' | 'pine' | 'palm' | 'olive', palette: 'jannah_sunset', tSec, seed })\` — foreground/midground olive, palm, pine, or lush trees framing the shot
+     • \`sc.water({ x, y: 2, z, w, d, color: '#3B9AB2', tSec })\` — shimmering animated water pool, river, or oasis
+     • \`sc.mushaf({ cx: 0, cz: 0, baseY: 22, progress: p01, tSec })\` — open Mushaf on carved walnut rehal with light aura (ideal for Sacred Lock Quran/Hadith scenes!)
+     • \`sc.beam({ cx, y: 20, cz, rBot: 110, rTop: 44, h: 460, color: '#FFE082', alpha: 0.36 })\` — volumetric light shaft from heaven
+     • \`sc.ring({ cx, y: 8, cz, r: 90 + p * 95, color: '#FFD66B', alpha: 1 - p })\` — expanding glowing 3D aura/ripple ring
+     • \`sc.box({ x, y, z, w, h, d, color: '#F4B942', progress: p01, dropHeight: 0, glow: 0.25 })\` — stone benches, courtyard walls, bridges, boat hulls, bookshelves, steps (keep \`dropHeight: 0\` for already-standing realistic scenery; only drop blocks when literally animating construction!)
+     • \`sc.wireframe({ x, y, z, w, h, d, color: '#FFD66B', progress: p01, pulseSec: tSec })\` — use ONLY when a scene literally describes a blueprint/construction
+     • \`sc.pyramid({ cx, y, cz, r, h, sides: 4, color: '#C89B6E', progress: p01, rotY: 0 })\` — mountain peaks, tents, minarets, roofs
+     • \`sc.cylinder({ cx, y, cz, rTop, rBot, h, sides: 8, color: '#DDD4C3', progress: p01 })\` — wells, stone columns, hourglasses, lanterns
+     • \`sc.dome({ cx, y, cz, r, h, color: '#F4B942', progress: p01 })\` — faceted golden/ivory sanctuary domes
+     • \`sc.poly3D({ pts: [[x1,y1,z1], [x2,y2,z2], [x3,y3,z3]], fill: '#FFF5DC' })\` — custom 3D sails, banners, rays, stepping paths
      • Finish with \`sc.render(ctx);\` and \`D.drawGoldenFireflies(ctx, { tSec, count: 24, cam });\`!
-   - **LIVE CHOREOGRAPHY EXAMPLES** (invent YOUR OWN unique 3D choreography for the user's exact topic!):
-     • *Deeds / Justice*: \`terrain='courtyard_marble'\` + tall \`sc.cylinder\` pillar + tilting balance bar (\`sc.box\` / \`sc.poly3D\`) where golden cubes drop onto the right pan and smoothly tip the scale down!
-     • *Storm / Tawakkul*: \`terrain='ocean_horizon'\` + crescent moon + rocking low-poly wooden boat (\`sc.box\` hull + \`sc.cylinder\` mast + \`sc.poly3D\` sunlit sail bobbing with \`Math.sin(tSec*2.5)*10\`) sailing toward a tall stone lighthouse & \`sc.beam\`!
-     • *Overcoming Hardship*: \`terrain='canyon_valley'\` + 7 golden bridge blocks (\`sc.box\`) dropping one-by-one across the chasm toward a glowing \`sc.arch\` on the far sunlit cliff!
-     • *House in Jannah / Prayer*: \`terrain='hills'\` + \`sc.pad\` + \`sc.wireframe\` blueprint -> walls, pillars, and \`sc.dome\` assembling piece-by-piece with \`back.out\` bounce!
-4. SIGNATURE @tanzil_quran CLEAN FLOATING 2-COLOR TYPOGRAPHY (NO DARK GLASS BOXES!):
+4. SIGNATURE CLEAN FLOATING 2-COLOR TYPOGRAPHY (NO DARK GLASS BOXES!):
    - Place each scene's caption strictly inside TikTok Safe Zone: \`top: 300px; left: 72px; width: 818px; text-align: center; z-index: 30;\`
-   - DO NOT wrap captions in a heavy black/glass rectangle! Float bold typography cleanly over the sky with crisp \`text-shadow: 0 4px 20px rgba(16, 12, 28, 0.68)\`:
+   - DO NOT wrap captions in a heavy black/glass rectangle! Float bold typography cleanly over the sky with crisp \`text-shadow: 0 4px 20px rgba(16, 12, 28, 0.72)\`:
      • Small tracked uppercase source / eyebrow tag (\`font-family:'ReelBody'; font-size:24px; letter-spacing:3px; color:rgba(255,240,200,0.92);\`)
      • Bold ALL-CAPS Cyrillic headline (\`font-family:'ReelDisplay'; font-size:48px..56px; line-height:1.12; color:#FFFFFF;\`) highlighting 1–2 key words in warm gold (\`<span style="color:#FFD66B">...</span>\`)!
      • Short crisp subtitle below (\`font-family:'ReelBody'; font-size:26px; color:rgba(255,255,255,0.9);\`).
-5. Keep ALL TikTok 9:16 Safe Zones 100% intact: top \`y=0..290px\` pure sky only, captions inside \`y=300..615px, left:72px, width:818px\`, 2.5D 3D diorama centered cleanly in \`y=720..1420px\`, and \`.watermark\` at \`top: 1430px; left: 72px; width: 818px;\`!
-6. If Variant B (\`sabr_ik_canvas\`) is ALSO enabled, call BOTH \`renderDioramaAt(tl.time())\` AND \`renderActorsAt(tl.time())\` inside \`tl\`'s \`onUpdate\` callback!`;
+5. Keep ALL TikTok 9:16 Safe Zones 100% intact: top \`y=0..290px\` pure sky only, captions inside \`y=300..615px, left:72px, width:818px\`, 2.5D 3D stage in \`y=700..1410px\`, and \`.watermark\` at \`top: 1430px; left: 72px; width: 818px;\`!
+6. **DUAL-LAYER 2.5D WORLD + LIVE HERO INTEGRATION (WHEN \`sabr_ik_canvas\` IS ENABLED):**
+   - Render \`#diorama-25d-canvas\` at \`z-index: 10\` AND a separate transparent \`<canvas id="sabr-actor-canvas" width="1080" height="1920" style="position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none;z-index:20;"></canvas>\` right above it!
+   - Inside \`tl\`'s \`onUpdate\`, ALWAYS call BOTH \`renderDioramaAt(tl.time())\` AND \`renderActorsAt(tl.time())\`!
+   - Frame 3D scenery behind/beside the hero (e.g. archway/trees/horizon at back or right side \`cx: 120, cz: -100\`, hero standing solidly in foreground at \`x: 420..490, floorY: 1380, scale: 1.20\`) so the character feels genuinely PRESENT inside a living 2.5D world rather than floating over unrelated toy blocks!
+   - On EVERY non-sacred scene, give the hero a DIFFERENT expressive Sabr 2D IK action matching the Bulgarian line (\`dua_raised\`, \`lantern_walk\`, \`gaze_horizon_contemplate\`, \`stand_humble\`, \`walk_storm\`, \`plant_olive_sapling\`, \`set_down_burden_relief\`, \`cradle_light\`, \`open_sanctuary_doors\`, etc.). On Sacred Lock scenes (Quran Ayah / Prophet (с.а.с.) / Angels / Sahabah), set \`action: null\` so the open Mushaf / heavenly light beam fills center stage respectfully!`;
 }
 
 function buildHyperFramesSystemPrompt(params: {
@@ -682,7 +730,9 @@ function buildHyperFramesSystemPrompt(params: {
 - ZERO musical instruments, notes, crosses, evil-eye/nazar, zodiac/occult symbols.
 - ${
           cinemaStyle === "cinema_2_5d"
-            ? "USE warm stylized 2.5D low-poly isometric worlds via window.Diorama25D (sunset/dawn/twilight skies, rolling hills, faceted trees, stone pads, glowing golden wireframes assembling into 3D houses/domes/pillars/Mushaf/libraries, floating golden fireflies — ZERO birds or animals!)."
+            ? characterEngine === "none"
+              ? "USE rich, varied 2.5D low-poly cinematic worlds via window.Diorama25D (sunset/dawn/twilight skies, hills, desert oases, courtyard archways, faceted trees, open Mushaf on rehal, volumetric light shafts, floating golden fireflies — ZERO birds or animals, and do NOT repeat tiny block-building pads unless the topic is literally about building!)."
+              : "USE rich, varied 2.5D low-poly cinematic worlds via window.Diorama25D (sunset/dawn/twilight skies, hills, desert oases, courtyard archways, faceted trees, open Mushaf on rehal, volumetric light shafts, floating golden fireflies) PAIRED WITH the live faceless Sabr 2D IK character on #sabr-actor-canvas (z-index: 20, floorY: 1380) on all non-sacred beats, and Sacred Lock (no actor) on Quran/Prophet/Angel beats!"
             : "USE rich, museum-grade inanimate Islamic backdrops: Andalusian/Ottoman marble arches, glowing brass lanterns (placed BELOW y=650px — NEVER overlapping the top caption band!), 8/12-point Islamic girih star geometry with SVG pathLength=\"100\" draw-on, open parchment Mushaf on carved walnut rehal, starry obsidian night sky, volumetric dawn light shafts, reflective courtyard marble floor at y=1380px."
         }
 - Subtle safe-zone watermark: place ".watermark" at **top: 1430px; left: 72px; width: 818px; text-align: center;** (strictly ABOVE TikTok's bottom UI at y >= 1480px — NEVER at y=1690px!): "${watermark}" in small tracked uppercase gold (opacity 0.62).`
@@ -1732,7 +1782,9 @@ export async function editHyperFramesLiveVideo(
 
   const tStart = Date.now();
   const mode: SalafiInspectionMode = req.mode ?? "dawah";
-  const characterEngine: HyperFramesCharacterEngine = req.characterEngine ?? "sabr_ik_canvas";
+  const explicitFromInstruction = hasExplicitCharacterRequest(req.instruction);
+  const characterEngine: HyperFramesCharacterEngine =
+    explicitFromInstruction ?? req.characterEngine ?? "sabr_ik_canvas";
   const inferredCinemaStyle: HyperFramesCinemaStyle =
     req.cinemaStyle ??
     (/2\.5\s*d|диорама|diorama|tanzil|кино\s*режим|паралакс|parallax|cinema_2_5d/i.test(req.instruction)
@@ -1812,6 +1864,19 @@ export async function editHyperFramesLiveVideo(
       messages.push({ role: m.role, content: m.content });
     }
   }
+  const characterMigrationNote =
+    characterEngine === "sabr_ik_canvas"
+      ? `\nMANDATORY CHARACTER LAYER (Variant B — Sabr 2D IK Rig):
+- Load <script src="./sabr-rig-browser.js"></script> in <head>.
+- Add a dedicated transparent <canvas id="sabr-actor-canvas" width="1080" height="1920" style="position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none;z-index:20;"></canvas> inside #stage ABOVE #diorama-25d-canvas (z-index:10) and BELOW captions (z-index:30).
+- Create ACTOR_SCENES matching EVERY scene's [start, end] with expressive, varied Sabr 2D IK actions (e.g. "lantern_walk", "dua_raised", "gaze_horizon_contemplate", "stand_humble", "walk_storm", "plant_olive_sapling", "set_down_burden_relief", "cradle_light", "open_sanctuary_doors") at floorY: 1380, x: 470, scale: 1.2, drawReflection: true!
+- Set action: null ONLY on Sacred Lock beats (Quran Ayah, Prophet (с.а.с.), Angels, Sahabah) — ALL other beats MUST show the live animated character!
+- Call BOTH the 2.5D background renderer AND renderActorsAt(tl.time()) inside tl's onUpdate callback.`
+      : characterEngine === "svg_rig"
+        ? `\nMANDATORY CHARACTER LAYER (Variant A — Faceless Articulated SVG Rig):
+- Add <g data-sabr-svg-rig="true" class="hero-rig"> standing at x=470, y=1380 on all non-sacred scenes and animate limbs/body smoothly with GSAP.`
+        : "";
+
   messages.push({
     role: "user",
     content: `Apply the user's live edit request below to the existing HyperFrames HTML composition.
@@ -1819,10 +1884,10 @@ Target characterEngine: "${characterEngine}" (keep or convert the hero layer to 
 Target cinemaStyle: "${inferredCinemaStyle}"${
       inferredCinemaStyle === "cinema_2_5d"
         ? mode === "commercial_ad"
-          ? ' (convert scenes to LIVE SECULAR 2.5D LOW-POLY 3D BOUTIQUE MODE — 0% RELIGION! Load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate via window.Diorama25D with sc.perfumeBottle, sc.velvetCarpet, sc.giftBox, sc.pad, sc.box, sc.beam, sc.ring, warm boutique lighting, and clean floating 2-color white+gold typography with NO dark glass boxes!)'
-          : ' (convert scenes to 2.5D LOW-POLY ISOMETRIC DIORAMA MODE @tanzil_quran style: load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate via window.Diorama25D with warm sunset/dawn hills, faceted trees, stone pad, glowing golden wireframes assembling into 3D structures, fireflies, and clean floating 2-color white+gold typography with NO dark glass boxes!)'
+          ? ' (LIVE SECULAR 2.5D LOW-POLY 3D BOUTIQUE MODE — 0% RELIGION! Load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate via window.Diorama25D with sc.perfumeBottle, sc.velvetCarpet, sc.giftBox, sc.pad, sc.box, sc.beam, sc.ring, warm boutique lighting, and clean floating 2-color white+gold typography with NO dark glass boxes!)'
+          : ' (LIVE 2.5D CINEMATIC WORLDS via window.Diorama25D on <canvas id="diorama-25d-canvas" width="1080" height="1920" style="...z-index:10">: frame grounded, larger, varied atmospheric worlds — sunset hills, courtyard archways, desert oasis, ocean dawn, starry ridge, open Mushaf on Sacred Lock beats — do NOT repeat tiny floating architectural block-building pads on every scene! Keep clean floating 2-color white+gold typography with NO dark glass boxes!)'
         : ""
-    }.
+    }.${characterMigrationNote}
 Keep ALL HyperFrames technical rules, Salafi Halal guardrails, and STRICT TikTok 9:16 safe zones (top >= 295px for captions, left: 72px width: 818px, .watermark top: 1430px) intact.${timingUpdateNote}
 Return ONLY the complete updated <!DOCTYPE html>...</html> document.
 

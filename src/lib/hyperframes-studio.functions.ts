@@ -14,8 +14,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { geminiChat } from "./gemini";
 import {
+  detectCharacterEngineFromText,
   editHyperFramesLiveVideo,
   generateAndRenderHyperFramesLiveVideo,
+  hasExplicitCharacterRequest,
   isBeatSacredLocked,
   splitScriptIntoHyperFramesBeats,
   type HyperFramesCharacterEngine,
@@ -207,17 +209,7 @@ function detectCharacterEngineOverrideFromText(
   text: string,
   fallback: HyperFramesCharacterEngine,
 ): HyperFramesCharacterEngine {
-  const low = text.toLowerCase();
-  if (/без\s+геро|само\s+символ|без\s+човек|чиста\s+символик|none/i.test(low)) {
-    return "none";
-  }
-  if (/вариант\s*[aа]\b|svg\s*геро|svg_rig|векторен\s+геро/i.test(low)) {
-    return "svg_rig";
-  }
-  if (/вариант\s*[bб2]\b|sabr\s*ik|sabr_ik_canvas|2d\s*ik/i.test(low)) {
-    return "sabr_ik_canvas";
-  }
-  return fallback;
+  return detectCharacterEngineFromText(text, fallback);
 }
 
 async function processHyperFramesQueue(): Promise<void> {
@@ -686,8 +678,9 @@ export const chatReviseHyperFramesSlot = createServerFn({ method: "POST" })
       const next = list.map((s) => {
         if (s.id !== data.slotId) return s;
         const nextEngine =
+          hasExplicitCharacterRequest(data.instruction) ??
           data.characterEngine ??
-          detectCharacterEngineOverrideFromText(data.instruction, s.characterEngine);
+          s.characterEngine;
         const nextCinema: HyperFramesCinemaStyle =
           data.cinemaStyle ??
           (/2\.5\s*d|кино\s*режим|паралакс|parallax/i.test(data.instruction)

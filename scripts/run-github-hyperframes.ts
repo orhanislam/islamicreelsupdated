@@ -21,8 +21,10 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { geminiChat } from "../src/lib/gemini";
 import {
+  detectCharacterEngineFromText,
   editHyperFramesLiveVideo,
   generateAndRenderHyperFramesLiveVideo,
+  hasExplicitCharacterRequest,
   isBeatSacredLocked,
   splitScriptIntoHyperFramesBeats,
   type HyperFramesCharacterEngine,
@@ -192,11 +194,7 @@ async function extractThumbnail(mp4Path: string, thumbPath: string, durSec: numb
 }
 
 function detectEngineFromPrompt(text: string, fallback: HyperFramesCharacterEngine): HyperFramesCharacterEngine {
-  const low = text.toLowerCase();
-  if (/без\s+геро|само\s+символ|чиста\s+символик|\bnone\b/i.test(low)) return "none";
-  if (/вариант\s*[aа]\b|svg\s*геро|svg_rig/i.test(low)) return "svg_rig";
-  if (/вариант\s*[bб2]\b|sabr\s*ik|sabr_ik_canvas/i.test(low)) return "sabr_ik_canvas";
-  return fallback;
+  return detectCharacterEngineFromText(text, fallback);
 }
 
 async function planVideos(params: {
@@ -311,10 +309,15 @@ async function handleCreate() {
     rawCinema === "cinema_2_5d" || /2\.5\s*d|диорама|diorama|tanzil|кино\s*режим|паралакс|parallax/i.test(prompt);
   const cinemaStyle: HyperFramesCinemaStyle =
     explicitlyWants25D || !explicitlyWants2D ? "cinema_2_5d" : "standard_2d";
-  const rawEngine = (
-    process.env.INPUT_CHARACTER_ENGINE || (cinemaStyle === "cinema_2_5d" ? "none" : "sabr_ik_canvas")
-  ) as HyperFramesCharacterEngine;
-  const characterEngine = detectEngineFromPrompt(prompt, rawEngine);
+  const defaultEngineForMode: HyperFramesCharacterEngine =
+    mode === "commercial_ad" ? "none" : "sabr_ik_canvas";
+  const explicitFromPrompt = hasExplicitCharacterRequest(prompt);
+  const rawEngineInput = (process.env.INPUT_CHARACTER_ENGINE || "").trim() as HyperFramesCharacterEngine | "";
+  const rawEngine: HyperFramesCharacterEngine =
+    rawEngineInput === "sabr_ik_canvas" || rawEngineInput === "svg_rig" || rawEngineInput === "none"
+      ? rawEngineInput
+      : defaultEngineForMode;
+  const characterEngine: HyperFramesCharacterEngine = explicitFromPrompt ?? rawEngine;
   const fps: 30 | 60 = Number(process.env.INPUT_FPS) === 30 ? 30 : 60;
   const rawDur = (process.env.INPUT_DURATION || "auto").trim().toLowerCase();
   const durationSpec =
@@ -342,10 +345,18 @@ async function handleCreate() {
     const slotId = `${now}_${i}_${Math.random().toString(36).slice(2, 6)}`;
     const tag = `hf-slot-${slotId}`;
     const slotMode: SalafiInspectionMode = bp.mode === "commercial_ad" || bp.mode === "dawah" ? bp.mode : mode;
-    const slotEngine: HyperFramesCharacterEngine =
+    const bpEngine =
       bp.characterEngine === "sabr_ik_canvas" || bp.characterEngine === "svg_rig" || bp.characterEngine === "none"
         ? bp.characterEngine
-        : characterEngine;
+        : undefined;
+    // Never let the planner LLM silently strip out the hero when user didn't ask for "none"!
+    const slotEngine: HyperFramesCharacterEngine =
+      explicitFromPrompt ??
+      (slotMode === "commercial_ad" && !rawEngineInput
+        ? "none"
+        : characterEngine !== "none"
+          ? characterEngine
+          : bpEngine ?? characterEngine);
 
     let cursor = 0;
     const beats: HyperFramesLiveBeat[] = (
@@ -515,11 +526,13 @@ async function handleRevise() {
   const meta: SlotMeta = JSON.parse(await fsp.readFile(metaFile, "utf-8"));
   const currentHtml = await fsp.readFile(htmlFile, "utf-8");
 
+  const explicitFromInstruction = hasExplicitCharacterRequest(instruction);
   const explicitEngine = (process.env.INPUT_CHARACTER_ENGINE || "").trim() as HyperFramesCharacterEngine | "";
   const nextEngine: HyperFramesCharacterEngine =
-    explicitEngine === "sabr_ik_canvas" || explicitEngine === "svg_rig" || explicitEngine === "none"
+    explicitFromInstruction ??
+    (explicitEngine === "sabr_ik_canvas" || explicitEngine === "svg_rig" || explicitEngine === "none"
       ? explicitEngine
-      : detectEngineFromPrompt(instruction, meta.characterEngine);
+      : meta.characterEngine);
   const explicitCinema = (process.env.INPUT_CINEMA_STYLE || "").trim();
   const nextCinema: HyperFramesCinemaStyle =
     explicitCinema === "cinema_2_5d" || /2\.5\s*d|диорама|diorama|tanzil|кино\s*режим|паралакс|parallax/i.test(instruction)
