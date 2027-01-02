@@ -426,6 +426,14 @@ export function validateHyperFramesHtml(params: {
     structuralErrors.push("Composition must include rich custom inline <svg> artwork (not text-only slides).");
   }
 
+  if (mode === "commercial_ad") {
+    if (!/<img\b[^>]+src\s*=\s*["']\.\/products\/[^"']+\.(?:jpg|jpeg|png|webp)["']/i.test(html)) {
+      structuralErrors.push(
+        'Nur Pazar commercial_ad MUST showcase real local product photos (e.g. <img src="./products/choco-musk.jpg">, ./products/musk-al-madinah.jpg, ./products/rug-real-main.jpg, ./products/rug-real-backing.jpg) inside animated showcase cards so buyers see the actual product!',
+      );
+    }
+  }
+
   if (characterEngine === "sabr_ik_canvas") {
     if (!/\.\/sabr-rig-browser\.js/i.test(html)) {
       structuralErrors.push('Variant B ("sabr_ik_canvas") must load <script src="./sabr-rig-browser.js"></script>.');
@@ -627,41 +635,39 @@ function buildCinemaStylePromptBlock(
   }
 
   if (mode === "commercial_ad") {
-    return `VISUAL DEPTH MODE: LIVE AI-CODED 2.5D LOW-POLY 3D COMMERCIAL BOUTIQUE ANIMATION (NUR PAZAR @ 60FPS!)
-CRITICAL CREATIVE RULE — ZERO CANNED PRESETS & 0% RELIGION! YOU MUST **LIVE-CODE** A BESPOKE, ORIGINAL SECULAR 3D LOW-POLY PRODUCT & LIFESTYLE SCENE FOR EVERY SINGLE BEAT using \`./diorama-25d-browser.js\` (\`window.Diorama25D\`) — NEVER use mosques, arches, crescents, domes, Mushaf, or religious words!
+    return `VISUAL DEPTH MODE: HIGH-CONVERTING TIKTOK SALES AD — REAL PRODUCT PHOTOS + LIVE 2.5D STUDIO MOTION (NUR PAZAR @ 60FPS!)
+CRITICAL SALES RULE — SHOW THE REAL PRODUCTS PEOPLE ARE BUYING!
+A generic 3D cylinder alone NEVER gets TikTok orders. You MUST combine:
+  A) **REAL STUDIO PRODUCT PHOTOGRAPHS** (pre-bundled locally in \`./products/\`!) rendered inside sleek floating luxury cards (\`z-index: 22\`) with smooth GSAP 3D perspective tilt, zoom-in reveals, specular light-sweep glare, and crisp price/feature callouts!
+  B) **LIVE 2.5D ATMOSPHERIC STUDIO BACKGROUND** via \`./diorama-25d-browser.js\` (\`window.Diorama25D\` on \`#diorama-25d-canvas\`, \`z-index: 10\`) providing warm luxury depth, camera parallax, volumetric spotlight beams, floating golden bokeh/fireflies, and optional 3D accents (\`sc.perfumeBottle\`, \`sc.velvetCarpet\`, \`sc.giftBox\`, \`sc.beam\`, \`sc.ring\`).
+  C) **KINETIC DIRECT-RESPONSE CONVERSION GRAPHICS** (animated with GSAP inside each scene!):
+     - **0–2.5s Scroll-Stop Hook**: Big bold 2-color white+gold shock headline + instant visual proof (e.g., side-by-side comparison \`150 € спиртен парфюм ❌\` vs \`9 € маслен муск (0% алкохол) ✅\`, OR real rug texture/grip reveal!).
+     - **Real Product Hero Cards**: Display the EXACT matching local product photo(s) from \`./products/\`:
+       • \`./products/choco-musk.jpg\` (Al-Rehab Choco Musk — шоколад, ванилия, топъл мускус, 6 ml масло)
+       • \`./products/musk-al-madinah.jpg\` (Al-Rehab Musk Al Madinah — фин бял мускус & сандал)
+       • \`./products/white-musk.jpg\` (Al-Rehab White Musk — кристално чист свеж мускус)
+       • \`./products/zahrat-hawaii.jpg\` (Al-Rehab Zahrat Hawaii — слънчев кокос & ананас)
+       • \`./products/strovolos.jpg\` (Al-Rehab Strovolos — свеж цитрус & кедър)
+       • \`./products/al-rehab-blue.jpg\` (Al-Rehab Blue — морска свежест)
+       • \`./products/diwan.jpg\` (Al-Rehab Diwan — елегантна ориенталска класика)
+       • \`./products/diala.jpg\` (Al-Rehab Diala — бели цветя & пудрена ванилия)
+       • \`./products/hero-musk-collection.jpg\` (Цялата колекция 8 аромата Al-Rehab)
+       • \`./products/rug-real-main.jpg\` (Мек кадифен килим ~70×110 см — пълен изглед)
+       • \`./products/rug-real-detail.jpg\` (Кадифен килим — детайл на плюшената материя отблизо)
+       • \`./products/rug-real-backing.jpg\` (Кадифен килим — реален противоплъзгащ гръб!)
+     - **Animated Price Slash & Live −2 € Combo Calculator**: Animate \`10 €\` getting struck through -> glowing **\`9 €\`** (or \`15 €\` -> **\`14 €\`** for rug), and show the irresistible real combo math: \`1-ви: 9 € • 2-ри: −2 € (само 7 €!) • 2 аромата = 16 €!\` (or \`Килим 14 € + Муск 7 € = 21 €!\`).
+     - **Zero-Risk Bulgarian Checkout Close (MANDATORY on final scene!)**: Crisp animated trust badges inside safe zone: \`📦 Еконт / Спиди\`, \`💵 Наложен платеж\`, \`👀 Опция ПРЕГЛЕД\`, and bold glowing pill \`👉 NURPAZAR.COM — ЛИНК В ПРОФИЛА\`. (NEVER promise fake "безплатна доставка" — stay 100% honest!)
+  D) **STRICT 0% RELIGION IN COMMERCIAL ADS**: ZERO mosques, arches, crescents, domes, Mushaf, Quran, Hadith, Arabic calligraphy, or religious words/oaths! Pure secular Bulgarian lifestyle & shopping energy!
 
-HOW TO LIVE-CODE 60FPS 2.5D LOW-POLY COMMERCIAL SCENES USING \`./diorama-25d-browser.js\` (\`window.Diorama25D\`):
+HOW TO WIRE THE 2.5D STUDIO + REAL PRODUCT PHOTO CARDS:
 1. Load \`<script src="./diorama-25d-browser.js"></script>\` right after \`./gsap.min.js\`.
 2. Place ONE full-bleed 1080×1920 \`<canvas id="diorama-25d-canvas" width="1080" height="1920" style="position:absolute;inset:0;width:1080px;height:1920px;z-index:10;"></canvas>\` inside \`#stage\`.
-3. For EVERY beat, write a dedicated JS scene renderer \`renderSceneN(ctx, localT, p, tSec)\` invoked inside GSAP \`tl\` \`onUpdate\`:
-   - **Step A — Live Camera**:
-     \`const cam = D.createCamera({ panX: Math.sin(tSec * 0.5) * 24, panY: (0.5 - p) * 14, zoom: 1.12 + p * 0.12, yaw: (p - 0.5) * 0.18 });\`
-   - **Step B — Warm Luxury Boutique Sky (NEVER boring pitch-black, NO crescentMoon!)**:
-     \`D.drawCustomSky(ctx, { top: '#1E2438', mid: '#5A4A6A', horizon: '#F4A261', sunColor: 'rgba(255,214,138,0.48)', stars: false, crescentMoon: false, clouds: true, tSec, cam });\`
-     (Invent a sleek lifestyle palette per beat: warm espresso-amber studio, sunset terrace, crisp coastal turquoise, warm cream boutique, modern dusk!)
-   - **Step C — Multi-Plane Parallax 3D Terrain** (secular lifestyle environments):
-     \`D.drawCustomTerrain(ctx, { style: 'courtyard_marble' | 'hills' | 'ocean_horizon' | 'desert_dunes' | 'mountain_peaks', palette: 'jannah_sunset' | 'golden_dawn' | 'desert_dusk' | 'scholar_warmth', tSec, cam });\`
-   - **Step D — LIVE-CODE YOUR BESPOKE 3D LOW-POLY COMMERCIAL OBJECTS WITH \`const sc = D.createScene(cam)\`**:
-     • \`sc.pad({ cx: 0, cz: 0, w: 250, d: 250, steppingStones: false })\` — luxury stone/marble display podium
-     • \`sc.perfumeBottle({ cx: 0, y: 14, cz: 0, scale: 1.25, liquidColor: '#E8A838', capColor: '#F4C96B', labelColor: '#FFF7E6', progress: p01, tSec })\` — 3D faceted alcohol-free roll-on musk / perfume bottle with golden cap & rising fragrance rings! (Use rich liquid colors: \`#6B3A24\` Choco Musk, \`#E8E6E1\` White Musk, \`#F2A83B\` Zahrat Hawaii, \`#2A8AC8\` Blue/Strovolos, \`#C9963B\` Musk Al Madinah / Diwan!)
-     • \`sc.velvetCarpet({ cx: 0, y: 12, cz: 0, w: 150, d: 230, color: '#165B4C', borderColor: '#F4C96B', progress: p01 })\` — plush isometric velvet non-slip rug (~70×110 cm) smoothly unrolling with golden trim!
-     • \`sc.giftBox({ cx: 0, y: 14, cz: 0, w: 125, h: 90, d: 125, boxColor: '#1C4E46', ribbonColor: '#F4C96B', openProgress: open01, progress: p01 })\` — luxury 3D gift box with golden ribbon & animated lifting lid!
-     • \`sc.box({ x, y, z, w, h, d, color, progress: p01, dropHeight: 120, glow: 0.25 })\` — display pedestals, modern shelves, cafe tables, cocoa/vanilla/citrus scent blocks, packaging boxes
-     • \`sc.wireframe({ x, y, z, w, h, d, color: '#FFD66B', progress: p01, pulseSec: tSec })\` — glowing golden 3D blueprint reveal
-     • \`sc.cylinder({ cx, y, cz, rTop, rBot, h, sides: 10, color, progress: p01 })\` — round pedestals, pillars, candle/studio stands
-     • \`sc.tree({ x, z, scale, style: 'palm' | 'olive' | 'round' | 'pine', tSec, seed })\` — stylized terrace/tropical/botanical accents
-     • \`sc.water({ x, y: 2, z, w, d, color: '#3B9AB2', tSec })\` — fresh aquatic shimmer for marine/fresh scents
-     • \`sc.beam({ cx, y: 20, cz, rBot: 95, rTop: 40, h: 420, color: '#FFE082', alpha: 0.34 })\` — boutique spotlight beam
-     • \`sc.ring({ cx, y: 18, cz, r: 80 + p * 85, color: '#FFD66B', alpha: 1 - p })\` — expanding aroma wave ring
-     • \`sc.poly3D({ pts: [[x1,y1,z1], ...], fill })\` — custom 3D shopping tags, geometric backdrops, ribbon banners
-     • Finish with \`sc.render(ctx);\` and \`D.drawGoldenFireflies(ctx, { tSec, count: 20, cam });\`!
-4. SIGNATURE CLEAN FLOATING 2-COLOR EDITORIAL TYPOGRAPHY (NO DARK GLASS BOXES!):
-   - Place each scene's caption strictly inside TikTok Safe Zone: \`top: 300px; left: 72px; width: 818px; text-align: center; z-index: 30;\`
-   - Float crisp bold typography cleanly over the sky with \`text-shadow: 0 4px 20px rgba(16, 12, 28, 0.72)\`:
-     • Small tracked uppercase boutique eyebrow (\`NURPAZAR.COM • БЕЗ АЛКОХОЛ\`, \`ТОП АРОМАТ • 9 €\`, \`−2 € ЗА ВСЕКИ СЛЕДВАЩ\`)
-     • Bold ALL-CAPS Cyrillic headline (\`font-family:'ReelDisplay'; font-size:46px..56px; line-height:1.12; color:#FFFFFF;\`) highlighting price/product in warm gold (\`<span style="color:#FFD66B">...</span>\`)!
-     • Short punchy subtitle below (\`font-family:'ReelBody'; font-size:26px; color:rgba(255,255,255,0.92);\`).
-5. Keep ALL TikTok 9:16 Safe Zones 100% intact: top \`y=0..290px\` pure sky only, captions inside \`y=300..615px, left:72px, width:818px\`, 2.5D 3D product stage centered in \`y=720..1420px\`, and \`.watermark\` (\`NURPAZAR.COM\`) at \`top: 1430px; left: 72px; width: 818px;\`!`;
+3. Render warm luxury boutique backgrounds on \`#diorama-25d-canvas\` inside GSAP \`tl\` \`onUpdate\` (\`D.drawCustomSky\` with \`crescentMoon: false\`, \`D.drawCustomTerrain\`, subtle \`sc.beam\`, \`sc.ring\`, \`D.drawGoldenFireflies\`).
+4. Inside each \`<section class="clip scene">\` (\`z-index: 25\`), place:
+   - **Band 1 (Caption/Hook)**: \`top: 300px; left: 72px; width: 818px; text-align: center; z-index: 30;\` — clean floating 2-color white + warm gold (\`#FFD66B\`) ALL-CAPS Cyrillic display typography with crisp \`text-shadow: 0 4px 22px rgba(10, 8, 20, 0.78)\` (NO heavy dark boxes!).
+   - **Band 2 (Real Product Showcase Stage)**: \`top: 635px; left: 72px; width: 818px; height: 740px; z-index: 25;\` — large crisp \`<img src="./products/..." style="width:460px;height:560px;object-fit:cover;border-radius:32px;border:3px solid rgba(255,214,107,0.75);box-shadow:0 28px 65px rgba(0,0,0,0.55);" />\` cards animated via GSAP \`fromTo\` (scale, subtle 3D \`rotateY\`, floating price pill, comparison split bars, aroma note tags, live cart calculator!).
+   - **Watermark**: \`.watermark\` (\`NURPAZAR.COM\`) at \`top: 1430px; left: 72px; width: 818px; text-align: center; z-index: 30;\`!
+5. If \`sabr_ik_canvas\` is ALSO enabled for an everyday story beat (e.g. colleague compliment / gift unboxing), render \`#sabr-actor-canvas\` at \`z-index: 20\` with \`kufiColor: "none", garmentMode: "travel_tunic"\` on story beats, and hide the actor (\`action: null\`) on close-up product photo & checkout beats!`;
   }
 
   return `VISUAL DEPTH MODE: LIVE AI-CODED 2.5D CINEMATIC LOW-POLY 3D WORLDS (@tanzil_quran + STORYTELLING AT 60FPS!)
@@ -858,7 +864,7 @@ function buildUserPrompt(params: {
   const dioramaUserHint =
     params.cinemaStyle === "cinema_2_5d"
       ? params.mode === "commercial_ad"
-        ? '\nVISUAL DEPTH: LIVE AI-CODED 2.5D LOW-POLY 3D COMMERCIAL DIORAMA (0% RELIGION!) — load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate, and LIVE-CODE a DIFFERENT bespoke secular 3D boutique scene per beat using Diorama25D.drawCustomSky (crescentMoon: false) + drawCustomTerrain + createScene(cam) (.perfumeBottle, .velvetCarpet, .giftBox, .pad, .box, .cylinder, .tree, .water, .beam, .ring, .wireframe, .poly3D) — ZERO canned presets and ZERO religious motifs! Use clean floating 2-color white+gold typography with NO dark glass boxes!'
+        ? '\nVISUAL DEPTH & SALES CONVERSION: HIGH-CONVERTING TIKTOK AD (0% RELIGION!) — load <script src="./diorama-25d-browser.js"></script> for warm 2.5D studio motion on #diorama-25d-canvas (z-index:10) AND showcase REAL local Nur Pazar product photos (<img src="./products/choco-musk.jpg">, ./products/musk-al-madinah.jpg, ./products/white-musk.jpg, ./products/zahrat-hawaii.jpg, ./products/strovolos.jpg, ./products/al-rehab-blue.jpg, ./products/diwan.jpg, ./products/diala.jpg, ./products/hero-musk-collection.jpg, ./products/rug-real-main.jpg, ./products/rug-real-detail.jpg, ./products/rug-real-backing.jpg) inside animated luxury cards (z-index:25) with comparison split bars, animated price slash (10 € -> 9 € / 15 € -> 14 €), live −2 € combo calculator, and zero-risk Bulgarian checkout badges (Еконт/Спиди • Наложен платеж • Опция Преглед • nurpazar.com)!'
         : '\nVISUAL DEPTH: LIVE AI-CODED 2.5D LOW-POLY 3D ANIMATION (@tanzil_quran style) — load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate, and LIVE-CODE a DIFFERENT bespoke 3D scene per beat using Diorama25D.drawCustomSky + drawCustomTerrain + createScene(cam) (.box, .pyramid, .cylinder, .dome, .arch, .tree, .water, .beam, .ring, .wireframe, .poly3D) — ZERO canned presets! Use clean floating 2-color white+gold typography with NO dark glass boxes!'
       : "";
 
@@ -1017,6 +1023,7 @@ async function prepareWorkDirAssets(params: {
   repoRoot: string;
   engineDir: string;
   workDir: string;
+  mode?: SalafiInspectionMode;
   characterEngine: HyperFramesCharacterEngine;
   cinemaStyle?: HyperFramesCinemaStyle;
 }): Promise<void> {
@@ -1035,6 +1042,22 @@ async function prepareWorkDirAssets(params: {
   if (params.cinemaStyle === "cinema_2_5d") {
     const dioramaBundlePath = await ensureDiorama25DBrowserBundle(params.repoRoot);
     await fs.copyFile(dioramaBundlePath, path.join(params.workDir, "diorama-25d-browser.js"));
+  }
+
+  if (params.mode === "commercial_ad") {
+    const prodSrcDir = path.join(params.repoRoot, "public", "nur-pazar");
+    const prodDestDir = path.join(params.workDir, "products");
+    try {
+      const files = await fs.readdir(prodSrcDir);
+      await fs.mkdir(prodDestDir, { recursive: true });
+      for (const f of files) {
+        if (/\.(?:jpg|jpeg|png|webp)$/i.test(f)) {
+          await fs.copyFile(path.join(prodSrcDir, f), path.join(prodDestDir, f)).catch(() => {});
+        }
+      }
+    } catch {
+      // Optional local product photo folder
+    }
   }
 
   const fontFiles = [
@@ -1692,7 +1715,7 @@ export async function generateAndRenderHyperFramesLiveVideo(
     req.workDir ??
     path.join(os.tmpdir(), `hyperframes_live_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
 
-  await prepareWorkDirAssets({ repoRoot, engineDir, workDir, characterEngine, cinemaStyle });
+  await prepareWorkDirAssets({ repoRoot, engineDir, workDir, mode, characterEngine, cinemaStyle });
 
   // Synthesize studio Bulgarian voiceover FIRST so every scene matches the EXACT spoken duration!
   let beats = rawBeats;
@@ -1823,7 +1846,7 @@ export async function editHyperFramesLiveVideo(
     req.workDir ??
     path.join(os.tmpdir(), `hyperframes_edit_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
 
-  await prepareWorkDirAssets({ repoRoot, engineDir, workDir, characterEngine, cinemaStyle: inferredCinemaStyle });
+  await prepareWorkDirAssets({ repoRoot, engineDir, workDir, mode, characterEngine, cinemaStyle: inferredCinemaStyle });
 
   // Preserve existing narration.mp3 OR synthesize voiceover if the original slot was silent!
   let audioMp3Path: string | undefined;

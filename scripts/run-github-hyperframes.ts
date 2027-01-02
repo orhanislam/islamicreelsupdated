@@ -215,7 +215,18 @@ async function planVideos(params: {
   requestedCount?: number;
 }) {
   const pacingGuidance =
-    params.durationSpec === "auto"
+    params.mode === "commercial_ad"
+      ? `HIGH-CONVERTING TIKTOK AD PACING (DIRECT-RESPONSE SALES ARC — 6 TO 9 PUNCHY SCENES, ~22–34s TOTAL):
+- TikTok shoppers decide in 1.5 seconds! NEVER start with "Представяме ви..." or "Добре дошли в Нур Пазар"!
+- Build a gripping, high-retention 6–9 scene Bulgarian sales story (2.8–4.0s per beat):
+  1. 0–2.5s PATTERN-INTERRUPT HOOK (Price shock / Pain point / Relatable everyday office/gift story — e.g. „Спри да даваш 150 € за парфюм, който изветрява за 2 часа!“ or „Колегата в офиса ме спря и пита...“)
+  2. THE PROBLEM / CONTRAST (Why ordinary alcohol sprays evaporate fast or ordinary rugs slip on parquet)
+  3. REAL PRODUCT REVEAL (Show the REAL local product photo from ./products/*.jpg with aroma notes / texture proof!)
+  4. SENSORY / PRACTICAL PROOF (0% alcohol concentrated 6 ml perfume oil that lasts hours, or real close-up plush texture + dotted anti-slip backing!)
+  5. IRRESISTIBLE PRICE & COMBO MATH (10 € -> 9 € / 15 € -> 14 €, PLUS live −2 € combo math: 2nd perfume is only 7 € -> 2 for 16 €! Rug 14 € + Musk 7 € = 21 €!)
+  6. ZERO-RISK BULGARIAN TRUST CLOSE + CLEAR CTA (Еконт или Спиди • Наложен платеж • Опция ПРЕГЛЕД преди плащане • „Линкът е в профила — nurpazar.com!“)
+- Make the Bulgarian spoken script sound like a real, witty, trustworthy Bulgarian friend sharing a great find — NEVER robotic catalog copy!`
+      : params.durationSpec === "auto"
       ? `SCENE COUNT & LENGTH — NO ARTIFICIAL LIMIT (AUTO MAX CLARITY & RETENTION):
 - DO NOT squeeze or cut off the explanation into 3 tiny scenes! Use AS MANY SCENES AS NEEDED (typically 7 to 18 dynamic scenes, ~3.0–4.5s per beat, total ~25–75s, or even more if the topic needs it) so the message is explained thoroughly, deeply, and captivatingly from start to finish!
 - Follow a high-retention storytelling arc so the viewer stays glued to the screen:
@@ -230,15 +241,19 @@ async function planVideos(params: {
   const commercialCatalogNote =
     params.mode === "commercial_ad"
       ? `
-VERIFIED LIVE NUR PAZAR (nurpazar.com) CATALOG & STRICT COMMERCIAL RULES:
+VERIFIED LIVE NUR PAZAR (nurpazar.com) CATALOG, REAL PHOTOS & STRICT COMMERCIAL RULES:
 - 0% RELIGION / 0% MOSQUES / 0% QURAN / 0% HADITH / 0% ARABIC / 0% OATHS / 0% MUSIC!
-- Pure secular everyday storytelling & light friendly humor in natural Bulgarian.
-- Verified LIVE prices at nurpazar.com:
-  • Alcohol-free roll-on musk perfume oils (Al-Rehab Choco Musk, Musk Al Madinah, White Musk, Zahrat Hawaii, Strovolos, Al-Rehab Blue, Diwan, Diala): 9 € (instead of 10 €)
-  • Soft velvet non-slip rug (~70×110 cm): 14 € (instead of 15 €)
-  • Multi-item combo discount: −2 € off every additional product!
-  • Store URL: nurpazar.com
-- In visualDirection for 2.5D commercial ads: describe bespoke secular 3D low-poly boutique scenes using Diorama25D (sc.perfumeBottle, sc.velvetCarpet, sc.giftBox, sc.pad, sc.box, sc.beam, sc.ring — luxury stone podium, rising fragrance rings, unrolling velvet rug, assembling gift box, sunlit modern terrace/living room, NEVER mosques/arches/Mushaf/crescents!).`
+- Pure secular everyday Bulgarian storytelling, relatable humor, price comparisons & visual proof.
+- Verified LIVE prices & honest delivery terms at nurpazar.com:
+  • Alcohol-free 6 ml concentrated roll-on musk perfume oils (Al-Rehab Choco Musk, Musk Al Madinah, White Musk, Zahrat Hawaii, Strovolos, Al-Rehab Blue, Diwan, Diala): **9 €** (instead of 10 €)
+  • Soft velvet non-slip rug (~70×110 cm): **14 €** (instead of 15 €)
+  • Automatic multi-item combo discount in cart: **−2 € off EVERY additional product** (e.g. 2 musks = 9 € + 7 € = 16 €; 3 musks = 23 €; Rug 14 € + Musk 7 € = 21 €!)
+  • Delivery: Econt or Speedy with Cash on Delivery (Наложен платеж) + Preview option before paying (Опция Преглед). NEVER claim fake "безплатна доставка"!
+  • Store URL: nurpazar.com (link in TikTok bio)
+- REAL LOCAL PRODUCT PHOTOS AVAILABLE IN \`./products/\` (specify exact filenames in visualDirection so every product beat shows the REAL product!):
+  • \`./products/choco-musk.jpg\`, \`./products/musk-al-madinah.jpg\`, \`./products/white-musk.jpg\`, \`./products/zahrat-hawaii.jpg\`, \`./products/strovolos.jpg\`, \`./products/al-rehab-blue.jpg\`, \`./products/diwan.jpg\`, \`./products/diala.jpg\`, \`./products/hero-musk-collection.jpg\`
+  • \`./products/rug-real-main.jpg\`, \`./products/rug-real-detail.jpg\`, \`./products/rug-real-backing.jpg\`
+- TikTok Caption MUST include: scroll-stop hook line, verified prices (9 € / 14 € / −2 € за всеки следващ), trust line (📦 Еконт/Спиди • 💵 Наложен платеж • 👀 Опция Преглед), CTA (👉 nurpazar.com — линк в профила), and 5–6 buyer hashtags (#арабскипарфюм #муск #парфюми #подарък #нурпазар #българия).`
       : "";
 
   const sys = `You are a Bulgarian Salafi Halal Creative Video Director for Nur Studio (HyperFrames Live Engine).

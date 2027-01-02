@@ -216,6 +216,7 @@ function run() {
     <canvas id="diorama-25d-canvas" width="1080" height="1920"></canvas>
     <section class="clip" id="scene-0" data-start="0" data-duration="9">
       <h1>Al-Rehab Choco Musk — 9 € в nurpazar.com</h1>
+      <img src="./products/choco-musk.jpg" alt="Al-Rehab Choco Musk" />
     </section>
     <div class="watermark">NURPAZAR.COM</div>
   </div>
@@ -241,6 +242,18 @@ function run() {
   });
   assert.equal(np25dRes.salafiViolations.length, 0, `Expected 0 violations on secular 2.5D Nur Pazar ad, got: ${np25dRes.salafiViolations.map((v) => v.violationBg).join(", ")}`);
   assert.equal(np25dRes.structuralErrors.length, 0, `Expected 0 structural errors on 2.5D Nur Pazar ad, got: ${np25dRes.structuralErrors.join(", ")}`);
+
+  const npMissingPhotoRes = validateHyperFramesHtml({
+    html: nurPazar25dHtml.replace('<img src="./products/choco-musk.jpg" alt="Al-Rehab Choco Musk" />', ""),
+    mode: "commercial_ad",
+    characterEngine: "none",
+    cinemaStyle: "cinema_2_5d",
+    scriptText: "Al-Rehab Choco Musk — 9 € в nurpazar.com",
+  });
+  assert.ok(
+    npMissingPhotoRes.structuralErrors.some((e) => /\.\/products\//i.test(e)),
+    "Expected structural error when Nur Pazar commercial_ad omits real local product photos",
+  );
 
   // 11. Bulgarian Cyrillic, Shlyokavitsa (Latin-BG), and English character requests MUST override stale "none"
   assert.equal(hasExplicitCharacterRequest("iskam da ima geroi po realistichni kadri"), "sabr_ik_canvas");
