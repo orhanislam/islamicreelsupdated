@@ -7,6 +7,7 @@ import {
   splitScriptIntoHyperFramesBeats,
   validateHyperFramesHtml,
 } from "../hyperframes-live-engine";
+import { createCamera, projectActor } from "../diorama-25d-engine";
 
 function run() {
   console.log("=== Verifying HyperFrames Live Engine Validators (Variant A, Variant B & Sacred Lock) ===");
@@ -272,7 +273,7 @@ function run() {
   assert.equal(detectCharacterEngineFromText("iskam da ima geroi", "none"), "sabr_ik_canvas");
   assert.equal(detectCharacterEngineFromText("Уголеми текста с 15%", "sabr_ik_canvas"), "sabr_ik_canvas");
 
-  // 12. Dual-canvas 2.5D World + Sabr 2D IK Hero validation catches missing actor canvas and passes when both exist
+  // 12. Dual-canvas 2.5D World + Sabr 2D IK Hero validation catches missing actor canvas, catches giant scale > 0.78, and passes proportional scale + tall trees
   const dawah25dWithHeroHtml = `<!DOCTYPE html>
 <html lang="bg">
 <head>
@@ -291,12 +292,16 @@ function run() {
   <script>
     const dCtx = document.getElementById('diorama-25d-canvas').getContext('2d');
     const aCtx = document.getElementById('sabr-actor-canvas').getContext('2d');
-    const ACTOR_SCENES = [{ start: 0, end: 9, action: 'dua_raised', x: 470, floorY: 1380, scale: 1.2, facing: 1 }];
+    const ACTOR_SCENES = [{ start: 0, end: 9, action: 'dua_raised', x: 470, floorY: 1330, scale: 0.54, facing: 1 }];
     const tl = gsap.timeline({ paused: true, onUpdate: () => {
       const D = window.Diorama25D;
       const cam = D.createCamera({ zoom: 1.35 });
-      D.createScene(cam).arch({ cx: 120, y: 0, cz: -100 }).render(dCtx);
-      window.SabrRig.drawSabr2DStickman(aCtx, { x: 470, floorY: 1380, scale: 1.2, facing: 1, tSec: tl.time(), beatProgress01: tl.progress(), style: 'cel_outlined', action: 'dua_raised' });
+      D.createScene(cam)
+        .arch({ cx: 120, y: 0, cz: -100, w: 160, h: 240 })
+        .tree({ x: -140, z: -60, scale: 1.65, style: 'pine' })
+        .render(dCtx);
+      const pt = D.projectActor(-20, 20, 50, cam, { humanHeightUnits: 128 });
+      window.SabrRig.drawSabr2DStickman(aCtx, { x: pt.x, floorY: pt.floorY, scale: pt.scale, facing: 1, tSec: tl.time(), beatProgress01: tl.progress(), style: 'cel_outlined', action: 'dua_raised' });
     } });
     tl.fromTo({ v: 0 }, { v: 0 }, { v: 1, duration: 9 }, 0);
     window.__timelines = { main: tl };
@@ -311,7 +316,7 @@ function run() {
     scriptText: "Не спирай да правиш дуа",
   });
   assert.equal(dualRes.salafiViolations.length, 0, `Expected 0 Salafi violations on 2.5D+Hero HTML, got: ${dualRes.salafiViolations.map((v) => v.violationBg).join(", ")}`);
-  assert.equal(dualRes.structuralErrors.length, 0, `Expected 0 structural errors on 2.5D+Hero HTML, got: ${dualRes.structuralErrors.join(", ")}`);
+  assert.equal(dualRes.structuralErrors.length, 0, `Expected 0 structural errors on 2.5D+Hero HTML (including tall tree scale 1.65), got: ${dualRes.structuralErrors.join(", ")}`);
 
   const missingActorCanvasRes = validateHyperFramesHtml({
     html: dawah25dWithHeroHtml.replace('<canvas id="sabr-actor-canvas" width="1080" height="1920" style="z-index:20"></canvas>', ""),
@@ -325,7 +330,25 @@ function run() {
     "Expected structural error when sabr-actor-canvas is missing in 2.5D + sabr_ik_canvas mode",
   );
 
-  console.log("✅ HyperFrames Live Engine (Da'wah 2.5D + Live Sabr Hero + Shlyokavitsa Detection + Nur Pazar + Safe Zones) verified 100%!");
+  // 13. Giant hero (> 0.78 scale) in 2.5D mode must be rejected by validator, and projectActor must compute architectural proportion
+  const giantHero25dRes = validateHyperFramesHtml({
+    html: dawah25dWithHeroHtml.replace("scale: 0.54", "scale: 1.18"),
+    mode: "dawah",
+    characterEngine: "sabr_ik_canvas",
+    cinemaStyle: "cinema_2_5d",
+    scriptText: "Не спирай да правиш дуа",
+  });
+  assert.ok(
+    giantHero25dRes.structuralErrors.some((e) => /2\.5D World Proportion violation/i.test(e)),
+    "Expected 2.5D World Proportion violation for oversized scale: 1.18 hero in cinema_2_5d mode",
+  );
+
+  const cam = createCamera({ originX: 495, originY: 1285, zoom: 1.35 });
+  const projected = projectActor(0, 20, 40, cam, { humanHeightUnits: 128 });
+  assert.ok(projected.scale >= 0.48 && projected.scale <= 0.58, `Expected proportional 2.5D hero scale ~0.51, got ${projected.scale}`);
+  assert.ok(projected.floorY <= 1385 && projected.floorY >= 1200, `Expected ground-locked floorY inside safe zone, got ${projected.floorY}`);
+
+  console.log("✅ HyperFrames Live Engine (Da'wah 2.5D + World-Proportional Hero + Shlyokavitsa Detection + Nur Pazar + Safe Zones) verified 100%!");
 }
 
 run();

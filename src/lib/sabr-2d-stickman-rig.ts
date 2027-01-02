@@ -1927,7 +1927,7 @@ export function computeSabrZeroSlipWalkPlacement(params: {
   maxX?: number;
 }): { x: number; walkCycle: number; tau: number } {
   const f: 1 | -1 = params.facing === -1 ? -1 : 1;
-  const s = Math.max(0.4, Number.isFinite(params.scale) ? params.scale : 1.0);
+  const s = Math.max(0.25, Number.isFinite(params.scale) ? params.scale : 1.0);
   const p = clamp01(Number.isFinite(params.progress01) ? params.progress01 : 0);
   const dur = clamp(Number.isFinite(params.beatDurationSec) ? params.beatDurationSec : 3.0, 1.4, 6.0);
   const minX = params.minX ?? 190;

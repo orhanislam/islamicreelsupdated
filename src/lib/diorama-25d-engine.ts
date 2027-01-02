@@ -300,6 +300,45 @@ export function isoProject(
   return { sx, sy, depth: rz };
 }
 
+/**
+ * Projects a 3D world ground anchor `(wx, wy, wz)` into Sabr 2D IK actor screen coordinates
+ * `{ x, floorY, scale, depth }` so the character stands solidly ON the 2.5D terrain/terrace
+ * and scales in true architectural proportion to trees, arches, and buildings (never a 400px giant!).
+ *
+ * Sabr 2D IK reference height is ~340px at `scale = 1.0`.
+ * With default `humanHeightUnits = 128` and `cam.zoom = 1.35`, `scale ≈ 0.51` (~173px tall),
+ * while arches (`h: 210..270`) and trees (`scale: 1.5..1.85`) stand ~290..370px tall (1.7×–2.1× hero height).
+ */
+export function projectActor(
+  wx: number,
+  wy: number,
+  wz: number,
+  cam: DioramaCamera,
+  opts?: {
+    humanHeightUnits?: number;
+    minScale?: number;
+    maxScale?: number;
+    minFloorY?: number;
+    maxFloorY?: number;
+  },
+): { x: number; floorY: number; scale: number; depth: number } {
+  const proj = isoProject(wx, wy, wz, cam);
+  const humanHeightUnits = Number.isFinite(opts?.humanHeightUnits) ? (opts!.humanHeightUnits as number) : 128;
+  const minScale = Number.isFinite(opts?.minScale) ? (opts!.minScale as number) : 0.36;
+  const maxScale = Number.isFinite(opts?.maxScale) ? (opts!.maxScale as number) : 0.68;
+  const minFloorY = Number.isFinite(opts?.minFloorY) ? (opts!.minFloorY as number) : 760;
+  const maxFloorY = Number.isFinite(opts?.maxFloorY) ? (opts!.maxFloorY as number) : 1385;
+  const rawScale = (humanHeightUnits / 340) * Math.max(0.5, cam.zoom);
+  const scale = Math.max(minScale, Math.min(maxScale, rawScale));
+  const floorY = Math.max(minFloorY, Math.min(maxFloorY, proj.sy));
+  return {
+    x: proj.sx,
+    floorY,
+    scale,
+    depth: proj.depth,
+  };
+}
+
 function drawPoly(
   ctx: CanvasRenderingContext2D,
   pts: Array<{ sx: number; sy: number }>,

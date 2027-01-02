@@ -507,9 +507,33 @@ export function validateHyperFramesHtml(params: {
     const fy = Number(fm[1]);
     if (Number.isFinite(fy) && fy > 1410) {
       structuralErrors.push(
-        `TikTok Bottom Safe Zone violation: hero floorY:${fy} (> 1410px) sits too close to TikTok's bottom caption overlay. Use floorY: 1380 with matching marble floor horizon at y=1380px.`,
+        `TikTok Bottom Safe Zone violation: hero floorY:${fy} (> 1410px) sits too close to TikTok's bottom caption overlay. Use floorY <= 1385 (in 2.5D, project feet with window.Diorama25D.projectActor(wx, wy, wz, cam)).`,
       );
       break;
+    }
+  }
+
+  // 4) Catch giant/oversized Sabr IK hero in 2.5D Diorama mode (at scale 1.0 hero is 340px tall — taller than houses/trees!)
+  if (cinemaStyle === "cinema_2_5d" && characterEngine === "sabr_ik_canvas") {
+    const actorScalePatterns = [
+      /\{[^{}]*(?:\bfloorY\s*:|\baction\s*:\s*['"][a-z0-9_]+['"])[^{}]*\bscale\s*:\s*([0-9]+(?:\.[0-9]+)?)[^{}]*\}/gi,
+      /\{[^{}]*\bscale\s*:\s*([0-9]+(?:\.[0-9]+)?)[^{}]*(?:\bfloorY\s*:|\baction\s*:\s*['"][a-z0-9_]+['"])[^{}]*\}/gi,
+    ];
+    let oversizedScale: number | null = null;
+    for (const re of actorScalePatterns) {
+      for (const sm of html.matchAll(re)) {
+        const sv = Number(sm[1]);
+        if (Number.isFinite(sv) && sv > 0.78) {
+          oversizedScale = sv;
+          break;
+        }
+      }
+      if (oversizedScale !== null) break;
+    }
+    if (oversizedScale !== null) {
+      structuralErrors.push(
+        `2.5D World Proportion violation: Sabr IK hero uses oversized scale:${oversizedScale} (> 0.78) in cinema_2_5d mode (at scale 1.0 the hero is 340px tall — taller than 2.5D buildings and trees!). Use world-proportional scale: 0.46..0.64 (best: window.Diorama25D.projectActor(wx, wy, wz, cam, { humanHeightUnits: 128 })) and keep 2.5D arches (h: 210..270) and trees (scale: 1.5..1.85) taller than the hero.`,
+      );
     }
   }
 
@@ -525,7 +549,11 @@ Available Sabr 2D IK Actions (641 total — pick exact IDs that match each beat'
 - Balkan/Heritage Craft (Pass 95-98): "pour_stara_zagora_rose_copper_ibrik", "calibrate_malaga_alcazaba_astrolabe", "inlay_manisa_muradiye_star_tile", "illuminate_manisa_walnut_gold_mushaf", "hoist_elbasan_walnut_sanctuary_qandil", "offer_stara_zagora_rose_halva_sofra"
 `;
 
-function buildCharacterEnginePromptBlock(characterEngine: HyperFramesCharacterEngine, mode: SalafiInspectionMode): string {
+function buildCharacterEnginePromptBlock(
+  characterEngine: HyperFramesCharacterEngine,
+  mode: SalafiInspectionMode,
+  cinemaStyle: HyperFramesCinemaStyle = "standard_2d",
+): string {
   if (characterEngine === "none") {
     return `CHARACTER MODE: NONE (Pure Inanimate Architecture, Sacred Geometry, Light & Objects)
 - ZERO human beings or silhouettes anywhere in any scene.`;
@@ -537,6 +565,88 @@ function buildCharacterEnginePromptBlock(characterEngine: HyperFramesCharacterEn
         ? `style: "cel_outlined" (or "void_glow" for dramatic obsidian night), kufiColor: "gold" | "emerald" | "terracotta", garmentColor: "ivory" | "sand" | "emerald" | "navy", garmentMode: "flowing_thobe"`
         : `style: "cel_outlined", kufiColor: "none", garmentColor: "slate" | "navy" | "ivory", garmentMode: "travel_tunic"`;
 
+    if (cinemaStyle === "cinema_2_5d") {
+      return `CHARACTER MODE: VARIANT B — HYBRID SABR 2D IK CANVAS RIG PROPORTIONALLY ANCHORED IN THE 2.5D WORLD (641 PRO ACTIONS!)
+You MUST integrate the studio's real 60fps Sabr 2D IK character engine in TRUE ARCHITECTURAL SCALE inside your 2.5D world:
+1. Load the local rig bundle in <head> right after diorama-25d-browser.js:
+   <script src="./sabr-rig-browser.js"></script>
+2. Place ONE shared transparent 1080×1920 <canvas> layer inside #stage (above #diorama-25d-canvas z-index:10, BELOW the top captions z-index:30!):
+   <canvas id="sabr-actor-canvas" width="1080" height="1920" style="position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none;z-index:20;"></canvas>
+3. **CRITICAL 2.5D WORLD PROPORTION LAW (NEVER MAKE A GIANT HERO!):**
+   - At \`scale: 1.0\`, the Sabr 2D IK hero is **340 px tall** (410+ px at \`scale: 1.2\`), which makes him look like a giant towering over houses and trees!
+   - In \`cinema_2_5d\`, **NEVER use \`scale > 0.68\`**! ALWAYS keep the hero at **world-proportional \`scale: 0.48 to 0.62\`** (~165–210 px tall — crisp & expressive on TikTok mobile, while arches/buildings stand 1.7×–2.2× taller and trees stand 1.6×–2.1× taller than him!).
+   - **LIVE 3D GROUND LOCK (STRONGLY RECOMMENDED)**: Store the current scene's live \`cam\` (from \`D.createCamera(...)\`) and call \`window.Diorama25D.projectActor(wx, wy, wz, cam, { humanHeightUnits: 128 })\` to get exact \`{ x, floorY, scale }\` locked to the 3D stone courtyard/path! That guarantees the hero's feet stand solidly ON the 3D ground and scale smoothly with camera zoom/pan — ZERO floating and ZERO giant mismatch!
+4. Keep hero screen placement inside TikTok's safe visual zone: **x between 260..720px** (well left of TikTok's right-side buttons at x >= 900px) and **floorY <= 1385px** (strictly above TikTok's bottom overlay!).
+5. Define a scene-actor schedule array in JS matching each timed scene's [start, end] and call \`window.SabrRig.drawSabr2DStickman(ctx, opts)\` inside the GSAP timeline's \`onUpdate\` hook right after rendering the 2.5D world!
+   EXACT WORKING PATTERN (deterministic 60fps HyperFrames seeking + 3D world lock!):
+   \`\`\`js
+   const actorCanvas = document.getElementById('sabr-actor-canvas');
+   const actorCtx = actorCanvas.getContext('2d');
+   let activeCam = window.Diorama25D.createCamera({ originX: 495, originY: 1285, zoom: 1.35 });
+   const ACTOR_SCENES = [
+     // World-locked 3D ground coords (wx, wy, wz) OR proportional scale 0.50..0.60:
+     { start: 0, end: 3.5, action: 'lantern_walk', wx: -20, wy: 22, wz: 60, humanHeightUnits: 128, facing: 1, style: 'cel_outlined', kufiColor: 'gold', garmentColor: 'ivory', garmentMode: 'flowing_thobe', drawReflection: false },
+     { start: 3.5, end: 7.0, action: 'dua_raised', wx: -15, wy: 22, wz: 45, humanHeightUnits: 132, facing: 1, style: 'cel_outlined', kufiColor: 'gold', garmentColor: 'emerald', garmentMode: 'flowing_thobe', drawReflection: false },
+     // For sacred-locked scenes (Quran Ayah / Prophet / Angels): OMIT or set action: null!
+   ];
+   function renderActorsAt(t) {
+     actorCtx.clearRect(0, 0, 1080, 1920);
+     if (!window.SabrRig || !window.SabrRig.drawSabr2DStickman) return;
+     const cur = ACTOR_SCENES.find(s => s.action && t >= s.start && t < s.end);
+     if (!cur) return;
+     const dur = Math.max(0.1, cur.end - cur.start);
+     const localT = t - cur.start;
+     const p = Math.max(0, Math.min(1, localT / dur));
+     const fadeIn = Math.min(1, localT / 0.25);
+     const fadeOut = Math.min(1, (cur.end - t) / 0.25);
+     // Project hero feet directly onto the 3D scene's ground plane with world-proportional scale (0.48..0.62)!
+     const projected = (window.Diorama25D && window.Diorama25D.projectActor)
+       ? window.Diorama25D.projectActor(cur.wx ?? 0, cur.wy ?? 20, cur.wz ?? 50, activeCam, { humanHeightUnits: cur.humanHeightUnits ?? 128 })
+       : { x: cur.x ?? 470, floorY: Math.min(1375, cur.floorY ?? 1330), scale: cur.scale ?? 0.54 };
+     const effScale = Math.min(0.66, projected.scale);
+     actorCtx.save();
+     actorCtx.globalAlpha = Math.max(0, Math.min(fadeIn, fadeOut));
+     let drawX = projected.x;
+     let walkCycle = undefined;
+     if (window.SabrRig.isSabrWalkingAction && window.SabrRig.isSabrWalkingAction(cur.action)) {
+       const wp = window.SabrRig.computeSabrZeroSlipWalkPlacement({
+         baseX: projected.x,
+         progress01: p,
+         beatDurationSec: dur,
+         scale: effScale,
+         facing: cur.facing,
+         action: cur.action,
+         minX: Math.max(220, projected.x - 110),
+         maxX: Math.min(720, projected.x + 110),
+       });
+       drawX = wp.x;
+       walkCycle = wp.walkCycle;
+     }
+     window.SabrRig.drawSabr2DStickman(actorCtx, {
+       x: drawX,
+       floorY: projected.floorY,
+       scale: effScale,
+       facing: cur.facing,
+       tSec: localT,
+       beatProgress01: p,
+       style: cur.style,
+       action: cur.action,
+       kufiColor: cur.kufiColor,
+       garmentColor: cur.garmentColor,
+       garmentMode: cur.garmentMode,
+       voiceEnergy: 0.45 + 0.25 * Math.sin(localT * 5.2),
+       walkCycle,
+       drawReflection: cur.drawReflection === true,
+     });
+     actorCtx.restore();
+   }
+   const tl = gsap.timeline({ paused: true, onUpdate: () => { renderDioramaAt(tl.time()); renderActorsAt(tl.time()); } });
+   \`\`\`
+6. Style guidelines for Variant B: ${styleNote}.
+7. SACRED LOCK (MANDATORY): Whenever a scene has \`allowCharacter: false\` (e.g., Quran Ayah, Prophet ﷺ, Angels, Sahabah), DO NOT include it in ACTOR_SCENES (set \`action: null\`) — show ONLY pure majestic inanimate 2.5D art (Mushaf on rehal, light shafts, architecture, nature)!
+${CURATED_SABR_IK_ACTIONS_PROMPT_LIST}`;
+    }
+
     return `CHARACTER MODE: VARIANT B — HYBRID SABR 2D IK CANVAS RIG (641 PRO ACTIONS INSIDE HYPERFRAMES!)
 You MUST integrate the studio's real 60fps Sabr 2D IK character engine seamlessly inside your HyperFrames world:
 1. Load the local rig bundle in <head> right after gsap.min.js:
@@ -545,7 +655,7 @@ You MUST integrate the studio's real 60fps Sabr 2D IK character engine seamlessl
    <canvas id="sabr-actor-canvas" width="1080" height="1920" style="position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none;z-index:20;"></canvas>
    Give every scene's caption box z-index: 30 so Bulgarian captions ALWAYS stay crisp on top, and every scene's architectural/geometric SVG z-index: 10 behind the hero!
 3. Draw a visible ground/floor horizon line in your SVG architecture at **y = 1380px** (strictly above TikTok's bottom caption/nav danger zone y = 1480..1920px!) so the hero's feet and floor reflection stay 100% visible with ZERO floating!
-4. Keep hero horizontal placement centered slightly left-of-center at **x = 470** (within x = 240..760px, well left of TikTok's right-side Like/Comment rail at x >= 900px!), with **scale: 1.15 to 1.22** and **floorY: 1380**.
+4. Keep hero horizontal placement centered slightly left-of-center at **x = 470** (within x = 240..760px, well left of TikTok's right-side Like/Comment rail at x >= 900px!), with **scale: 1.05 to 1.15** and **floorY: 1380** (and make background 2D SVG archways/columns tall 650–800px so the hero stands proportionally beneath them).
 5. Define a scene-actor schedule array in JS matching each timed scene's [start, end] and call \`window.SabrRig.drawSabr2DStickman(ctx, opts)\` inside the GSAP timeline's \`onUpdate\` hook!
    EXACT WORKING PATTERN (follow this closely so HyperFrames frame-by-frame seeking is 100% deterministic!):
    \`\`\`js
@@ -553,8 +663,8 @@ You MUST integrate the studio's real 60fps Sabr 2D IK character engine seamlessl
    const actorCtx = actorCanvas.getContext('2d');
    const ACTOR_SCENES = [
      // For scenes where allowCharacter is true (ALWAYS use floorY: 1380 and x around 470!):
-     { start: 0, end: 3.5, action: 'lantern_walk', x: 470, floorY: 1380, scale: 1.18, facing: 1, style: 'cel_outlined', kufiColor: 'gold', garmentColor: 'ivory', garmentMode: 'flowing_thobe', drawReflection: true },
-     { start: 3.5, end: 7.0, action: 'dua_raised', x: 470, floorY: 1380, scale: 1.2, facing: 1, style: 'cel_outlined', kufiColor: 'gold', garmentColor: 'emerald', garmentMode: 'flowing_thobe', drawReflection: true },
+     { start: 0, end: 3.5, action: 'lantern_walk', x: 470, floorY: 1380, scale: 1.12, facing: 1, style: 'cel_outlined', kufiColor: 'gold', garmentColor: 'ivory', garmentMode: 'flowing_thobe', drawReflection: true },
+     { start: 3.5, end: 7.0, action: 'dua_raised', x: 470, floorY: 1380, scale: 1.14, facing: 1, style: 'cel_outlined', kufiColor: 'gold', garmentColor: 'emerald', garmentMode: 'flowing_thobe', drawReflection: true },
      // For sacred-locked scenes (Quran Ayah / Prophet / Angels): OMIT or set action: null!
    ];
    function renderActorsAt(t) {
@@ -612,8 +722,12 @@ ${CURATED_SABR_IK_ACTIONS_PROMPT_LIST}`;
   }
 
   // Variant A: Locked Faceless Articulated SVG+GSAP Rig
+  const svgHeightNote =
+    cinemaStyle === "cinema_2_5d"
+      ? "standing proportionally on the 2.5D terrace at ~180–210px height (NEVER a 350px giant taller than the 2.5D arches/trees!)"
+      : "standing solidly on the floor at **x = 470px, y = 1380px** (height ~320px, strictly clear of TikTok's right buttons and bottom caption bar!)";
   return `CHARACTER MODE: VARIANT A — LOCKED SALAFI HALAL ARTICULATED SVG + GSAP HERO RIG
-For every scene where \`allowCharacter: true\`, include a crisp, stylized, 100% BLANK-HEADED male silhouette hero built as an articulated inline SVG group \`<g data-sabr-svg-rig="true" class="hero-rig">\` standing solidly on the floor at **x = 470px, y = 1380px** (height ~350px, strictly clear of TikTok's right buttons and bottom caption bar!) and animate its articulated parts smoothly with GSAP \`tl.fromTo(...)\` / \`tl.to(...)\`:
+For every scene where \`allowCharacter: true\`, include a crisp, stylized, 100% BLANK-HEADED male silhouette hero built as an articulated inline SVG group \`<g data-sabr-svg-rig="true" class="hero-rig">\` ${svgHeightNote} and animate its articulated parts smoothly with GSAP \`tl.fromTo(...)\` / \`tl.to(...)\`:
 - **STRICT ANATOMY LOCK (ZERO TASWIR):**
   • Head MUST be a 100% smooth, blank alabaster/ivory oval/circle (\`<circle cx="0" cy="-300" r="32" fill="url(#heroSkinGrad)" stroke="#0B0E14" stroke-width="5"/>\`) with **ABSOLUTELY ZERO eyes, ZERO eyebrows, ZERO nose, ZERO mouth, ZERO ears, ZERO beard lines, ZERO facial marks**!
   • ${mode === "dawah" ? "Add a clean fitted golden dome Kufi cap on top of the blank head and a modest flowing ivory/emerald thobe silhouette with soft directional rim-light." : "No religious cap/thobe — clean modern smart-casual tunic silhouette."}
@@ -621,7 +735,7 @@ For every scene where \`allowCharacter: true\`, include a crisp, stylized, 100% 
     - \`g.hero-torso\` (gentle breathing sway & subtle forward/back lean)
     - \`g.hero-head\` (gentle contemplative nod/gaze — NO facial elements inside!)
     - \`g.hero-arm-back\` + \`g.hero-forearm-back\` & \`g.hero-arm-front\` + \`g.hero-forearm-front\` (rounded mitten hand caps — ZERO separated fingers! Animate raising hands for Dua, holding a glowing lantern, or natural walking swing!)
-    - \`g.hero-leg-back\` & \`g.hero-leg-front\` (rounded shoe caps planted solidly on floorY=1380 with a soft elliptical floor shadow beneath)
+    - \`g.hero-leg-back\` & \`g.hero-leg-front\` (rounded shoe caps planted solidly on the ground with a soft elliptical floor shadow beneath)
 - **SACRED LOCK (MANDATORY):** On any scene where \`allowCharacter: false\` (Quran Ayah, Prophet ﷺ, Angels, Sahabah), DO NOT draw \`hero-rig\` at all — render ONLY pure inanimate sacred architecture, Mushaf on rehal, light shafts, and geometry!`;
 }
 
@@ -693,10 +807,10 @@ HOW TO LIVE-CODE 60FPS 2.5D WORLDS USING \`./diorama-25d-browser.js\` (\`window.
      (Shift palette naturally with the story's emotional arc: indigo storm/twilight -> warm amber reflection -> emerald tranquility -> golden sunrise!)
    - **Step C — Multi-Plane Parallax 3D Terrain** (vary across scenes from all 7 terrains!):
      \`D.drawCustomTerrain(ctx, { style: 'hills' | 'desert_dunes' | 'mountain_peaks' | 'ocean_horizon' | 'courtyard_marble' | 'canyon_valley' | 'night_ridge', palette: 'jannah_sunset' | 'golden_dawn' | 'emerald_twilight' | 'desert_dusk' | 'scholar_warmth' | 'fajr_serenity', tSec, cam });\`
-   - **Step D — LIVE-CODE GROUNDED 3D ENVIRONMENT PROPS WITH \`const sc = D.createScene(cam)\`**:
-     • \`sc.pad({ cx: 0, cz: 0, w: 280, d: 280, steppingStones: true })\` — optional courtyard terrace / stone floor (DO NOT overuse on nature/hill/ocean scenes!)
-     • \`sc.arch({ cx, y, cz, w, h, d, color: '#F2D5A5', progress: p01 })\` — monumental Islamic pointed archway / sanctuary entrance with warm portal glow
-     • \`sc.tree({ x, z, scale, style: 'round' | 'pine' | 'palm' | 'olive', palette: 'jannah_sunset', tSec, seed })\` — foreground/midground olive, palm, pine, or lush trees framing the shot
+   - **Step D — LIVE-CODE GROUNDED 3D ENVIRONMENT PROPS WITH \`const sc = D.createScene(cam)\` (HUMAN-PROPORTIONAL ARCHITECTURAL SCALE!)**:
+     • \`sc.pad({ cx: 0, cz: 0, w: 380, d: 340, steppingStones: true })\` — spacious courtyard terrace / stone floor (DO NOT overuse tiny cramped pads on nature/hill/ocean scenes!)
+     • \`sc.arch({ cx, y, cz, w: 160, h: 235, d: 40, color: '#F2D5A5', progress: p01 })\` — monumental Islamic pointed archway / sanctuary entrance (make \`h: 210..270\` so it towers 1.7×–2.1× ABOVE the hero!)
+     • \`sc.tree({ x, z, scale: 1.55, style: 'round' | 'pine' | 'palm' | 'olive', palette: 'jannah_sunset', tSec, seed })\` — tall lush trees (\`scale: 1.45..1.90\`) framing the shot so trees are genuinely taller than the human hero!
      • \`sc.water({ x, y: 2, z, w, d, color: '#3B9AB2', tSec })\` — shimmering animated water pool, river, or oasis
      • \`sc.mushaf({ cx: 0, cz: 0, baseY: 22, progress: p01, tSec })\` — open Mushaf on carved walnut rehal with light aura (ideal for Sacred Lock Quran/Hadith scenes!)
      • \`sc.beam({ cx, y: 20, cz, rBot: 110, rTop: 44, h: 460, color: '#FFE082', alpha: 0.36 })\` — volumetric light shaft from heaven
@@ -715,10 +829,10 @@ HOW TO LIVE-CODE 60FPS 2.5D WORLDS USING \`./diorama-25d-browser.js\` (\`window.
      • Bold ALL-CAPS Cyrillic headline (\`font-family:'ReelDisplay'; font-size:48px..56px; line-height:1.12; color:#FFFFFF;\`) highlighting 1–2 key words in warm gold (\`<span style="color:#FFD66B">...</span>\`)!
      • Short crisp subtitle below (\`font-family:'ReelBody'; font-size:26px; color:rgba(255,255,255,0.9);\`).
 5. Keep ALL TikTok 9:16 Safe Zones 100% intact: top \`y=0..290px\` pure sky only, captions inside \`y=300..615px, left:72px, width:818px\`, 2.5D 3D stage in \`y=700..1410px\`, and \`.watermark\` at \`top: 1430px; left: 72px; width: 818px;\`!
-6. **DUAL-LAYER 2.5D WORLD + LIVE HERO INTEGRATION (WHEN \`sabr_ik_canvas\` IS ENABLED):**
+6. **DUAL-LAYER 2.5D WORLD + WORLD-PROPORTIONAL LIVE HERO INTEGRATION (WHEN \`sabr_ik_canvas\` IS ENABLED):**
    - Render \`#diorama-25d-canvas\` at \`z-index: 10\` AND a separate transparent \`<canvas id="sabr-actor-canvas" width="1080" height="1920" style="position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none;z-index:20;"></canvas>\` right above it!
    - Inside \`tl\`'s \`onUpdate\`, ALWAYS call BOTH \`renderDioramaAt(tl.time())\` AND \`renderActorsAt(tl.time())\`!
-   - Frame 3D scenery behind/beside the hero (e.g. archway/trees/horizon at back or right side \`cx: 120, cz: -100\`, hero standing solidly in foreground at \`x: 420..490, floorY: 1380, scale: 1.20\`) so the character feels genuinely PRESENT inside a living 2.5D world rather than floating over unrelated toy blocks!
+   - **STRICT ARCHITECTURAL PROPORTION (NO GIANT HERO!):** Project the hero onto the 3D ground using \`const pt = D.projectActor(wx, wy, wz, activeCam, { humanHeightUnits: 128 })\` (giving \`scale ≈ 0.48..0.60\`, ~165–205px tall — NEVER \`scale >= 1.0\`!) while arches (\`h: 210..270\`) and trees (\`scale: 1.45..1.90\`) rise 1.7×–2.1× ABOVE the hero so the character looks naturally scaled inside a monumental 2.5D world!
    - On EVERY non-sacred scene, give the hero a DIFFERENT expressive Sabr 2D IK action matching the Bulgarian line (\`dua_raised\`, \`lantern_walk\`, \`gaze_horizon_contemplate\`, \`stand_humble\`, \`walk_storm\`, \`plant_olive_sapling\`, \`set_down_burden_relief\`, \`cradle_light\`, \`open_sanctuary_doors\`, etc.). On Sacred Lock scenes (Quran Ayah / Prophet (с.а.с.) / Angels / Sahabah), set \`action: null\` so the open Mushaf / heavenly light beam fills center stage respectfully!`;
 }
 
@@ -742,7 +856,7 @@ function buildHyperFramesSystemPrompt(params: {
           cinemaStyle === "cinema_2_5d"
             ? characterEngine === "none"
               ? "USE rich, varied 2.5D low-poly cinematic worlds via window.Diorama25D (sunset/dawn/twilight skies, hills, desert oases, courtyard archways, faceted trees, open Mushaf on rehal, volumetric light shafts, floating golden fireflies — ZERO birds or animals, and do NOT repeat tiny block-building pads unless the topic is literally about building!)."
-              : "USE rich, varied 2.5D low-poly cinematic worlds via window.Diorama25D (sunset/dawn/twilight skies, hills, desert oases, courtyard archways, faceted trees, open Mushaf on rehal, volumetric light shafts, floating golden fireflies) PAIRED WITH the live faceless Sabr 2D IK character on #sabr-actor-canvas (z-index: 20, floorY: 1380) on all non-sacred beats, and Sacred Lock (no actor) on Quran/Prophet/Angel beats!"
+              : "USE rich, varied 2.5D low-poly cinematic worlds via window.Diorama25D (sunset/dawn/twilight skies, hills, desert oases, monumental courtyard archways h:210..270, tall faceted trees scale:1.45..1.90, open Mushaf on rehal, volumetric light shafts, floating golden fireflies) PAIRED WITH the live faceless Sabr 2D IK character on #sabr-actor-canvas (z-index: 20, world-proportional scale 0.48..0.62 anchored via D.projectActor(wx, wy, wz, cam)) on all non-sacred beats, and Sacred Lock (no actor) on Quran/Prophet/Angel beats!"
             : "USE rich, museum-grade inanimate Islamic backdrops: Andalusian/Ottoman marble arches, glowing brass lanterns (placed BELOW y=650px — NEVER overlapping the top caption band!), 8/12-point Islamic girih star geometry with SVG pathLength=\"100\" draw-on, open parchment Mushaf on carved walnut rehal, starry obsidian night sky, volumetric dawn light shafts, reflective courtyard marble floor at y=1380px."
         }
 - Subtle safe-zone watermark: place ".watermark" at **top: 1430px; left: 72px; width: 818px; text-align: center;** (strictly ABOVE TikTok's bottom UI at y >= 1480px — NEVER at y=1690px!): "${watermark}" in small tracked uppercase gold (opacity 0.62).`
@@ -802,7 +916,7 @@ HYPERFRAMES TECHNICAL CONTRACT (EVERY SINGLE RULE IS MANDATORY):
        cinemaStyle === "cinema_2_5d"
          ? mode === "commercial_ad"
            ? "Live 60fps window.Diorama25D low-poly 2.5D isometric commercial stage (stone podium, 3D perfume bottles, unrolling velvet carpet, assembling gift boxes, aroma rings, spotlights, floating golden particles)."
-           : "Live 60fps window.Diorama25D low-poly 2.5D isometric world (rolling hills, faceted trees, stone foundation pad, glowing golden wireframes & assembling 3D structures, floating fireflies)."
+           : "Live 60fps window.Diorama25D low-poly 2.5D isometric world (rolling hills, tall faceted trees scale:1.45..1.90, monumental arches h:210..270, spacious stone courtyards, floating fireflies) with world-proportional hero (scale 0.48..0.62 via D.projectActor)."
          : mode === "commercial_ad"
            ? "Modern luxury boutique product visuals, warm spotlights, packaging silhouettes, aroma waves, and clean floor horizon at y = 1380px."
            : "Architectural arches, glowing lanterns (hanging starting BELOW y = 650px!), sacred geometry, Mushaf on rehal, and the hero standing solidly on the marble floor at y = 1380px (centered around x = 470px)."
@@ -813,7 +927,7 @@ HYPERFRAMES TECHNICAL CONTRACT (EVERY SINGLE RULE IS MANDATORY):
 
 ${buildCinemaStylePromptBlock(cinemaStyle, mode)}
 
-${buildCharacterEnginePromptBlock(characterEngine, mode)}
+${buildCharacterEnginePromptBlock(characterEngine, mode, cinemaStyle)}
 
 ${complianceBlock}
 
@@ -886,9 +1000,13 @@ Remember:
       : ""
   }${
     params.characterEngine === "sabr_ik_canvas"
-      ? '\n- Load local <script src="./sabr-rig-browser.js"></script> and render the real Sabr 2D IK character on <canvas id="sabr-actor-canvas" width="1080" height="1920"> inside tl onUpdate with floorY: 1380 and x around 470!'
+      ? params.cinemaStyle === "cinema_2_5d"
+        ? '\n- Load local <script src="./sabr-rig-browser.js"></script> and render the real Sabr 2D IK character on <canvas id="sabr-actor-canvas" width="1080" height="1920"> inside tl onUpdate anchored to the 3D ground via window.Diorama25D.projectActor(wx, wy, wz, activeCam, { humanHeightUnits: 128 }) (world-proportional scale 0.48..0.62, NEVER giant scale >= 1.0 — arches h:210..270 and trees scale:1.45..1.90 MUST stand taller than the hero!)'
+        : '\n- Load local <script src="./sabr-rig-browser.js"></script> and render the real Sabr 2D IK character on <canvas id="sabr-actor-canvas" width="1080" height="1920"> inside tl onUpdate with floorY: 1380 and x around 470!'
       : params.characterEngine === "svg_rig"
-        ? '\n- Include the locked 100% blank-headed articulated SVG hero (<g data-sabr-svg-rig="true">) on allowCharacter=true scenes at x=470, floorY=1380 and animate its limbs/lantern/body smoothly with GSAP!'
+        ? params.cinemaStyle === "cinema_2_5d"
+          ? '\n- Include the locked 100% blank-headed articulated SVG hero (<g data-sabr-svg-rig="true">) on allowCharacter=true scenes scaled proportionally (~180–210px tall, smaller than arches & trees) and animate its limbs/lantern/body smoothly with GSAP!'
+          : '\n- Include the locked 100% blank-headed articulated SVG hero (<g data-sabr-svg-rig="true">) on allowCharacter=true scenes at x=470, floorY=1380 and animate its limbs/lantern/body smoothly with GSAP!'
         : ""
   }
 - Register window.__timelines.main = tl with paused: true
@@ -1905,26 +2023,35 @@ export async function editHyperFramesLiveVideo(
   }
   const characterMigrationNote =
     characterEngine === "sabr_ik_canvas"
-      ? `\nMANDATORY CHARACTER LAYER (Variant B — Sabr 2D IK Rig):
+      ? inferredCinemaStyle === "cinema_2_5d"
+        ? `\nMANDATORY CHARACTER LAYER (Variant B — Sabr 2D IK Rig, WORLD-PROPORTIONAL IN 2.5D):
 - Load <script src="./sabr-rig-browser.js"></script> in <head>.
 - Add a dedicated transparent <canvas id="sabr-actor-canvas" width="1080" height="1920" style="position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none;z-index:20;"></canvas> inside #stage ABOVE #diorama-25d-canvas (z-index:10) and BELOW captions (z-index:30).
-- Create ACTOR_SCENES matching EVERY scene's [start, end] with expressive, varied Sabr 2D IK actions (e.g. "lantern_walk", "dua_raised", "gaze_horizon_contemplate", "stand_humble", "walk_storm", "plant_olive_sapling", "set_down_burden_relief", "cradle_light", "open_sanctuary_doors") at floorY: 1380, x: 470, scale: 1.2, drawReflection: true!
+- CRITICAL WORLD PROPORTION: NEVER use giant scale >= 1.0 in cinema_2_5d (at scale 1.0 the hero is 340px tall — taller than houses and trees!). Anchor the hero to each scene's live 3D camera using \`window.Diorama25D.projectActor(wx, wy, wz, activeCam, { humanHeightUnits: 128 })\` (producing world-proportional \`scale: 0.48..0.62\`, ~165–205px tall) AND make 2.5D arches (\`h: 210..270\`), trees (\`scale: 1.45..1.90\`), and stone courtyards (\`w: 360..460, d: 320..420\`) genuinely taller/larger than the hero!
+- Create ACTOR_SCENES matching EVERY scene's [start, end] with expressive, varied Sabr 2D IK actions (e.g. "lantern_walk", "dua_raised", "gaze_horizon_contemplate", "stand_humble", "walk_storm", "plant_olive_sapling", "set_down_burden_relief", "cradle_light", "open_sanctuary_doors").
 - Set action: null ONLY on Sacred Lock beats (Quran Ayah, Prophet (с.а.с.), Angels, Sahabah) — ALL other beats MUST show the live animated character!
 - Call BOTH the 2.5D background renderer AND renderActorsAt(tl.time()) inside tl's onUpdate callback.`
+        : `\nMANDATORY CHARACTER LAYER (Variant B — Sabr 2D IK Rig):
+- Load <script src="./sabr-rig-browser.js"></script> in <head>.
+- Add a dedicated transparent <canvas id="sabr-actor-canvas" width="1080" height="1920" style="position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none;z-index:20;"></canvas> inside #stage ABOVE the background scenes (z-index:10) and BELOW captions (z-index:30).
+- Create ACTOR_SCENES matching EVERY scene's [start, end] with expressive, varied Sabr 2D IK actions at floorY: 1380, x: 470, scale: 1.08..1.14 (or obey user's explicit size request!).
+- Set action: null ONLY on Sacred Lock beats (Quran Ayah, Prophet (с.а.с.), Angels, Sahabah).
+- Call renderActorsAt(tl.time()) inside tl's onUpdate callback.`
       : characterEngine === "svg_rig"
         ? `\nMANDATORY CHARACTER LAYER (Variant A — Faceless Articulated SVG Rig):
-- Add <g data-sabr-svg-rig="true" class="hero-rig"> standing at x=470, y=1380 on all non-sacred scenes and animate limbs/body smoothly with GSAP.`
+- Add <g data-sabr-svg-rig="true" class="hero-rig"> ${inferredCinemaStyle === "cinema_2_5d" ? "scaled proportionally (~180–210px tall, smaller than 2.5D arches/trees)" : "standing at x=470, y=1380"} on all non-sacred scenes and animate limbs/body smoothly with GSAP.`
         : "";
 
   messages.push({
     role: "user",
     content: `Apply the user's live edit request below to the existing HyperFrames HTML composition.
+ALWAYS honor the user's explicit visual, proportion, sizing, and framing requests in USER EDIT REQUEST!
 Target characterEngine: "${characterEngine}" (keep or convert the hero layer to match this characterEngine!).
 Target cinemaStyle: "${inferredCinemaStyle}"${
       inferredCinemaStyle === "cinema_2_5d"
         ? mode === "commercial_ad"
-          ? ' (LIVE SECULAR 2.5D LOW-POLY 3D BOUTIQUE MODE — 0% RELIGION! Load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate via window.Diorama25D with sc.perfumeBottle, sc.velvetCarpet, sc.giftBox, sc.pad, sc.box, sc.beam, sc.ring, warm boutique lighting, and clean floating 2-color white+gold typography with NO dark glass boxes!)'
-          : ' (LIVE 2.5D CINEMATIC WORLDS via window.Diorama25D on <canvas id="diorama-25d-canvas" width="1080" height="1920" style="...z-index:10">: frame grounded, larger, varied atmospheric worlds — sunset hills, courtyard archways, desert oasis, ocean dawn, starry ridge, open Mushaf on Sacred Lock beats — do NOT repeat tiny floating architectural block-building pads on every scene! Keep clean floating 2-color white+gold typography with NO dark glass boxes!)'
+          ? ' (LIVE SECULAR 2.5D LOW-POLY 3D BOUTIQUE MODE — 0% RELIGION! Load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate via window.Diorama25D AND showcase real local product photos from ./products/ with warm boutique lighting and clean floating 2-color white+gold typography with NO dark glass boxes!)'
+          : ' (LIVE 2.5D CINEMATIC WORLDS via window.Diorama25D on <canvas id="diorama-25d-canvas" width="1080" height="1920" style="...z-index:10">: frame grounded, architecturally scaled worlds — tall arches h:210..270, tall trees scale:1.45..1.90, spacious stone courtyards, sunset hills, desert oasis, ocean dawn, starry ridge, open Mushaf on Sacred Lock beats — do NOT repeat tiny floating architectural block-building pads! Keep clean floating 2-color white+gold typography with NO dark glass boxes!)'
         : ""
     }.${characterMigrationNote}
 Keep ALL HyperFrames technical rules, Salafi Halal guardrails, and STRICT TikTok 9:16 safe zones (top >= 295px for captions, left: 72px width: 818px, .watermark top: 1430px) intact.${timingUpdateNote}
