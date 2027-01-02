@@ -38,22 +38,22 @@ on:
           - dawah
           - commercial_ad
       character_engine:
-        description: "Герой (sabr_ik_canvas = Вариант Б, svg_rig = Вариант А, none = Без герой)"
+        description: "Герой (none = Чиста 2.5D Диорама, sabr_ik_canvas = Вариант Б, svg_rig = Вариант А)"
         required: false
-        default: "sabr_ik_canvas"
+        default: "none"
         type: choice
         options:
+          - none
           - sabr_ik_canvas
           - svg_rig
-          - none
       cinema_style:
-        description: "Визуален стил (cinema_2_5d = 2.5D Кино паралакс, standard_2d = Класически 2D)"
+        description: "Визуален стил (cinema_2_5d = 2.5D На Живо @tanzil_quran, standard_2d = Класически 2D)"
         required: false
-        default: "standard_2d"
+        default: "cinema_2_5d"
         type: choice
         options:
-          - standard_2d
           - cinema_2_5d
+          - standard_2d
       fps:
         description: "FPS (60 по подразбиране или 30)"
         required: false
@@ -159,8 +159,8 @@ jobs:
           INPUT_SLOT_ID: ${{ github.event.inputs.slot_id }}
           INPUT_INSTRUCTION: ${{ github.event.inputs.instruction }}
           INPUT_MODE: ${{ github.event.inputs.mode || 'dawah' }}
-          INPUT_CHARACTER_ENGINE: ${{ github.event.inputs.character_engine || 'sabr_ik_canvas' }}
-          INPUT_CINEMA_STYLE: ${{ github.event.inputs.cinema_style || 'standard_2d' }}
+          INPUT_CHARACTER_ENGINE: ${{ github.event.inputs.character_engine || 'none' }}
+          INPUT_CINEMA_STYLE: ${{ github.event.inputs.cinema_style || 'cinema_2_5d' }}
           INPUT_FPS: ${{ github.event.inputs.fps || '60' }}
           INPUT_DURATION: ${{ github.event.inputs.duration || 'auto' }}
           INPUT_COUNT: ${{ github.event.inputs.count || '1' }}

@@ -190,7 +190,18 @@ function run() {
     "Expected animal/bird emoji to stay strictly blocked",
   );
 
-  console.log("✅ HyperFrames Live Engine (Variant A + Variant B + Sacred Lock + TikTok Safe Zones + Zero False-Positive Halal Audit) verified 100%!");
+  // 9. Rendered HTML sanitization eliminates Montserrat tofu box (ﷺ -> (с.а.с.)) and GSAP blank-frame exit fromTo fights
+  const rawWithTofuAndExit = extractHtmlFromLlmOutput(
+    `<!DOCTYPE html><html><body><h1>Пратеника на Аллах ﷺ каза</h1><script>tl.fromTo(sec, { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.28, ease: 'power2.in' }, 3.2);</script></body></html>`,
+  );
+  assert.ok(!rawWithTofuAndExit.includes("ﷺ"), "Must replace U+FDFA ﷺ with (с.а.с.) so Montserrat never draws a tofu box");
+  assert.ok(rawWithTofuAndExit.includes("(с.а.с.)"), "Expected clean Bulgarian (с.а.с.) salawat rendering");
+  assert.ok(
+    /immediateRender:\s*false/.test(rawWithTofuAndExit),
+    "Must inject immediateRender: false on GSAP autoAlpha:1->0 exit fromTo tweens to prevent blank seek frames",
+  );
+
+  console.log("✅ HyperFrames Live Engine (Variant A + Variant B + 2.5D Defaults + Sacred Lock + TikTok Safe Zones + Render Sanitizer) verified 100%!");
 }
 
 run();

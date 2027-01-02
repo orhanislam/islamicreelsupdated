@@ -183,13 +183,39 @@ export function splitScriptIntoHyperFramesBeats(
 }
 
 /**
- * Extracts raw HTML from an LLM response (stripping markdown fences if present).
+ * Post-processes generated HyperFrames HTML to prevent two real render defects:
+ * 1. Replaces U+FDFA (`ﷺ`) in HTML with `(с.а.с.)` because Montserrat TTF lacks the Arabic ligature and renders a `□` tofu box.
+ * 2. Ensures any GSAP `fromTo(..., { autoAlpha: 1 }, { autoAlpha: 0 ... })` exit tween sets `immediateRender: false`
+ *    so HyperFrames frame-seeking never produces blank black frames or flickers at t=0 / scene boundaries.
+ */
+export function sanitizeRenderedHyperFramesHtml(html: string): string {
+  let out = html
+    // Prevent Montserrat tofu box (□) for U+FDFA ligature
+    .replace(/\(\s*ﷺ\s*\)/g, "(с.а.с.)")
+    .replace(/ﷺ/g, "(с.а.с.)")
+    .replace(/\(\s*\(с\.а\.с\.\)\s*\)/g, "(с.а.с.)");
+
+  // Guard GSAP fade-out fromTo(..., { autoAlpha: 1 }, { autoAlpha: 0, ... }) without immediateRender: false
+  out = out.replace(
+    /(\.fromTo\s*\([^;]*?\{\s*(?:autoAlpha|opacity)\s*:\s*1\s*\}\s*,\s*\{)([^}]*?(?:autoAlpha|opacity)\s*:\s*0[^}]*)(\})/g,
+    (full, prefix: string, toVars: string, suffix: string) => {
+      if (/immediateRender/i.test(toVars)) return full;
+      return `${prefix}${toVars.trim().replace(/,\s*$/, "")}, immediateRender: false ${suffix}`;
+    },
+  );
+
+  return out;
+}
+
+/**
+ * Extracts raw HTML from an LLM response (stripping markdown fences if present) and applies deterministic render fixes.
  */
 export function extractHtmlFromLlmOutput(raw: string): string {
   const fenced = raw.match(/```(?:html)?\s*([\s\S]*?)```/i);
   const candidate = (fenced ? fenced[1] : raw).trim();
   const docStart = candidate.search(/<!doctype\s+html|<html/i);
-  return docStart >= 0 ? candidate.slice(docStart).trim() : candidate;
+  const extracted = docStart >= 0 ? candidate.slice(docStart).trim() : candidate;
+  return sanitizeRenderedHyperFramesHtml(extracted);
 }
 
 /**

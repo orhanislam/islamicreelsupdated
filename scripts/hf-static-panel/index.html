@@ -280,19 +280,19 @@
         <div>
           <label>🚶 Вариант на героя:</label>
           <select id="hfCharEngine">
-            <option value="sabr_ik_canvas" selected>🚶 Вариант Б — Sabr 2D IK (641 действия — Препоръчан)</option>
+            <option value="none" selected>✨ Чиста 2.5D 3D Диорама (без 2D стикмен — Препоръчан за 2.5D)</option>
+            <option value="sabr_ik_canvas">🚶 Вариант Б — Sabr 2D IK (641 действия)</option>
             <option value="svg_rig">🎨 Вариант А — SVG+GSAP герой</option>
-            <option value="none">✨ Без герой (Чиста символика)</option>
           </select>
         </div>
       </div>
 
       <div class="row">
         <div>
-          <label>🎬 Визуален режим (2D / 2.5D Диорама):</label>
+          <label>🎬 Визуален режим (2.5D На Живо / 2D):</label>
           <select id="hfCinemaStyle">
-            <option value="standard_2d" selected>🎨 Класически 2D</option>
-            <option value="cinema_2_5d">🏡 2.5D На Живо (AI Low-Poly 3D • @tanzil_quran)</option>
+            <option value="cinema_2_5d" selected>🏡 2.5D На Живо (AI Low-Poly 3D • @tanzil_quran — По подразбиране)</option>
+            <option value="standard_2d">🎨 Класически 2D</option>
           </select>
         </div>
         <div>
@@ -1766,6 +1766,18 @@
       });
     });
 
+    // Keep character engine synced sensibly when toggling between 2.5D Low-Poly Diorama and Classic 2D
+    el("hfCinemaStyle")?.addEventListener("change", () => {
+      const style = el("hfCinemaStyle")?.value;
+      const eng = el("hfCharEngine");
+      if (!eng) return;
+      if (style === "cinema_2_5d" && eng.value === "sabr_ik_canvas") {
+        eng.value = "none";
+      } else if (style === "standard_2d" && eng.value === "none") {
+        eng.value = "sabr_ik_canvas";
+      }
+    });
+
     // Send prompt to AI Chatbot -> Create 1..N approval slots
     el("hfCreateBtn")?.addEventListener("click", async () => {
       const prompt = (el("hfChatPrompt")?.value || "").trim();
@@ -1777,13 +1789,13 @@
       btn.disabled = true;
       try {
         const count = String(Math.min(20, Math.max(1, Number(el("hfCount")?.value) || 1)));
-        const cinemaStyle = el("hfCinemaStyle")?.value || "standard_2d";
+        const cinemaStyle = el("hfCinemaStyle")?.value || "cinema_2_5d";
         const fpsVal = el("hfFps")?.value || "60";
         await dispatchHyperFramesAction({
           action: "create",
           prompt,
           mode: el("hfMode")?.value || "dawah",
-          character_engine: el("hfCharEngine")?.value || "sabr_ik_canvas",
+          character_engine: el("hfCharEngine")?.value || (cinemaStyle === "cinema_2_5d" ? "none" : "sabr_ik_canvas"),
           cinema_style: cinemaStyle,
           fps: fpsVal,
           duration: el("hfDuration")?.value || "auto",
@@ -1791,7 +1803,7 @@
         });
         showToast(
           "hfChatToast",
-          `🤖 Изпратено към AI Чатбота (${count} слот/а • ${fpsVal}fps${cinemaStyle === "cinema_2_5d" ? " • 🎬 2.5D Кино" : ""})! Генерира се и ще се появи долу за преглед и одобрение след ~1–3 мин.`,
+          `🤖 Изпратено към AI Чатбота (${count} слот/а • ${fpsVal}fps${cinemaStyle === "cinema_2_5d" ? " • 🏡 2.5D На Живо" : ""})! Генерира се и ще се появи долу за преглед и одобрение след ~1–3 мин.`,
           true
         );
         el("hfChatPrompt").value = "";

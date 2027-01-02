@@ -290,13 +290,17 @@ async function handleCreate() {
   const prompt = (process.env.INPUT_PROMPT || "").trim();
   if (!prompt) throw new Error("Missing INPUT_PROMPT");
   const mode = (process.env.INPUT_MODE === "commercial_ad" ? "commercial_ad" : "dawah") as SalafiInspectionMode;
-  const rawEngine = (process.env.INPUT_CHARACTER_ENGINE || "sabr_ik_canvas") as HyperFramesCharacterEngine;
-  const characterEngine = detectEngineFromPrompt(prompt, rawEngine);
   const rawCinema = (process.env.INPUT_CINEMA_STYLE || "").trim();
+  const explicitlyWants2D =
+    rawCinema === "standard_2d" || /класически\s*2d|обикновен\s*2d|стикмен|вариант\s*[аaбb]\b/i.test(prompt);
+  const explicitlyWants25D =
+    rawCinema === "cinema_2_5d" || /2\.5\s*d|диорама|diorama|tanzil|кино\s*режим|паралакс|parallax/i.test(prompt);
   const cinemaStyle: HyperFramesCinemaStyle =
-    rawCinema === "cinema_2_5d" || /2\.5\s*d|диорама|diorama|tanzil|кино\s*режим|паралакс|parallax/i.test(prompt)
-      ? "cinema_2_5d"
-      : "standard_2d";
+    explicitlyWants25D || !explicitlyWants2D ? "cinema_2_5d" : "standard_2d";
+  const rawEngine = (
+    process.env.INPUT_CHARACTER_ENGINE || (cinemaStyle === "cinema_2_5d" ? "none" : "sabr_ik_canvas")
+  ) as HyperFramesCharacterEngine;
+  const characterEngine = detectEngineFromPrompt(prompt, rawEngine);
   const fps: 30 | 60 = Number(process.env.INPUT_FPS) === 30 ? 30 : 60;
   const rawDur = (process.env.INPUT_DURATION || "auto").trim().toLowerCase();
   const durationSpec =

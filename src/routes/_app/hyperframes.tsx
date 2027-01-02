@@ -177,8 +177,8 @@ function HyperFramesLiveStudioPage() {
   // Main AI Director Chat composer
   const [chatPrompt, setChatPrompt] = useState("");
   const [mode, setMode] = useState<SalafiInspectionMode>("dawah");
-  const [characterEngine, setCharacterEngine] = useState<HyperFramesCharacterEngine>("sabr_ik_canvas");
-  const [cinemaStyle, setCinemaStyle] = useState<HyperFramesCinemaStyle>("standard_2d");
+  const [characterEngine, setCharacterEngine] = useState<HyperFramesCharacterEngine>("none");
+  const [cinemaStyle, setCinemaStyle] = useState<HyperFramesCinemaStyle>("cinema_2_5d");
   const [fps, setFps] = useState<30 | 60>(60);
   const [defaultDurationSec, setDefaultDurationSec] = useState<"auto" | "short" | "medium" | "deep">("auto");
   const [submittingChat, setSubmittingChat] = useState(false);
