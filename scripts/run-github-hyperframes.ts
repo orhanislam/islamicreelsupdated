@@ -219,6 +219,20 @@ async function planVideos(params: {
 - Give EVERY scene a DIFFERENT visual metaphor & Sabr 2D IK action so the viewer never gets bored.`
       : `TARGET DURATION GUIDANCE: Aim around ${params.durationSpec}s total (using as many dynamic 3.0–4.2s scenes as needed so each idea breathes naturally and stays engaging).`;
 
+  const commercialCatalogNote =
+    params.mode === "commercial_ad"
+      ? `
+VERIFIED LIVE NUR PAZAR (nurpazar.com) CATALOG & STRICT COMMERCIAL RULES:
+- 0% RELIGION / 0% MOSQUES / 0% QURAN / 0% HADITH / 0% ARABIC / 0% OATHS / 0% MUSIC!
+- Pure secular everyday storytelling & light friendly humor in natural Bulgarian.
+- Verified LIVE prices at nurpazar.com:
+  • Alcohol-free roll-on musk perfume oils (Al-Rehab Choco Musk, Musk Al Madinah, White Musk, Zahrat Hawaii, Strovolos, Al-Rehab Blue, Diwan, Diala): 9 € (instead of 10 €)
+  • Soft velvet non-slip rug (~70×110 cm): 14 € (instead of 15 €)
+  • Multi-item combo discount: −2 € off every additional product!
+  • Store URL: nurpazar.com
+- In visualDirection for 2.5D commercial ads: describe bespoke secular 3D low-poly boutique scenes using Diorama25D (sc.perfumeBottle, sc.velvetCarpet, sc.giftBox, sc.pad, sc.box, sc.beam, sc.ring — luxury stone podium, rising fragrance rings, unrolling velvet rug, assembling gift box, sunlit modern terrace/living room, NEVER mosques/arches/Mushaf/crescents!).`
+      : "";
+
   const sys = `You are a Bulgarian Salafi Halal Creative Video Director for Nur Studio (HyperFrames Live Engine).
 Return STRICT JSON ONLY:
 {
@@ -234,7 +248,7 @@ Return STRICT JSON ONLY:
           "durationSec": 3.5,
           "allowCharacter": true,
           "suggestedAction": "lantern_walk | dua_raised | read_mushaf | light_courtyard_lantern | open_sanctuary_doors | gaze_horizon_contemplate | cradle_light | stand_humble | walk_storm | set_down_burden_relief | give_sadaqah_chest | write_reflection_qalam | plant_olive_sapling | study_celestial_astrolabe | weigh_just_balance | draw_well_water | pour_tea_hospitality",
-          "visualDirection": "Concrete English visual description for HyperFrames SVG+GSAP art (100% Salafi Halal inanimate architecture, lanterns, geometric stars, clouds, desert, olive trees, rain, open Mushaf — NEVER mention animals, birds, faces, or women even negatively; marble floor at y=1380px when allowCharacter=true; keep y=0..290px and x=900..1080px and y=1480..1920px clear for TikTok UI)"
+          "visualDirection": "Concrete English visual description for HyperFrames 2.5D Low-Poly 3D / SVG art (100% Salafi Halal — NEVER mention animals, birds, faces, or women even negatively; keep y=0..290px and x=900..1080px and y=1480..1920px clear for TikTok UI)"
         }
       ]
     }
@@ -245,7 +259,7 @@ RULES:
 - ${pacingGuidance}
 - If user asks for N videos in the prompt, return N videos; otherwise return ${params.requestedCount || 1} video(s).
 - In "dawah" mode: authentic Salafi Aqeedah & Sunnah only; set allowCharacter: false on ANY beat quoting Quran Ayahs, Prophets ﷺ, Angels, or Sahabah.
-- In "commercial_ad" mode: 0% religion/mosques/Quran/oaths — pure secular Nur Pazar lifestyle/product visuals.`;
+- In "commercial_ad" mode: 0% religion/mosques/Quran/oaths — pure secular Nur Pazar lifestyle/product visuals.${commercialCatalogNote}`;
 
   try {
     const raw = await geminiChat(

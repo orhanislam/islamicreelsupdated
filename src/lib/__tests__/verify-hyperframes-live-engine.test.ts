@@ -201,7 +201,46 @@ function run() {
     "Must inject immediateRender: false on GSAP autoAlpha:1->0 exit fromTo tweens to prevent blank seek frames",
   );
 
-  console.log("✅ HyperFrames Live Engine (Variant A + Variant B + 2.5D Defaults + Sacred Lock + TikTok Safe Zones + Render Sanitizer) verified 100%!");
+  // 10. Nur Pazar 2.5D Live commercial_ad HTML passes validation cleanly (0% religion) & 3D boutique primitives render
+  const nurPazar25dHtml = `<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <style>@font-face { font-family: 'ReelDisplay'; src: url('./Montserrat-ExtraBold.ttf'); } .watermark { position: absolute; top: 1430px; left: 72px; width: 818px; }</style>
+  <script src="./gsap.min.js"></script>
+  <script src="./diorama-25d-browser.js"></script>
+</head>
+<body>
+  <div id="stage" data-composition-id="main" data-start="0" data-width="1080" data-height="1920" data-duration="9">
+    <canvas id="diorama-25d-canvas" width="1080" height="1920"></canvas>
+    <section class="clip" id="scene-0" data-start="0" data-duration="9">
+      <h1>Al-Rehab Choco Musk — 9 € в nurpazar.com</h1>
+    </section>
+    <div class="watermark">NURPAZAR.COM</div>
+  </div>
+  <script>
+    const ctx = document.getElementById('diorama-25d-canvas').getContext('2d');
+    const tl = gsap.timeline({ paused: true, onUpdate: () => {
+      const D = window.Diorama25D;
+      const cam = D.createCamera({ zoom: 1.12 });
+      const sc = D.createScene(cam).pad().perfumeBottle({ tSec: tl.time() }).velvetCarpet().giftBox({ openProgress: 0.5 });
+      sc.render(ctx);
+    } });
+    tl.fromTo({ v: 0 }, { v: 0 }, { v: 1, duration: 9 }, 0);
+    window.__timelines = { main: tl };
+  </script>
+</body>
+</html>`;
+  const np25dRes = validateHyperFramesHtml({
+    html: nurPazar25dHtml,
+    mode: "commercial_ad",
+    characterEngine: "none",
+    cinemaStyle: "cinema_2_5d",
+    scriptText: "Al-Rehab Choco Musk — 9 € в nurpazar.com, без алкохол и −2 € за всеки следващ продукт.",
+  });
+  assert.equal(np25dRes.salafiViolations.length, 0, `Expected 0 violations on secular 2.5D Nur Pazar ad, got: ${np25dRes.salafiViolations.map((v) => v.violationBg).join(", ")}`);
+  assert.equal(np25dRes.structuralErrors.length, 0, `Expected 0 structural errors on 2.5D Nur Pazar ad, got: ${np25dRes.structuralErrors.join(", ")}`);
+
+  console.log("✅ HyperFrames Live Engine (Da'wah + Nur Pazar 2.5D Live + Sacred Lock + TikTok Safe Zones + Render Sanitizer) verified 100%!");
 }
 
 run();

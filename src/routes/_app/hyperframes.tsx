@@ -74,11 +74,12 @@ const STARTER_PROMPTS: Array<{
     engine: "none",
   },
   {
-    label: "🧴 Nur Pazar реклама (0% религия)",
+    label: "🛍️ 2.5D Nur Pazar реклама (На Живо • 0% религия)",
     prompt:
-      "Направи 1 модерна продуктова реклама за парфюмно масло Al-Rehab Silver от NurPazar.com — свеж цитрусов и дървесен аромат без алкохол.",
+      "Направи 1 модерна 2.5D Low-Poly 3D продуктова реклама на живо за безалкохолните муск парфюми Al-Rehab (Choco Musk & Musk Al Madinah, 9 € + −2 € за следващ продукт) от NurPazar.com — свеж аромат, 0% алкохол, 0% религия.",
     mode: "commercial_ad",
-    engine: "sabr_ik_canvas",
+    engine: "none",
+    cinemaStyle: "cinema_2_5d",
   },
 ];
 

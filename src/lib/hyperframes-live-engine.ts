@@ -573,10 +573,51 @@ For every scene where \`allowCharacter: true\`, include a crisp, stylized, 100% 
 - **SACRED LOCK (MANDATORY):** On any scene where \`allowCharacter: false\` (Quran Ayah, Prophet ﷺ, Angels, Sahabah), DO NOT draw \`hero-rig\` at all — render ONLY pure inanimate sacred architecture, Mushaf on rehal, light shafts, and geometry!`;
 }
 
-function buildCinemaStylePromptBlock(cinemaStyle: HyperFramesCinemaStyle): string {
+function buildCinemaStylePromptBlock(
+  cinemaStyle: HyperFramesCinemaStyle,
+  mode: SalafiInspectionMode = "dawah",
+): string {
   if (cinemaStyle !== "cinema_2_5d") {
     return `VISUAL DEPTH MODE: STANDARD 2D EDITORIAL (CLEAN FLAT-VECTOR MOTION GRAPHICS)
 - Crisp layered 2D SVG worlds with smooth parallax pans, atmospheric light beams, and marble floor horizon at y=1380px.`;
+  }
+
+  if (mode === "commercial_ad") {
+    return `VISUAL DEPTH MODE: LIVE AI-CODED 2.5D LOW-POLY 3D COMMERCIAL BOUTIQUE ANIMATION (NUR PAZAR @ 60FPS!)
+CRITICAL CREATIVE RULE — ZERO CANNED PRESETS & 0% RELIGION! YOU MUST **LIVE-CODE** A BESPOKE, ORIGINAL SECULAR 3D LOW-POLY PRODUCT & LIFESTYLE SCENE FOR EVERY SINGLE BEAT using \`./diorama-25d-browser.js\` (\`window.Diorama25D\`) — NEVER use mosques, arches, crescents, domes, Mushaf, or religious words!
+
+HOW TO LIVE-CODE 60FPS 2.5D LOW-POLY COMMERCIAL SCENES USING \`./diorama-25d-browser.js\` (\`window.Diorama25D\`):
+1. Load \`<script src="./diorama-25d-browser.js"></script>\` right after \`./gsap.min.js\`.
+2. Place ONE full-bleed 1080×1920 \`<canvas id="diorama-25d-canvas" width="1080" height="1920" style="position:absolute;inset:0;width:1080px;height:1920px;z-index:10;"></canvas>\` inside \`#stage\`.
+3. For EVERY beat, write a dedicated JS scene renderer \`renderSceneN(ctx, localT, p, tSec)\` invoked inside GSAP \`tl\` \`onUpdate\`:
+   - **Step A — Live Camera**:
+     \`const cam = D.createCamera({ panX: Math.sin(tSec * 0.5) * 24, panY: (0.5 - p) * 14, zoom: 1.12 + p * 0.12, yaw: (p - 0.5) * 0.18 });\`
+   - **Step B — Warm Luxury Boutique Sky (NEVER boring pitch-black, NO crescentMoon!)**:
+     \`D.drawCustomSky(ctx, { top: '#1E2438', mid: '#5A4A6A', horizon: '#F4A261', sunColor: 'rgba(255,214,138,0.48)', stars: false, crescentMoon: false, clouds: true, tSec, cam });\`
+     (Invent a sleek lifestyle palette per beat: warm espresso-amber studio, sunset terrace, crisp coastal turquoise, warm cream boutique, modern dusk!)
+   - **Step C — Multi-Plane Parallax 3D Terrain** (secular lifestyle environments):
+     \`D.drawCustomTerrain(ctx, { style: 'courtyard_marble' | 'hills' | 'ocean_horizon' | 'desert_dunes' | 'mountain_peaks', palette: 'jannah_sunset' | 'golden_dawn' | 'desert_dusk' | 'scholar_warmth', tSec, cam });\`
+   - **Step D — LIVE-CODE YOUR BESPOKE 3D LOW-POLY COMMERCIAL OBJECTS WITH \`const sc = D.createScene(cam)\`**:
+     • \`sc.pad({ cx: 0, cz: 0, w: 250, d: 250, steppingStones: false })\` — luxury stone/marble display podium
+     • \`sc.perfumeBottle({ cx: 0, y: 14, cz: 0, scale: 1.25, liquidColor: '#E8A838', capColor: '#F4C96B', labelColor: '#FFF7E6', progress: p01, tSec })\` — 3D faceted alcohol-free roll-on musk / perfume bottle with golden cap & rising fragrance rings! (Use rich liquid colors: \`#6B3A24\` Choco Musk, \`#E8E6E1\` White Musk, \`#F2A83B\` Zahrat Hawaii, \`#2A8AC8\` Blue/Strovolos, \`#C9963B\` Musk Al Madinah / Diwan!)
+     • \`sc.velvetCarpet({ cx: 0, y: 12, cz: 0, w: 150, d: 230, color: '#165B4C', borderColor: '#F4C96B', progress: p01 })\` — plush isometric velvet non-slip rug (~70×110 cm) smoothly unrolling with golden trim!
+     • \`sc.giftBox({ cx: 0, y: 14, cz: 0, w: 125, h: 90, d: 125, boxColor: '#1C4E46', ribbonColor: '#F4C96B', openProgress: open01, progress: p01 })\` — luxury 3D gift box with golden ribbon & animated lifting lid!
+     • \`sc.box({ x, y, z, w, h, d, color, progress: p01, dropHeight: 120, glow: 0.25 })\` — display pedestals, modern shelves, cafe tables, cocoa/vanilla/citrus scent blocks, packaging boxes
+     • \`sc.wireframe({ x, y, z, w, h, d, color: '#FFD66B', progress: p01, pulseSec: tSec })\` — glowing golden 3D blueprint reveal
+     • \`sc.cylinder({ cx, y, cz, rTop, rBot, h, sides: 10, color, progress: p01 })\` — round pedestals, pillars, candle/studio stands
+     • \`sc.tree({ x, z, scale, style: 'palm' | 'olive' | 'round' | 'pine', tSec, seed })\` — stylized terrace/tropical/botanical accents
+     • \`sc.water({ x, y: 2, z, w, d, color: '#3B9AB2', tSec })\` — fresh aquatic shimmer for marine/fresh scents
+     • \`sc.beam({ cx, y: 20, cz, rBot: 95, rTop: 40, h: 420, color: '#FFE082', alpha: 0.34 })\` — boutique spotlight beam
+     • \`sc.ring({ cx, y: 18, cz, r: 80 + p * 85, color: '#FFD66B', alpha: 1 - p })\` — expanding aroma wave ring
+     • \`sc.poly3D({ pts: [[x1,y1,z1], ...], fill })\` — custom 3D shopping tags, geometric backdrops, ribbon banners
+     • Finish with \`sc.render(ctx);\` and \`D.drawGoldenFireflies(ctx, { tSec, count: 20, cam });\`!
+4. SIGNATURE CLEAN FLOATING 2-COLOR EDITORIAL TYPOGRAPHY (NO DARK GLASS BOXES!):
+   - Place each scene's caption strictly inside TikTok Safe Zone: \`top: 300px; left: 72px; width: 818px; text-align: center; z-index: 30;\`
+   - Float crisp bold typography cleanly over the sky with \`text-shadow: 0 4px 20px rgba(16, 12, 28, 0.72)\`:
+     • Small tracked uppercase boutique eyebrow (\`NURPAZAR.COM • БЕЗ АЛКОХОЛ\`, \`ТОП АРОМАТ • 9 €\`, \`−2 € ЗА ВСЕКИ СЛЕДВАЩ\`)
+     • Bold ALL-CAPS Cyrillic headline (\`font-family:'ReelDisplay'; font-size:46px..56px; line-height:1.12; color:#FFFFFF;\`) highlighting price/product in warm gold (\`<span style="color:#FFD66B">...</span>\`)!
+     • Short punchy subtitle below (\`font-family:'ReelBody'; font-size:26px; color:rgba(255,255,255,0.92);\`).
+5. Keep ALL TikTok 9:16 Safe Zones 100% intact: top \`y=0..290px\` pure sky only, captions inside \`y=300..615px, left:72px, width:818px\`, 2.5D 3D product stage centered in \`y=720..1420px\`, and \`.watermark\` (\`NURPAZAR.COM\`) at \`top: 1430px; left: 72px; width: 818px;\`!`;
   }
 
   return `VISUAL DEPTH MODE: LIVE AI-CODED 2.5D LOW-POLY ISOMETRIC 3D ANIMATION (@tanzil_quran STYLE AT 60FPS!)
@@ -646,8 +687,13 @@ function buildHyperFramesSystemPrompt(params: {
         }
 - Subtle safe-zone watermark: place ".watermark" at **top: 1430px; left: 72px; width: 818px; text-align: center;** (strictly ABOVE TikTok's bottom UI at y >= 1480px — NEVER at y=1690px!): "${watermark}" in small tracked uppercase gold (opacity 0.62).`
       : `STRICT 100% SECULAR COMMERCIAL VISUAL RULES (NUR PAZAR):
-- ZERO religious imagery, mosques, arches, crescents, Arabic calligraphy, or religious words.
-- Modern luxury editorial e-commerce motion graphics: clean cards, golden amber/emerald bokeh, abstract scent waves, crisp Bulgarian product typography, clean geometric accents.
+- ZERO religious imagery, mosques, arches, crescents, domes, Arabic calligraphy, or religious words/oaths.
+- ZERO facial features, ZERO female silhouettes, ZERO animals/birds/insects, ZERO musical instruments/notes.
+- ${
+          cinemaStyle === "cinema_2_5d"
+            ? "USE warm luxury 2.5D low-poly 3D commercial product dioramas via window.Diorama25D (sc.perfumeBottle, sc.velvetCarpet, sc.giftBox, sc.pad, sc.box, sc.beam, sc.ring, floating golden particles, crisp 2-color white+gold Bulgarian typography without dark boxes)."
+            : "Modern luxury editorial e-commerce motion graphics: clean cards, golden amber/emerald bokeh, abstract scent waves, crisp Bulgarian product typography, clean geometric accents."
+        }
 - Subtle safe-zone watermark: place ".watermark" at **top: 1430px; left: 72px; width: 818px; text-align: center;** (strictly ABOVE TikTok's bottom UI at y >= 1480px!): "${watermark}".`;
 
   return `You are an elite Motion Graphics Art Director & HyperFrames Engineer creating a breathtaking 1080×1920 vertical (9:16) TikTok Reel in a SINGLE standalone HTML file for HeyGen HyperFrames.
@@ -672,13 +718,14 @@ HYPERFRAMES TECHNICAL CONTRACT (EVERY SINGLE RULE IS MANDATORY):
    const tl = gsap.timeline({ paused: true, ... });
    // Animate EVERY element using tl.fromTo(...) or tl.to(...) with explicit absolute timestamps in seconds!
    // NEVER use tl.from(...)! NEVER use CSS @keyframes or requestAnimationFrame or setInterval for primary motion!
+   // Keep Scene 0 visible immediately at t=0 (NO fade-in from opacity 0 at t=0), and use tl.to(sec, { autoAlpha: 0, duration: 0.22 }, end - 0.22) for exits (NEVER a second tl.fromTo without immediateRender: false!).
    // Always add a root progress tween from 0 to TOTAL_SECONDS so tl.duration() === TOTAL_SECONDS and onUpdate fires on every frame.
    window.__timelines = window.__timelines || {};
    window.__timelines.main = tl;
 7. TIKTOK 9:16 STRICT SAFE ZONE & ZERO-COLLISION BANDS (CRITICAL — ENFORCED BY VALIDATOR!):
    TikTok covers 3 danger zones on a 1080×1920 phone screen:
    • TOP DANGER ZONE (y = 0 .. 290px): Phone status bar + "Following | For You | Search 🔍" + TikTok's "Find related content" Search bar!
-     -> Put ZERO text, ZERO eyebrow badges, ZERO hanging lanterns, ZERO rahles, ZERO decorative headers above y = 290px! Only pure atmospheric sky/gradient!
+     -> Put ZERO text, ZERO eyebrow badges, ZERO hanging lanterns, ZERO decorative headers above y = 290px! Only pure atmospheric sky/gradient!
    • RIGHT DANGER ZONE (x = 900 .. 1080px): TikTok Profile Avatar + Like + Comment + Bookmark + Share buttons!
      -> Keep ALL text boxes, quote cards, AND focal hero/objects strictly inside x = 72px .. 890px (left: 72px; width: 818px;, leaving a full 190px right margin!).
    • BOTTOM DANGER ZONE (y = 1480 .. 1920px): TikTok @username, description caption, hashtags, sound bar, and bottom navigation bar!
@@ -687,20 +734,24 @@ HYPERFRAMES TECHNICAL CONTRACT (EVERY SINGLE RULE IS MANDATORY):
    - Band 1 — Bulgarian Caption Band (top: 295px to 615px, left: 72px, width: 818px, z-index: 30):
      ${
        cinemaStyle === "cinema_2_5d"
-         ? "Floating clean @tanzil_quran 2-color typography directly over the sunset/twilight sky (NO dark glass rectangle!): tracked uppercase gold eyebrow/source + bold ALL-CAPS white & gold (#FFD66B) Cyrillic headline (46–56px, crisp text-shadow) + concise subtitle."
-         : "Eyebrow tag + bold high-contrast Cyrillic headline/quote card (max 3–4 readable lines, 38–44px font-size, dark glass backdrop so text pops cleanly). NEVER place any SVG lantern, rahle, or prop inside y = 0..640px!"
+         ? "Floating clean 2-color typography directly over the sky (NO dark glass rectangle!): tracked uppercase gold eyebrow + bold ALL-CAPS white & gold (#FFD66B) Cyrillic headline (46–56px, crisp text-shadow) + concise subtitle."
+         : "Eyebrow tag + bold high-contrast Cyrillic headline/quote card (max 3–4 readable lines, 38–44px font-size, dark glass backdrop so text pops cleanly). NEVER place any SVG prop inside y = 0..640px!"
      }
    - Band 2 — Visual Stage & Hero Band (y = 650px to 1380px, x = 72..890px, z-index: 10..20):
      ${
        cinemaStyle === "cinema_2_5d"
-         ? "Live 60fps window.Diorama25D low-poly 2.5D isometric world (rolling hills, faceted trees, stone foundation pad, glowing golden wireframes & assembling 3D structures, floating fireflies)."
-         : "Architectural arches, glowing lanterns (hanging starting BELOW y = 650px!), sacred geometry, Mushaf on rehal, and the hero standing solidly on the marble floor at y = 1380px (centered around x = 470px)."
+         ? mode === "commercial_ad"
+           ? "Live 60fps window.Diorama25D low-poly 2.5D isometric commercial stage (stone podium, 3D perfume bottles, unrolling velvet carpet, assembling gift boxes, aroma rings, spotlights, floating golden particles)."
+           : "Live 60fps window.Diorama25D low-poly 2.5D isometric world (rolling hills, faceted trees, stone foundation pad, glowing golden wireframes & assembling 3D structures, floating fireflies)."
+         : mode === "commercial_ad"
+           ? "Modern luxury boutique product visuals, warm spotlights, packaging silhouettes, aroma waves, and clean floor horizon at y = 1380px."
+           : "Architectural arches, glowing lanterns (hanging starting BELOW y = 650px!), sacred geometry, Mushaf on rehal, and the hero standing solidly on the marble floor at y = 1380px (centered around x = 470px)."
      }
    - Band 3 — Safe Watermark Band (top: 1430px, left: 72px, width: 818px):
      Subtle "${watermark}" strictly above y = 1480px.
-   - NEVER abbreviate or mangle Bulgarian text — keep exact Cyrillic spelling from the beats.
+   - NEVER abbreviate or mangle Bulgarian text — keep exact Cyrillic spelling from the beats (use "(с.а.с.)" instead of the Unicode glyph ﷺ so Montserrat renders cleanly without boxes).
 
-${buildCinemaStylePromptBlock(cinemaStyle)}
+${buildCinemaStylePromptBlock(cinemaStyle, mode)}
 
 ${buildCharacterEnginePromptBlock(characterEngine, mode)}
 
@@ -709,8 +760,10 @@ ${complianceBlock}
 VISUAL QUALITY BAR & MULTI-SCENE SCALABILITY (UNLIMITED SCENES):
 - ${
     cinemaStyle === "cinema_2_5d"
-      ? "Stylized @tanzil_quran low-poly 2.5D isometric diorama aesthetics: warm atmospheric sunset/dawn/twilight palettes, smooth 60fps virtual camera dolly/orbit, piece-by-piece golden architectural assembly, floating firefly orbs, and razor-sharp floating 2-color Cyrillic headlines!"
-      : "Studio-grade obsidian-emerald-midnight layered gradients, warm volumetric light rays, crisp multi-layered inline SVGs with gold metallic linearGradients, glowing dust motes animated via GSAP fromTo, architectural marble floor at y=1380px, smooth power3.out entrances, continuous floating/breathing mid-scene motion, and clean fade transitions between scenes."
+      ? mode === "commercial_ad"
+        ? "Stylized luxury low-poly 2.5D isometric 3D commercial aesthetics: warm boutique studio/sunset palettes, smooth 60fps virtual camera dolly/orbit, piece-by-piece 3D product & gift box assembly, shimmering fragrance rings, and razor-sharp floating 2-color Cyrillic headlines!"
+        : "Stylized @tanzil_quran low-poly 2.5D isometric diorama aesthetics: warm atmospheric sunset/dawn/twilight palettes, smooth 60fps virtual camera dolly/orbit, piece-by-piece golden architectural assembly, floating firefly orbs, and razor-sharp floating 2-color Cyrillic headlines!"
+      : "Studio-grade layered gradients, warm volumetric light rays, crisp multi-layered inline SVGs with gold metallic linearGradients, glowing dust motes animated via GSAP fromTo, architectural marble floor at y=1380px, smooth power3.out entrances, continuous floating/breathing mid-scene motion, and clean fade transitions between scenes."
   }
 - When there are many scenes (e.g. 6 to 25+ scenes for a full in-depth explanation), keep the HTML/JS clean, modular, and concise so EVERY single scene is distinct, visually rich, and never truncated!`;
 }
@@ -730,30 +783,37 @@ function buildUserPrompt(params: {
           ? false
           : b.allowCharacter !== undefined
             ? b.allowCharacter
-            : !isBeatSacredLocked(b.text);
+            : params.mode === "dawah"
+              ? !isBeatSacredLocked(b.text)
+              : true;
       return `Scene ${i} (id="scene-${i}", data-start="${b.startSec}", data-duration="${b.durationSec}", allowCharacter=${allowChar}):
   Bulgarian text: "${b.text}"${
         b.visualDirection ? `\n  Visual metaphor hint: ${b.visualDirection}` : ""
       }${
         allowChar && b.suggestedAction
           ? `\n  Suggested hero action: "${b.suggestedAction}"`
-          : !allowChar
+          : !allowChar && params.mode === "dawah"
             ? `\n  SACRED LOCK: ZERO human character on this scene — pure inanimate sacred artwork only!`
-            : ""
+            : !allowChar && params.mode === "commercial_ad"
+              ? `\n  PURE 3D PRODUCT / LIFESTYLE STAGE: 0% religion — showcase Nur Pazar products, packaging, aroma waves, or cozy secular setting!`
+              : ""
       }`;
     })
     .join("\n\n");
 
+  const dioramaUserHint =
+    params.cinemaStyle === "cinema_2_5d"
+      ? params.mode === "commercial_ad"
+        ? '\nVISUAL DEPTH: LIVE AI-CODED 2.5D LOW-POLY 3D COMMERCIAL DIORAMA (0% RELIGION!) — load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate, and LIVE-CODE a DIFFERENT bespoke secular 3D boutique scene per beat using Diorama25D.drawCustomSky (crescentMoon: false) + drawCustomTerrain + createScene(cam) (.perfumeBottle, .velvetCarpet, .giftBox, .pad, .box, .cylinder, .tree, .water, .beam, .ring, .wireframe, .poly3D) — ZERO canned presets and ZERO religious motifs! Use clean floating 2-color white+gold typography with NO dark glass boxes!'
+        : '\nVISUAL DEPTH: LIVE AI-CODED 2.5D LOW-POLY 3D ANIMATION (@tanzil_quran style) — load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate, and LIVE-CODE a DIFFERENT bespoke 3D scene per beat using Diorama25D.drawCustomSky + drawCustomTerrain + createScene(cam) (.box, .pyramid, .cylinder, .dome, .arch, .tree, .water, .beam, .ring, .wireframe, .poly3D) — ZERO canned presets! Use clean floating 2-color white+gold typography with NO dark glass boxes!'
+      : "";
+
   return `Create a breathtaking ${params.totalDurationSec}-second 1080×1920 vertical HyperFrames HTML composition for this Bulgarian ${
-    params.mode === "dawah" ? "Salafi Halal Islamic Reminder" : "Nur Pazar Commercial"
+    params.mode === "dawah" ? "Salafi Halal Islamic Reminder" : "Nur Pazar Commercial (0% religion)"
   } Reel using characterEngine="${params.characterEngine}" and cinemaStyle="${params.cinemaStyle}".
 
 Title / Theme: "${params.title}"
-Total Duration: ${params.totalDurationSec} seconds${
-    params.cinemaStyle === "cinema_2_5d"
-      ? '\nVISUAL DEPTH: LIVE AI-CODED 2.5D LOW-POLY 3D ANIMATION (@tanzil_quran style) — load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate, and LIVE-CODE a DIFFERENT bespoke 3D scene per beat using Diorama25D.drawCustomSky + drawCustomTerrain + createScene(cam) (.box, .pyramid, .cylinder, .dome, .arch, .tree, .water, .beam, .ring, .wireframe, .poly3D) — ZERO canned presets! Use clean floating 2-color white+gold typography with NO dark glass boxes!'
-      : ""
-  }
+Total Duration: ${params.totalDurationSec} seconds${dioramaUserHint}
 
 Exact Timed Scenes (make EVERY scene visually distinct and tied directly to its Bulgarian sentence):
 ${beatsDesc}
@@ -1758,7 +1818,9 @@ export async function editHyperFramesLiveVideo(
 Target characterEngine: "${characterEngine}" (keep or convert the hero layer to match this characterEngine!).
 Target cinemaStyle: "${inferredCinemaStyle}"${
       inferredCinemaStyle === "cinema_2_5d"
-        ? ' (convert scenes to 2.5D LOW-POLY ISOMETRIC DIORAMA MODE @tanzil_quran style: load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate via window.Diorama25D with warm sunset/dawn hills, faceted trees, stone pad, glowing golden wireframes assembling into 3D structures, fireflies, and clean floating 2-color white+gold typography with NO dark glass boxes!)'
+        ? mode === "commercial_ad"
+          ? ' (convert scenes to LIVE SECULAR 2.5D LOW-POLY 3D BOUTIQUE MODE — 0% RELIGION! Load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate via window.Diorama25D with sc.perfumeBottle, sc.velvetCarpet, sc.giftBox, sc.pad, sc.box, sc.beam, sc.ring, warm boutique lighting, and clean floating 2-color white+gold typography with NO dark glass boxes!)'
+          : ' (convert scenes to 2.5D LOW-POLY ISOMETRIC DIORAMA MODE @tanzil_quran style: load <script src="./diorama-25d-browser.js"></script>, render <canvas id="diorama-25d-canvas" width="1080" height="1920"> inside tl onUpdate via window.Diorama25D with warm sunset/dawn hills, faceted trees, stone pad, glowing golden wireframes assembling into 3D structures, fireflies, and clean floating 2-color white+gold typography with NO dark glass boxes!)'
         : ""
     }.
 Keep ALL HyperFrames technical rules, Salafi Halal guardrails, and STRICT TikTok 9:16 safe zones (top >= 295px for captions, left: 72px width: 818px, .watermark top: 1430px) intact.${timingUpdateNote}

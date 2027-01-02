@@ -2098,6 +2098,9 @@ export interface LiveDioramaScene3D {
   beam: (opts: { cx: number; y?: number; cz: number; rBot?: number; rTop?: number; h?: number; color?: string; alpha?: number }) => LiveDioramaScene3D;
   ring: (opts: { cx: number; y?: number; cz: number; r: number; color?: string; alpha?: number; lineWidth?: number }) => LiveDioramaScene3D;
   mushaf: (opts?: { cx?: number; cz?: number; baseY?: number; progress?: number; tSec?: number }) => LiveDioramaScene3D;
+  perfumeBottle: (opts?: { cx?: number; y?: number; cz?: number; scale?: number; liquidColor?: string; capColor?: string; labelColor?: string; progress?: number; tSec?: number }) => LiveDioramaScene3D;
+  velvetCarpet: (opts?: { cx?: number; y?: number; cz?: number; w?: number; d?: number; color?: string; borderColor?: string; progress?: number }) => LiveDioramaScene3D;
+  giftBox: (opts?: { cx?: number; y?: number; cz?: number; w?: number; h?: number; d?: number; boxColor?: string; ribbonColor?: string; openProgress?: number; progress?: number }) => LiveDioramaScene3D;
   poly3D: (opts: { pts: Array<[number, number, number]>; fill: string; stroke?: string; lineWidth?: number; alpha?: number }) => LiveDioramaScene3D;
   render: (ctx: CanvasRenderingContext2D) => void;
 }
@@ -2105,7 +2108,8 @@ export interface LiveDioramaScene3D {
 /**
  * Creates a live Z-depth-sorted 3D Scene Graph!
  * Gemini can compose ANY bespoke 2.5D low-poly scene live by chaining `.box()`, `.pyramid()`, `.dome()`,
- * `.arch()`, `.cylinder()`, `.tree()`, `.water()`, `.beam()`, `.ring()`, `.poly3D()`, then calling `.render(ctx)`.
+ * `.arch()`, `.cylinder()`, `.tree()`, `.water()`, `.beam()`, `.ring()`, `.perfumeBottle()`, `.velvetCarpet()`,
+ * `.giftBox()`, `.poly3D()`, then calling `.render(ctx)`.
  * Every primitive is automatically sorted back-to-front in 3D camera space!
  */
 export function createScene(camInput?: Partial<DioramaCamera>): LiveDioramaScene3D {
@@ -2222,6 +2226,235 @@ export function createScene(camInput?: Partial<DioramaCamera>): LiveDioramaScene
           cam,
         }),
       );
+      return api;
+    },
+    perfumeBottle(opts = {}) {
+      const cx = opts.cx ?? 0;
+      const cz = opts.cz ?? 0;
+      const baseY = opts.y ?? 14;
+      const s = opts.scale ?? 1;
+      const p = clamp01(opts.progress ?? 1);
+      const tSec = opts.tSec ?? 0;
+      const bob = Math.sin(tSec * 2.4) * 4 * s;
+      const liquidColor = opts.liquidColor ?? "#E8A838";
+      const capColor = opts.capColor ?? "#F4C96B";
+      const labelColor = opts.labelColor ?? "#FFF7E6";
+      pushItem(cx, baseY + 60 * s, cz, 3, (ctx) => {
+        if (p <= 0.01) return;
+        const y0 = baseY + bob;
+        // Glass base pedestal + amber/perfume oil body + gold shoulder collar + metallic cap
+        drawIsoCylinder(ctx, {
+          cx,
+          y: y0,
+          cz,
+          rTop: 26 * s,
+          rBot: 28 * s,
+          h: 16 * s,
+          sides: 10,
+          color: "#E8EFF5",
+          progress01: clamp01(p * 1.5),
+          cam,
+        });
+        drawIsoCylinder(ctx, {
+          cx,
+          y: y0 + 16 * s,
+          cz,
+          rTop: 25 * s,
+          rBot: 26 * s,
+          h: 82 * s,
+          sides: 10,
+          color: liquidColor,
+          progress01: clamp01((p - 0.08) * 1.45),
+          cam,
+        });
+        // Crisp boutique band label around center
+        drawIsoCylinder(ctx, {
+          cx,
+          y: y0 + 42 * s,
+          cz,
+          rTop: 26.2 * s,
+          rBot: 26.2 * s,
+          h: 28 * s,
+          sides: 10,
+          color: labelColor,
+          progress01: clamp01((p - 0.16) * 1.5),
+          cam,
+        });
+        // Metallic gold collar & roll-on cap
+        drawIsoCylinder(ctx, {
+          cx,
+          y: y0 + 98 * s,
+          cz,
+          rTop: 15 * s,
+          rBot: 22 * s,
+          h: 14 * s,
+          sides: 10,
+          color: capColor,
+          progress01: clamp01((p - 0.24) * 1.6),
+          cam,
+        });
+        drawIsoCylinder(ctx, {
+          cx,
+          y: y0 + 112 * s,
+          cz,
+          rTop: 16 * s,
+          rBot: 16 * s,
+          h: 34 * s,
+          sides: 10,
+          color: capColor,
+          progress01: clamp01((p - 0.32) * 1.7),
+          cam,
+        });
+        // Subtle fragrance shimmer halo
+        if (p > 0.45) {
+          drawIsoRing(ctx, {
+            cx,
+            y: y0 + 92 * s + ((tSec * 22) % (38 * s)),
+            cz,
+            r: (32 + ((tSec * 28) % 34)) * s,
+            color: capColor,
+            alpha: 0.42 * (1 - ((tSec * 28) % 34) / 34),
+            lineWidth: 2,
+            cam,
+          });
+        }
+      });
+      return api;
+    },
+    velvetCarpet(opts = {}) {
+      const cx = opts.cx ?? 0;
+      const cz = opts.cz ?? 0;
+      const y = opts.y ?? 12;
+      const w = opts.w ?? 145;
+      const d = opts.d ?? 220;
+      const p = clamp01(opts.progress ?? 1);
+      const color = opts.color ?? "#165B4C";
+      const borderColor = opts.borderColor ?? "#F4C96B";
+      pushItem(cx, y + 6, cz, 2, (ctx) => {
+        if (p <= 0.01) return;
+        const curD = Math.max(18, d * p);
+        const zStart = cz - d * 0.5;
+        // Plush velvet mat with double golden border trim
+        drawIsoBox(ctx, {
+          x: cx - w * 0.5,
+          y,
+          z: zStart,
+          w,
+          h: 8,
+          d: curD,
+          colors: shadeColor(borderColor),
+          progress01: 1,
+          castShadow: true,
+          cam,
+        });
+        drawIsoBox(ctx, {
+          x: cx - w * 0.44,
+          y: y + 4,
+          z: zStart + 8,
+          w: w * 0.88,
+          h: 6,
+          d: Math.max(10, curD - 16),
+          colors: shadeColor(color),
+          progress01: 1,
+          castShadow: false,
+          cam,
+        });
+        // Rolled velvet cylinder edge while unrolling (p < 0.96)
+        if (p < 0.96) {
+          drawIsoBox(ctx, {
+            x: cx - w * 0.5,
+            y: y + 6,
+            z: zStart + curD - 14,
+            w,
+            h: 22,
+            d: 22,
+            colors: shadeColor(color),
+            progress01: 1,
+            castShadow: true,
+            cam,
+          });
+        }
+      });
+      return api;
+    },
+    giftBox(opts = {}) {
+      const cx = opts.cx ?? 0;
+      const cz = opts.cz ?? 0;
+      const y = opts.y ?? 14;
+      const w = opts.w ?? 118;
+      const h = opts.h ?? 86;
+      const d = opts.d ?? 118;
+      const p = clamp01(opts.progress ?? 1);
+      const openP = clamp01(opts.openProgress ?? 0);
+      const boxColor = opts.boxColor ?? "#1C4E46";
+      const ribbonColor = opts.ribbonColor ?? "#F4C96B";
+      pushItem(cx, y + h * 0.5, cz, 3, (ctx) => {
+        if (p <= 0.01) return;
+        // Main box body
+        drawIsoBox(ctx, {
+          x: cx - w * 0.5,
+          y,
+          z: cz - d * 0.5,
+          w,
+          h: h * 0.78,
+          d,
+          colors: shadeColor(boxColor),
+          progress01: clamp01(p * 1.4),
+          castShadow: true,
+          cam,
+        });
+        // Golden ribbon cross wraps
+        drawIsoBox(ctx, {
+          x: cx - w * 0.09,
+          y,
+          z: cz - d * 0.51,
+          w: w * 0.18,
+          h: h * 0.79,
+          d: d * 1.02,
+          colors: shadeColor(ribbonColor),
+          progress01: clamp01((p - 0.1) * 1.5),
+          castShadow: false,
+          cam,
+        });
+        drawIsoBox(ctx, {
+          x: cx - w * 0.51,
+          y,
+          z: cz - d * 0.09,
+          w: w * 1.02,
+          h: h * 0.79,
+          d: d * 0.18,
+          colors: shadeColor(ribbonColor),
+          progress01: clamp01((p - 0.12) * 1.5),
+          castShadow: false,
+          cam,
+        });
+        // Animated lid lifting slightly upward when openProgress > 0
+        const lidLift = openP * 48;
+        drawIsoBox(ctx, {
+          x: cx - w * 0.54,
+          y: y + h * 0.78 + lidLift,
+          z: cz - d * 0.54,
+          w: w * 1.08,
+          h: h * 0.24,
+          d: d * 1.08,
+          colors: shadeColor(boxColor),
+          progress01: clamp01((p - 0.22) * 1.6),
+          castShadow: openP < 0.2,
+          cam,
+        });
+        drawIsoBox(ctx, {
+          x: cx - w * 0.11,
+          y: y + h * 0.78 + lidLift,
+          z: cz - d * 0.55,
+          w: w * 0.22,
+          h: h * 0.25,
+          d: d * 1.1,
+          colors: shadeColor(ribbonColor),
+          progress01: clamp01((p - 0.26) * 1.6),
+          castShadow: false,
+          cam,
+        });
+      });
       return api;
     },
     poly3D(opts) {
